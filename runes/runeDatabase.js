@@ -476,7 +476,7 @@ const RUNE_DATABASE = {
           { name: "Way of the Warrior", odds: "2.8e177", type: "BASIC" },
           { name: "Fight Strategy", odds: "3.0e188", type: "BASIC" },
           { name: "Eternal Style", odds: "2.5e189", type: "BASIC" },
-          { name: "UUltimate Weapons", odds: "2.0e118", type: "NOOBINIAL" },
+          { name: "Ultimate Weapons", odds: "2.0e118", type: "NOOBINIAL" },
         ],
       },
       Oni: {
