@@ -433,6 +433,66 @@ const RUNE_DATABASE = {
       },
     },
   },
+  "Realm 6": {
+    packs: {
+      Sakura: {
+        drops: [
+          { name: "Bud", odds: "1.01", type: "BASIC" },
+          { name: "Blossom", odds: "1SpVt", type: "BASIC" },
+          { name: "Petal", odds: "1UTg", type: "BASIC" },
+          { name: "Bloom", odds: "1.0e108", type: "BASIC" },
+          { name: "Hanami", odds: "1.0e120", type: "BASIC" },
+          { name: "Spring Breeze", odds: "1.0e132", type: "BASIC" },
+          { name: "Cherry Spirit", odds: "1.0e144", type: "BASIC" },
+          { name: "Eternal Sakura", odds: "1.0e156", type: "BASIC" },
+          { name: "Cherry Blossom", odds: "1.0e168", type: "BASIC" },
+          { name: "Divine Petals", odds: "2.5e184", type: "BASIC" },
+          { name: "Untouchable Sakura", odds: "5.0e116", type: "NOOBINIAL" },
+        ],
+      },
+      Tori: {
+        drops: [
+          { name: "Gate", odds: "1.01", type: "BASIC" },
+          { name: "Lantern", odds: "15UTg", type: "BASIC" },
+          { name: "Offering", odds: "2.2e109", type: "BASIC" },
+          { name: "Sacred Rope", odds: "3.5e121", type: "BASIC" },
+          { name: "Kami", odds: "5.2e133", type: "BASIC" },
+          { name: "Divine Gate", odds: "7.5e145", type: "BASIC" },
+          { name: "Torii Lord", odds: "1.2e158", type: "BASIC" },
+          { name: "Destiny", odds: "1.8e170", type: "BASIC" },
+          { name: "The True Path", odds: "2.5e185", type: "BASIC" },
+          { name: "Divine Gates", odds: "3.0e117", type: "NOOBINIAL" },
+        ],
+      },
+      Bushido: {
+        drops: [
+          { name: "Honor", odds: "1.01", type: "BASIC" },
+          { name: "Discipline", odds: "1OcVt", type: "BASIC" },
+          { name: "Courage", odds: "4.0e102", type: "BASIC" },
+          { name: "Loyalty", odds: "1.5e118", type: "BASIC" },
+          { name: "Katana", odds: "5.5e133", type: "BASIC" },
+          { name: "Ronin", odds: "2.0e149", type: "BASIC" },
+          { name: "Shogun", odds: "7.5e164", type: "BASIC" },
+          { name: "Way of the Warrior", odds: "2.8e177", type: "BASIC" },
+          { name: "Fight Strategy", odds: "3.0e188", type: "BASIC" },
+          { name: "Eternal Style", odds: "2.5e189", type: "BASIC" },
+          { name: "UUltimate Weapons", odds: "2.0e118", type: "NOOBINIAL" },
+        ],
+      },
+      Oni: {
+        drops: [
+          { name: "Horn", odds: "1.01", type: "BASIC" },
+          { name: "Blossom", odds: "1000", type: "BASIC" },
+          { name: "Petal", odds: "100000", type: "BASIC" },
+          { name: "Bloom", odds: "10000000", type: "BASIC" },
+          { name: "Hanami", odds: "1000000000", type: "BASIC" },
+          { name: "Spring Breeze", odds: "1000000000000", type: "BASIC" },
+          { name: "Cherry Spirit", odds: "1Qd", type: "BASIC" },
+          { name: "Eternal Sakura", odds: "1Qn", type: "BASIC" },
+        ],
+      },
+    },
+  },
   Events: {
     packs: {
       Football: {
