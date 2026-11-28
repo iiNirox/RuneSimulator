@@ -433,7 +433,7 @@ const RUNE_DATABASE = {
       },
     },
   },
-  "Realm 6": {
+  "Realm 7": {
     packs: {
       Sakura: {
         drops: [
