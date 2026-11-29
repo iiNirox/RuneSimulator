@@ -479,18 +479,6 @@ const RUNE_DATABASE = {
           { name: "Ultimate Weapons", odds: "2.0e118", type: "NOOBINIAL" },
         ],
       },
-      Oni: {
-        drops: [
-          { name: "Horn", odds: "1.01", type: "BASIC" },
-          { name: "Blossom", odds: "1000", type: "BASIC" },
-          { name: "Petal", odds: "100000", type: "BASIC" },
-          { name: "Bloom", odds: "10000000", type: "BASIC" },
-          { name: "Hanami", odds: "1000000000", type: "BASIC" },
-          { name: "Spring Breeze", odds: "1000000000000", type: "BASIC" },
-          { name: "Cherry Spirit", odds: "1Qd", type: "BASIC" },
-          { name: "Eternal Sakura", odds: "1Qn", type: "BASIC" },
-        ],
-      },
     },
   },
   Events: {
