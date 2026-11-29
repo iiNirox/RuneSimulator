@@ -262,6 +262,14 @@ input[type="number"] {
   -webkit-text-fill-color: transparent;
 }
 
+.expo-dojo {
+  color: #ffffff;
+  text-shadow:
+    0 0 6px rgba(255, 255, 255, 0.9),
+    0 0 14px rgba(255, 255, 255, 0.65),
+    0 0 24px rgba(255, 255, 255, 0.4);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

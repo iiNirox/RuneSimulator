@@ -2064,6 +2064,20 @@ window.addEventListener("DOMContentLoaded", () => {
         { name: "Nectar", chance: 1.5, amount: 3 },
       ],
     },
+    {
+      id: "dojo",
+      name: "Dojo",
+      styleClass: "expo-dojo",
+      chance: 94,
+      multiplier: 2.75,
+      rewards: [
+        { name: "2x Rune Bulk", chance: 0.01, amount: 8 },
+        { name: "2x Rune Speed", chance: 0.005, amount: 8 },
+        { name: "2x Expedition Luck", chance: 0.01, amount: 8 },
+        { name: "Chi", chance: 4.5, amount: 45 },
+        { name: "Nectar", chance: 1.5, amount: 5 },
+      ],
+    },
   ];
 
   const expeditionTimeInputEl = document.getElementById("expeditionTimeInput");
