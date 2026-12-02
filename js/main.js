@@ -224,6 +224,7 @@ const state = {
     rarestDropName: null,
     rarestDropBaseOdds: 0,
     inventory: {},
+    pity: {},
   },
 };
 
@@ -355,18 +356,46 @@ function getPlayerStats() {
   return { luck, bulk, speed };
 }
 
+// Noobinials ignore luck, EXCEPT when luck is exactly 1: then every Noobinial
+// drop yields 1.5x the amount (the chance itself is NOT changed).
+const NOOBINIAL_LUCK_ONE_BOOST = 1.5;
+// Noobinials have pity: guaranteed drop after (2 x chance) rolls.
+const NOOBINIAL_PITY_MULT = 2.0;
+
+// Expected rolls to land one drop when a pity cap of (pityMult x chance) rolls applies.
+// E = (1 - (1-p)^N) / p with p = 1/chance, N = pityMult * chance
+function expectedRollsWithPity(chance, pityMult) {
+  if (!(chance > 1)) return 1;
+  if (!pityMult) return chance;
+  const p = 1 / chance;
+  const n = pityMult * chance;
+  const val = -Math.expm1(n * Math.log1p(-p)) / p;
+  return isFinite(val) && val > 0 ? Math.min(val, chance) : chance;
+}
+
 function computeRuneChance(drop, luck) {
   const baseOdds = parseGameNumber(drop.odds, 1);
   const isNoobinial = drop.type === "NOOBINIAL";
-  const multiplier = isNoobinial ? 1.0 : luck;
-  const rawChance = baseOdds / multiplier;
+  const isLuckOne = Math.abs(luck - 1) < 1e-9;
+  const rawChance = isNoobinial ? baseOdds : baseOdds / luck;
+  // Amount multiplier applied to Noobinial drops when luck == 1
+  const amountMult = isNoobinial && isLuckOne ? NOOBINIAL_LUCK_ONE_BOOST : 1;
   const capped = rawChance <= 1.0;
   const chance = Math.max(1.0, rawChance);
+  const pityCap = isNoobinial ? chance * NOOBINIAL_PITY_MULT : Infinity;
+  // Average rolls per drop, accounting for pity on Noobinials
+  // (1.5x amount at luck 1 means fewer rolls are needed per drop)
+  const expectedRolls = isNoobinial
+    ? expectedRollsWithPity(chance, NOOBINIAL_PITY_MULT) / amountMult
+    : chance;
   return {
     baseOdds,
     chance,
     capped,
     isNoobinial,
+    pityCap,
+    amountMult,
+    expectedRolls,
   };
 }
 
@@ -422,15 +451,35 @@ function executeSimulatedBatches(batchCount) {
   state.sim.runesOpened += runesOpenedThisStep;
   state.sim.timeElapsed += batchCount * speed;
 
-  const isLuckOne = Math.abs(luck - 1) < 1e-9;
+  if (!state.sim.pity) state.sim.pity = {};
   packObj.drops.forEach((drop) => {
     const info = computeRuneChance(drop, luck);
-    const simChance =
-      info.isNoobinial && isLuckOne
-        ? Math.max(1.0, info.baseOdds / 1.5)
-        : info.chance;
-    const prob = 1.0 / simChance;
-    const hits = sampleBinomialOrPoisson(runesOpenedThisStep, prob);
+    const prob = 1.0 / info.chance;
+    let hits = sampleBinomialOrPoisson(runesOpenedThisStep, prob);
+
+    // Pity: Noobinials are guaranteed after (2 x chance) rolls without a drop
+    if (info.isNoobinial && isFinite(info.pityCap) && info.pityCap > 0) {
+      const counter = state.sim.pity[drop.name] || 0;
+      const totalRolls = counter + runesOpenedThisStep;
+      const pityHits = Math.floor(totalRolls / info.pityCap);
+      if (pityHits > hits) {
+        hits = pityHits;
+        state.sim.pity[drop.name] = totalRolls - pityHits * info.pityCap;
+      } else if (hits > 0) {
+        // Natural hit(s) reset the counter to somewhere within this step
+        state.sim.pity[drop.name] = Math.floor(
+          Math.random() * Math.min(runesOpenedThisStep, info.pityCap),
+        );
+      } else {
+        state.sim.pity[drop.name] = totalRolls;
+      }
+    }
+    // Luck = 1: Noobinial drops give 1.5x the amount (fractional part rolled randomly)
+    if (hits > 0 && info.amountMult !== 1) {
+      const scaled = hits * info.amountMult;
+      const whole = Math.floor(scaled);
+      hits = whole + (Math.random() < scaled - whole ? 1 : 0);
+    }
     if (hits > 0) {
       state.sim.inventory[drop.name] =
         (state.sim.inventory[drop.name] || 0) + hits;
@@ -491,7 +540,10 @@ const P99_FACTOR = -Math.log(1 - 0.99); // ~4.60517x
 function renderRuneRow(drop, luck, runesPerSec) {
   const info = computeRuneChance(drop, luck);
   const isNoob = info.isNoobinial;
-  const etaSeconds = runesPerSec > 0 ? info.chance / runesPerSec : Infinity;
+  // Math ETA uses expected rolls (pity-adjusted for Noobinials); percentiles are based on raw chance
+  const etaSeconds =
+    runesPerSec > 0 ? info.expectedRolls / runesPerSec : Infinity;
+  const baseEtaSeconds = runesPerSec > 0 ? info.chance / runesPerSec : Infinity;
   const etaText = etaSeconds < 0.5 ? "Instant" : formatEta(etaSeconds);
 
   let etaColorClass = "text-emerald-400";
@@ -526,9 +578,9 @@ function renderRuneRow(drop, luck, runesPerSec) {
     const p50Mult = isNoob ? Math.min(2.0, P50_FACTOR) : P50_FACTOR;
     const p99Mult = isNoob ? Math.min(2.0, P99_FACTOR) : P99_FACTOR;
 
-    const p1Sec = etaSeconds * p1Mult;
-    const p50Sec = etaSeconds * p50Mult;
-    const p99Sec = etaSeconds * p99Mult;
+    const p1Sec = baseEtaSeconds * p1Mult;
+    const p50Sec = baseEtaSeconds * p50Mult;
+    const p99Sec = baseEtaSeconds * p99Mult;
 
     const p1Text = p1Sec < 0.5 ? "Instant" : formatEta(p1Sec);
     const p50Text = p50Sec < 0.5 ? "Instant" : formatEta(p50Sec);
@@ -565,10 +617,10 @@ function renderRuneRow(drop, luck, runesPerSec) {
         ${info.capped ? '<span class="text-[9px] font-medium px-1 rounded bg-[#252830] text-[#9ca3af] border border-[#323640] shrink-0">CAP</span>' : ""}
       </div>
       ${etaCellHtml}
-      <div class="text-center font-mono text-xs min-w-0 tabular-nums" title="${runesPerSec / info.chance >= 1 ? `${formatGameNumber(runesPerSec / info.chance)} /s` : "Less than 1/s"}">
+      <div class="text-center font-mono text-xs min-w-0 tabular-nums" title="${runesPerSec / info.expectedRolls >= 1 ? `${formatGameNumber(runesPerSec / info.expectedRolls)} /s` : "Less than 1/s"}">
         ${
-          runesPerSec / info.chance >= 1
-            ? `<span class="text-[#d1d5db]">${formatGameNumber(runesPerSec / info.chance)}/s</span>`
+          runesPerSec / info.expectedRolls >= 1
+            ? `<span class="text-[#d1d5db]">${formatGameNumber(runesPerSec / info.expectedRolls)}/s</span>`
             : `<span class="text-[#6b7280]/50 select-none">—</span>`
         }
       </div>
@@ -739,7 +791,7 @@ function updateRuneSacrificeCalculator() {
     cumulativeRunes += parseGameNumber(reqStr, 0);
   }
 
-  const totalRollsNeeded = cumulativeRunes * runeChance;
+  const totalRollsNeeded = cumulativeRunes * dropInfo.expectedRolls;
   const totalSeconds = activeRps > 0 ? totalRollsNeeded / activeRps : Infinity;
   const primaryEtaText =
     totalSeconds < 0.5 ? "Instant" : formatEta(totalSeconds);
@@ -942,6 +994,7 @@ function resetSession() {
     rarestDropName: null,
     rarestDropBaseOdds: 0,
     inventory: {},
+    pity: {},
   };
   renderAll();
 }
