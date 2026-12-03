@@ -1746,7 +1746,7 @@ const SACRIFICE_RUNE_DATABASE = {
     odds: "3QnVt",
     type: "NOOBINIAL",
     minLevel: 1,
-    maxLevel: 50,
+    maxLevel: 100,
     levels: [
       "33.723T",
       "101.168T",
