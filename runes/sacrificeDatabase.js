@@ -2412,7 +2412,7 @@ const SACRIFICE_RUNE_DATABASE = {
       "2.07SpDe",
     ],
   },
-  "Unstoppable Hacker": {
+  "Unstoppaeble Hacker": {
     name: "Unstoppable Hacker",
     dropName: "Unstoppable Hacker",
     realm: "Realm 1",
