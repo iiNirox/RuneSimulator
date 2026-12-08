@@ -476,7 +476,7 @@ const RUNE_DATABASE = {
           { name: "Eternal Sakura", odds: "1UQg", type: "BASIC", cap: "???", maxLevel: 180, color: ["#ffd49a", "#ff9a5c"] },
           { name: "Cherry Blossom", odds: "1QnQg", type: "BASIC", cap: "???", maxLevel: 185, color: ["#ff3cdc", "#ff9ad6"] },
           { name: "Divine Petals", odds: "25sg", type: "BASIC", cap: "???", maxLevel: 100, color: ["#ffe6f6", "#ffa6e0"] },
-          { name: "Untouchable Sakura", odds: "10OcTg", type: "NOOBINIAL", maxLevel: "???", color: ["#ff9ad6", "#ffd49a", "#ff6ac8"] },
+          { name: "Untouchable Sakura", odds: "10OcTg", type: "NOOBINIAL", maxLevel: "235", color: ["#ff9ad6", "#ffd49a", "#ff6ac8"] },
         ],
       },
       Torii: {
