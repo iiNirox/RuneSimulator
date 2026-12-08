@@ -491,7 +491,7 @@ const RUNE_DATABASE = {
           { name: "Torii Lord", odds: "120UQg", type: "BASIC", cap: "???", maxLevel: 250, color: ["#ff8a0a", "#ffd21a", "#ff5a0a"] },
           { name: "Destiny", odds: "175QnQg", type: "BASIC", cap: "???", maxLevel: 225, color: ["#ff7aa8", "#ffb4d0"] },
           { name: "The True Path", odds: "250sg", type: "BASIC", cap: "???", maxLevel: 200, color: ["#12b8d8", "#2a9af0"] },
-          { name: "Divine Gates", odds: "75OcTg", type: "NOOBINIAL", maxLevel: "???", color: ["#ffd0a0", "#ff9a5c", "#ffb04a"] },
+          { name: "Divine Gates", odds: "75OcTg", type: "NOOBINIAL", maxLevel: "230", color: ["#ffd0a0", "#ff9a5c", "#ffb04a"] },
         ],
       },
       Bushido: {
