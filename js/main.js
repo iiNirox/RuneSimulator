@@ -1,6 +1,268 @@
 // =========================================================================
-// 1. ROBLOX MATH PREFIXES UP TO 1e303 (Centillion)
+// 1. BIG NUMBER ENGINE & ROBLOX MATH PREFIXES
 // =========================================================================
+class BigNumber {
+  constructor(value) {
+    this.m = 0;
+    this.e = 0;
+    if (value instanceof BigNumber) {
+      this.m = value.m;
+      this.e = value.e;
+    } else if (typeof value === "number") {
+      BigNumber._setFromNumber(this, value);
+    } else if (typeof value === "string") {
+      BigNumber._setFromString(this, value);
+    } else {
+      BigNumber._setFromNumber(this, Number(value));
+    }
+  }
+
+  static _setNormalized(b, m, e) {
+    if (m !== m) {
+      b.m = NaN;
+      b.e = 0;
+      return b;
+    }
+    if (!isFinite(m)) {
+      b.m = m;
+      b.e = 0;
+      return b;
+    }
+    if (m === 0) {
+      b.m = 0;
+      b.e = 0;
+      return b;
+    }
+    const ex = Math.floor(Math.log10(Math.abs(m)));
+    if (ex !== 0) {
+      m = m / Math.pow(10, ex);
+      e += ex;
+    }
+    let am = Math.abs(m);
+    while (am >= 10) {
+      m /= 10;
+      e += 1;
+      am = Math.abs(m);
+    }
+    while (am < 1) {
+      m *= 10;
+      e -= 1;
+      am = Math.abs(m);
+    }
+    b.m = m;
+    b.e = e;
+    return b;
+  }
+
+  static _make(m, e) {
+    return BigNumber._setNormalized(Object.create(BigNumber.prototype), m, e);
+  }
+
+  static _setFromNumber(b, n) {
+    if (n !== n) {
+      b.m = NaN;
+      b.e = 0;
+      return;
+    }
+    if (!isFinite(n)) {
+      b.m = n;
+      b.e = 0;
+      return;
+    }
+    if (n === 0) {
+      b.m = 0;
+      b.e = 0;
+      return;
+    }
+    const parts = Math.abs(n).toExponential().split("e");
+    b.m = (n < 0 ? -1 : 1) * Number(parts[0]);
+    b.e = Number(parts[1]);
+  }
+
+  static _setFromString(b, str) {
+    const s = String(str).trim().replace(/,/g, "");
+    if (s === "") {
+      b.m = 0;
+      b.e = 0;
+      return;
+    }
+    if (/^[+]?infinity$/i.test(s)) {
+      b.m = Infinity;
+      b.e = 0;
+      return;
+    }
+    if (/^-infinity$/i.test(s)) {
+      b.m = -Infinity;
+      b.e = 0;
+      return;
+    }
+    const mt = s.match(/^([+-]?)(\d*\.?\d*)(?:e([+-]?\d+))?$/i);
+    if (!mt || (mt[2] === "" && mt[3] === undefined) || mt[2] === ".") {
+      b.m = 0;
+      b.e = 0;
+      return;
+    }
+    const sign = mt[1] === "-" ? -1 : 1;
+    const mant = mt[2] === "" ? 1 : Number(mt[2]);
+    if (mt[3] === undefined) {
+      BigNumber._setFromNumber(b, sign * mant);
+      return;
+    }
+    BigNumber._setNormalized(b, sign * mant, Number(mt[3]));
+  }
+
+  static from(v) {
+    return v instanceof BigNumber ? v : new BigNumber(v);
+  }
+
+  static max(a, b) {
+    a = BigNumber.from(a);
+    b = BigNumber.from(b);
+    const c = a.cmp(b);
+    if (c !== c) return BigNumber._make(NaN, 0);
+    return c >= 0 ? a : b;
+  }
+
+  static min(a, b) {
+    a = BigNumber.from(a);
+    b = BigNumber.from(b);
+    const c = a.cmp(b);
+    if (c !== c) return BigNumber._make(NaN, 0);
+    return c <= 0 ? a : b;
+  }
+
+  plus(o) {
+    const a = this;
+    const b = BigNumber.from(o);
+    if (a.m !== a.m || b.m !== b.m) return BigNumber._make(NaN, 0);
+    if (!isFinite(a.m) || !isFinite(b.m)) return BigNumber._make(a.m + b.m, 0);
+    if (a.m === 0) return b;
+    if (b.m === 0) return a;
+    const d = a.e - b.e;
+    if (d > 17) return a;
+    if (d < -17) return b;
+    if (d >= 0) return BigNumber._make(a.m + b.m / Math.pow(10, d), a.e);
+    return BigNumber._make(a.m / Math.pow(10, -d) + b.m, b.e);
+  }
+
+  neg() {
+    return BigNumber._make(this.m === 0 ? 0 : -this.m, this.e);
+  }
+
+  minus(o) {
+    return this.plus(BigNumber.from(o).neg());
+  }
+
+  times(o) {
+    const a = this;
+    const b = BigNumber.from(o);
+    if (!isFinite(a.m) || !isFinite(b.m)) return BigNumber._make(a.m * b.m, 0);
+    return BigNumber._make(a.m * b.m, a.e + b.e);
+  }
+
+  div(o) {
+    const a = this;
+    const b = BigNumber.from(o);
+    if (!isFinite(a.m) || !isFinite(b.m)) return BigNumber._make(a.m / b.m, 0);
+    if (b.m === 0) {
+      return BigNumber._make(
+        a.m === 0 ? NaN : a.m > 0 ? Infinity : -Infinity,
+        0,
+      );
+    }
+    return BigNumber._make(a.m / b.m, a.e - b.e);
+  }
+
+  sqrt() {
+    if (this.m !== this.m || this.m < 0) return BigNumber._make(NaN, 0);
+    if (this.m === 0 || !isFinite(this.m)) return this;
+    const parity = this.e - 2 * Math.floor(this.e / 2);
+    const half = (this.e - parity) / 2;
+    return BigNumber._make(Math.sqrt(parity ? this.m * 10 : this.m), half);
+  }
+
+  log10() {
+    if (this.m !== this.m || this.m < 0) return NaN;
+    if (this.m === 0) return -Infinity;
+    if (!isFinite(this.m)) return Infinity;
+    return this.e + Math.log10(this.m);
+  }
+
+  abs() {
+    return this.m < 0 ? this.neg() : this;
+  }
+
+  _roundWith(fn) {
+    if (this.m === 0 || this.m !== this.m || !isFinite(this.m)) return this;
+    if (this.e >= 15) return this;
+    let n = this.toNumber();
+    if (n === 0) n = this.m > 0 ? 1e-300 : -1e-300;
+    return new BigNumber(fn(n));
+  }
+
+  floor() {
+    return this._roundWith(Math.floor);
+  }
+
+  ceil() {
+    return this._roundWith(Math.ceil);
+  }
+
+  round() {
+    return this._roundWith(Math.round);
+  }
+
+  cmp(o) {
+    const a = this;
+    const b = BigNumber.from(o);
+    if (a.m !== a.m || b.m !== b.m) return NaN;
+    const ai = isFinite(a.m) ? 0 : a.m;
+    const bi = isFinite(b.m) ? 0 : b.m;
+    if (ai !== 0 || bi !== 0) return ai === bi ? 0 : ai > bi ? 1 : -1;
+    const sa = a.m > 0 ? 1 : a.m < 0 ? -1 : 0;
+    const sb = b.m > 0 ? 1 : b.m < 0 ? -1 : 0;
+    if (sa !== sb) return sa > sb ? 1 : -1;
+    if (sa === 0) return 0;
+    if (a.e !== b.e) return (a.e > b.e ? 1 : -1) * sa;
+    return a.m === b.m ? 0 : a.m > b.m ? 1 : -1;
+  }
+
+  eq(o) {
+    return this.cmp(o) === 0;
+  }
+  lt(o) {
+    return this.cmp(o) < 0;
+  }
+  lte(o) {
+    return this.cmp(o) <= 0;
+  }
+  gt(o) {
+    return this.cmp(o) > 0;
+  }
+  gte(o) {
+    return this.cmp(o) >= 0;
+  }
+
+  isZero() {
+    return this.m === 0;
+  }
+  isFinite() {
+    return isFinite(this.m);
+  }
+  isNaN() {
+    return this.m !== this.m;
+  }
+
+  toNumber() {
+    if (this.m !== this.m) return NaN;
+    if (!isFinite(this.m)) return this.m;
+    if (this.m === 0) return 0;
+    if (this.e > 308) return this.m > 0 ? Infinity : -Infinity;
+    if (this.e < -324) return 0;
+    return Number(`${this.m}e${this.e}`);
+  }
+}
+
 function buildRobloxSuffixTable() {
   const baseOnes = ["", "U", "D", "T", "Qd", "Qn", "Sx", "Sp", "Oc", "No"];
   const tensGroups = [
@@ -42,12 +304,19 @@ function buildRobloxSuffixTable() {
 }
 
 const SUFFIX_TABLE = buildRobloxSuffixTable();
+const CASE_SENSITIVE_SUFFIX_ROOTS = ["qg", "Qg", "sg", "Sg"];
 
 const SUFFIX_EXACT_MAP = {};
 const SUFFIX_LOWER_MAP = {};
 SUFFIX_TABLE.forEach((item) => {
   SUFFIX_EXACT_MAP[item.suf] = item.exp;
-  if (SUFFIX_LOWER_MAP[item.suf.toLowerCase()] === undefined) {
+  const isCaseSensitive = CASE_SENSITIVE_SUFFIX_ROOTS.some((root) =>
+    item.suf.endsWith(root),
+  );
+  if (
+    !isCaseSensitive &&
+    SUFFIX_LOWER_MAP[item.suf.toLowerCase()] === undefined
+  ) {
     SUFFIX_LOWER_MAP[item.suf.toLowerCase()] = item.exp;
   }
 });
@@ -69,6 +338,58 @@ ALIAS_ROOTS.forEach((group) => {
 SUFFIX_LOWER_MAP["ct"] = 303;
 SUFFIX_LOWER_MAP["cent"] = 303;
 SUFFIX_LOWER_MAP["n"] = 30;
+
+function parseBigGameNumber(str, fallback = 1) {
+  if (str instanceof BigNumber) {
+    return !str.isNaN() && str.isFinite() && str.gte(0)
+      ? str
+      : BigNumber.from(fallback);
+  }
+  if (typeof str === "number") {
+    return isFinite(str) && str >= 0
+      ? new BigNumber(str)
+      : BigNumber.from(fallback);
+  }
+  if (str === null || str === undefined) return BigNumber.from(fallback);
+  const clean = String(str).trim().replace(/,/g, "");
+  if (!clean) return BigNumber.from(fallback);
+
+  const sci = clean.match(/^([+-]?)([\d.]*)\s*e\s*([+-]?\d+)$/i);
+  if (sci) {
+    const mant = sci[2] === "" ? "1" : sci[2];
+    const val = new BigNumber(`${sci[1]}${mant}e${sci[3]}`);
+    return !val.isNaN() && val.isFinite() && val.gte(0)
+      ? val
+      : BigNumber.from(fallback);
+  }
+
+  const match = clean.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*([a-zA-Z]*)$/);
+  if (match) {
+    const digits = match[1];
+    const rawSuf = match[2];
+    if (!rawSuf) {
+      const val = new BigNumber(digits);
+      return !val.isNaN() && val.isFinite() && val.gte(0)
+        ? val
+        : BigNumber.from(fallback);
+    }
+    const exp =
+      SUFFIX_EXACT_MAP[rawSuf] !== undefined
+        ? SUFFIX_EXACT_MAP[rawSuf]
+        : SUFFIX_LOWER_MAP[rawSuf.toLowerCase()];
+    if (exp !== undefined) {
+      const val = new BigNumber(`${digits}e${exp}`);
+      return !val.isNaN() && val.isFinite() && val.gte(0)
+        ? val
+        : BigNumber.from(fallback);
+    }
+  }
+
+  const parsed = parseFloat(clean);
+  return isFinite(parsed) && parsed >= 0
+    ? new BigNumber(parsed)
+    : BigNumber.from(fallback);
+}
 
 function parseGameNumber(str, fallback = 1) {
   if (typeof str === "number") return isFinite(str) && str > 0 ? str : fallback;
@@ -103,6 +424,30 @@ function stripDecimalZeros(numStr) {
 }
 
 function formatGameNumber(num, decimals = 2) {
+  if (num instanceof BigNumber) {
+    if (num.isNaN() || !num.isFinite()) return "∞";
+    if (num.isZero()) return "0";
+    const sign = num.m < 0 ? "-" : "";
+    const abs = num.abs();
+    if (abs.e < 3) {
+      const n = abs.toNumber();
+      if (n >= 100 || Number.isInteger(n)) {
+        return (
+          sign +
+          n.toLocaleString(undefined, { maximumFractionDigits: decimals })
+        );
+      }
+      return sign + stripDecimalZeros(n.toFixed(decimals));
+    }
+    const tierIndex = Math.floor(abs.e / 3) - 1;
+    if (tierIndex >= 0 && tierIndex < SUFFIX_TABLE.length) {
+      const item = SUFFIX_TABLE[tierIndex];
+      const scaled = abs.m * Math.pow(10, abs.e - item.exp);
+      return `${sign}${stripDecimalZeros(scaled.toFixed(decimals))}${item.suf}`;
+    }
+    return `${sign}${stripDecimalZeros(abs.m.toFixed(decimals))}e${abs.e}`;
+  }
+
   if (!isFinite(num) || isNaN(num)) return "Ce+";
   if (num === 0) return "0";
   const abs = Math.abs(num);
@@ -122,7 +467,24 @@ function formatGameNumber(num, decimals = 2) {
   return num.toFixed(decimals);
 }
 
+// ln(1 - p) as a BigNumber for 0 <= p <= 1, accurate even when p < 1e-308
+function log1pNegative(p) {
+  p = BigNumber.from(p);
+  if (p.isZero()) return new BigNumber(0);
+  if (p.e < -8) {
+    return p.times(new BigNumber(1).plus(p.div(2))).neg();
+  }
+  return new BigNumber(Math.log1p(-p.toNumber()));
+}
+
 function formatEta(seconds) {
+  if (seconds instanceof BigNumber) {
+    if (seconds.isNaN() || !seconds.isFinite() || seconds.lt(0))
+      return "Forever";
+    if (seconds.isZero()) return "0s";
+    if (seconds.gte(60 * 86400)) return "Forever";
+    seconds = seconds.toNumber();
+  }
   if (!isFinite(seconds) || seconds < 0) return "Forever";
   if (seconds === 0) return "0s";
 
@@ -163,12 +525,25 @@ function formatEta(seconds) {
 }
 
 function formatFullSacrificeTime(seconds) {
+  const YEAR_SEC = 365 * 86400;
+  if (seconds instanceof BigNumber) {
+    if (seconds.isNaN() || !seconds.isFinite() || seconds.lt(0))
+      return "∞ (Forever)";
+    if (seconds.isZero()) return "0s";
+    if (seconds.lt(0.5)) {
+      return `Instant (${stripDecimalZeros(seconds.toNumber().toFixed(3))}s)`;
+    }
+    if (seconds.gte(YEAR_SEC * 100)) {
+      return `${formatGameNumber(seconds.div(YEAR_SEC), 2)} years`;
+    }
+    seconds = seconds.toNumber();
+  }
+
   if (!isFinite(seconds) || seconds < 0) return "∞ (Forever)";
   if (seconds === 0) return "0s";
   if (seconds < 0.5)
     return `Instant (${stripDecimalZeros(seconds.toFixed(3))}s)`;
 
-  const YEAR_SEC = 365 * 86400;
   const MONTH_SEC = 30 * 86400;
   if (seconds >= YEAR_SEC * 100) {
     return `${formatGameNumber(seconds / YEAR_SEC, 2)} years`;
@@ -200,6 +575,66 @@ function formatFullSacrificeTime(seconds) {
 }
 
 // =========================================================================
+// 2. RUNE COLORS & RARITY FALLBACKS
+// =========================================================================
+const RARITY_COLOR_BANDS = [
+  { max: 1.5, color: "#eef1fb" },
+  { max: 10, color: "#3fe0c5" },
+  { max: 100, color: "#45c8ff" },
+  { max: 1e4, color: "#7c9fff" },
+  { max: 1e7, color: "#b18bfc" },
+  { max: 1e12, color: "#e17ae0" },
+  { max: 1e20, color: "#f5b94d" },
+  { max: 1e35, color: "#ff7a90" },
+  { max: Infinity, color: "#ffd76a" },
+];
+
+function hexToRgbTriplet(hex) {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!m) return "255, 255, 255";
+  return `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}`;
+}
+
+function getRuneColor(drop) {
+  if (drop && Array.isArray(drop.color) && drop.color.length > 0) {
+    return drop.color[0];
+  }
+  if (drop && typeof drop.color === "string" && drop.color) {
+    return drop.color;
+  }
+  const denom = parseBigGameNumber(drop ? drop.odds : 1, 1).toNumber();
+  for (let i = 0; i < RARITY_COLOR_BANDS.length; i++) {
+    if (denom <= RARITY_COLOR_BANDS[i].max) return RARITY_COLOR_BANDS[i].color;
+  }
+  return RARITY_COLOR_BANDS[RARITY_COLOR_BANDS.length - 1].color;
+}
+
+function getRuneColorStyle(drop) {
+  const custom = drop && drop.color;
+  if (Array.isArray(custom) && custom.length >= 2) {
+    const stops = custom.join(", ");
+    const glowRgb = hexToRgbTriplet(custom[0]);
+    return (
+      `background-image: linear-gradient(to bottom, ${stops});` +
+      "background-color: transparent;" +
+      "-webkit-background-clip: text;" +
+      "background-clip: text;" +
+      "color: transparent;" +
+      "-webkit-text-fill-color: transparent;" +
+      `filter: drop-shadow(0 0 2px rgba(${glowRgb}, 0.7)) drop-shadow(0 0 5px rgba(${glowRgb}, 0.55)) drop-shadow(0 0 10px rgba(${glowRgb}, 0.35));` +
+      "text-shadow: none;"
+    );
+  }
+
+  const color = getRuneColor(drop);
+  const rgb = hexToRgbTriplet(color);
+  return (
+    `color: ${color};` +
+    `text-shadow: 0 0 2px rgba(${rgb}, 0.75), 0 0 5px rgba(${rgb}, 0.6), 0 0 10px rgba(${rgb}, 0.35);`
+  );
+}
+
+// =========================================================================
 // 3. STATE
 // =========================================================================
 const state = {
@@ -222,7 +657,7 @@ const state = {
     timeElapsed: 0,
     noobinialsPulled: 0,
     rarestDropName: null,
-    rarestDropBaseOdds: 0,
+    rarestDropBaseOdds: new BigNumber(0),
     inventory: {},
     pity: {},
   },
@@ -334,69 +769,467 @@ function loadSettings() {
 }
 
 // =========================================================================
-// 4. RUNE CHANCE CALCULATION (Noobinials ignore luck, 1.5x when Luck == 1)
+// 4. RUNE ENGINE (LUCK, CAPS, SHARED ROLL CONTENTION, PITY, CLONES, VARIANCE)
 // =========================================================================
+const COPIES_PER_SUCCESS = 2;
+const NOOBINIAL_PITY_MULT = 2;
+const MIN_SPEED_SECONDS = 0.001;
+
 function getPlayerStats() {
   const isNormalRps = getRpsCategory(state.pack) === "Normal RPS";
-  const rawLuck = Math.max(
-    0.0001,
-    parseGameNumber(document.getElementById("runeLuckInput").value, 1),
-  );
-  const luck = isNormalRps && state.forceLuckOne ? 1 : rawLuck;
-  const bulk = Math.max(
+  const rawLuck = BigNumber.max(
     1,
-    Math.floor(
-      parseGameNumber(document.getElementById("runeBulkInput").value, 1),
-    ),
+    parseBigGameNumber(document.getElementById("runeLuckInput").value, 1),
+  );
+  const luck = isNormalRps && state.forceLuckOne ? new BigNumber(1) : rawLuck;
+  const bulk = BigNumber.max(
+    1,
+    parseBigGameNumber(
+      document.getElementById("runeBulkInput").value,
+      1,
+    ).floor(),
   );
   const speed = Math.max(
-    0.001,
+    MIN_SPEED_SECONDS,
     parseFloat(document.getElementById("runeSpeedInput").value) || 0.05,
   );
   return { luck, bulk, speed };
 }
 
-// Noobinials ignore luck, EXCEPT when luck is exactly 1: then every Noobinial
-// drop yields 1.5x the amount (the chance itself is NOT changed).
-const NOOBINIAL_LUCK_ONE_BOOST = 1.5;
-// Noobinials have pity: guaranteed drop after (2 x chance) rolls.
-const NOOBINIAL_PITY_MULT = 2.0;
-
-// Expected rolls to land one drop when a pity cap of (pityMult x chance) rolls applies.
-// E = (1 - (1-p)^N) / p with p = 1/chance, N = pityMult * chance
-function expectedRollsWithPity(chance, pityMult) {
-  if (!(chance > 1)) return 1;
-  if (!pityMult) return chance;
-  const p = 1 / chance;
-  const n = pityMult * chance;
-  const val = -Math.expm1(n * Math.log1p(-p)) / p;
-  return isFinite(val) && val > 0 ? Math.min(val, chance) : chance;
+function getCopiesPerSuccess(packObj) {
+  if (packObj && packObj.clones === false) return 1;
+  return COPIES_PER_SUCCESS >= 1 ? Math.floor(COPIES_PER_SUCCESS) : 1;
 }
 
-function computeRuneChance(drop, luck) {
-  const baseOdds = parseGameNumber(drop.odds, 1);
+function getSuccessesNeeded(copies, packObj) {
+  const bigCopies = BigNumber.from(copies);
+  const per = getCopiesPerSuccess(packObj);
+  return per === 1 ? bigCopies : bigCopies.div(per).ceil();
+}
+
+function getExpectedCopies(successes, packObj) {
+  return BigNumber.from(successes).times(getCopiesPerSuccess(packObj));
+}
+
+function getDropCap(drop) {
+  if (!drop || drop.cap === null || drop.cap === undefined) return null;
+  if (typeof drop.cap === "string" && drop.cap.trim() === "") return null;
+  return parseBigGameNumber(drop.cap, 1);
+}
+
+function hasDropCap(drop) {
+  return drop.type !== "NOOBINIAL" && getDropCap(drop) !== null;
+}
+
+function getEffectiveDenominator(drop, luckValue) {
+  const base = parseBigGameNumber(drop.odds, 1);
+  if (drop.type === "NOOBINIAL") {
+    return base;
+  }
+  const luck = BigNumber.max(1, BigNumber.from(luckValue));
+  const effective = base.div(luck);
+  const cap = getDropCap(drop);
+  if (cap === null) return effective;
+  return BigNumber.max(cap, effective);
+}
+
+function getEffectiveChance(drop, luckValue) {
+  const denom = getEffectiveDenominator(drop, luckValue);
+  return denom.gt(0) ? new BigNumber(1).div(denom) : new BigNumber(0);
+}
+
+function isDropAtCap(drop, luckValue) {
+  if (!hasDropCap(drop)) return false;
+  const base = parseBigGameNumber(drop.odds, 1);
+  const luck = BigNumber.max(1, BigNumber.from(luckValue));
+  return base.div(luck).lte(getDropCap(drop));
+}
+
+// Shared roll ("contention"):
+// Every rune-open is one roll against the whole drop table. Capped Basic drops
+// and Noobinials share the pool; uncapped Basic drops are excluded. When the
+// pool's raw chances sum to > 100%, every pooled drop's per-roll chance is
+// scaled down by totalWeight.
+function isPooledDrop(drop) {
+  return drop.type === "NOOBINIAL" || getDropCap(drop) !== null;
+}
+
+function getTotalPoolWeight(packObj, luckValue) {
+  if (!packObj || !Array.isArray(packObj.drops)) return new BigNumber(0);
+  return packObj.drops.reduce((sum, d) => {
+    if (!isPooledDrop(d)) return sum;
+    return sum.plus(getEffectiveChance(d, luckValue));
+  }, new BigNumber(0));
+}
+
+function isDropContended(drop, luckValue, packObj) {
+  if (!packObj || !isPooledDrop(drop)) return false;
+  return getTotalPoolWeight(packObj, luckValue).gt(1);
+}
+
+function getNormalizedChance(drop, luckValue, packObj) {
+  const raw = getEffectiveChance(drop, luckValue);
+  if (!packObj || !isPooledDrop(drop)) return raw;
+  const totalWeight = getTotalPoolWeight(packObj, luckValue);
+  return totalWeight.gt(1) ? raw.div(totalWeight) : raw;
+}
+
+function getNormalizedDenominator(drop, luckValue, packObj) {
+  const chance = getNormalizedChance(drop, luckValue, packObj);
+  return chance.gt(0) ? new BigNumber(1).div(chance) : new BigNumber(Infinity);
+}
+
+// Bulk-aware pity: Noobinials only, guaranteed after (2 x normalizedDenom)
+// misses, capped at most ONE forced pity drop per bulk opening action.
+function getEffectivePityMultiplier(drop, luckValue, packObj, bulk) {
+  if (drop.type !== "NOOBINIAL") return Infinity;
+  if (bulk === undefined || bulk === null) return NOOBINIAL_PITY_MULT;
+
+  const B = BigNumber.from(bulk);
+  if (B.isNaN() || B.lte(1)) return NOOBINIAL_PITY_MULT;
+
+  const chance = packObj
+    ? getNormalizedChance(drop, luckValue, packObj)
+    : getEffectiveChance(drop, luckValue);
+  const p = BigNumber.min(1, chance);
+  if (!p.gt(0) || p.gte(1)) return NOOBINIAL_PITY_MULT;
+
+  const denom = new BigNumber(1).div(p);
+  const M = BigNumber.max(1, denom.times(NOOBINIAL_PITY_MULT).round());
+  if (B.lte(M)) return NOOBINIAL_PITY_MULT;
+
+  const oneMinusP = new BigNumber(1).minus(p);
+  const logQM = M.times(log1pNegative(p)).toNumber();
+  const qM = Math.exp(logQM);
+  const oneMinusQM = -Math.expm1(logQM);
+  if (!(oneMinusQM > 0)) return NOOBINIAL_PITY_MULT;
+
+  const extraUncapped = p.times(qM).div(oneMinusQM);
+  const lambda = B.times(extraUncapped).div(oneMinusP);
+  const n = BigNumber.max(1, B.div(M));
+  const s = Math.min(lambda.div(n).toNumber(), 1 - 1e-12);
+  if (!(s > 0)) return Infinity;
+
+  const expo = n.times(Math.log1p(-s)).toNumber();
+  const pForced = -Math.expm1(expo);
+  const extra = oneMinusP.times(pForced).div(B);
+  if (!extra.gt(0)) return Infinity;
+
+  const m = p.plus(extra).div(extra).log10() * Math.LN10;
+  return Math.max(NOOBINIAL_PITY_MULT, m);
+}
+
+function getPityThreshold(drop, luckValue, packObj, bulk) {
+  if (drop.type !== "NOOBINIAL") {
+    return new BigNumber(Infinity);
+  }
+  const denom = packObj
+    ? getNormalizedDenominator(drop, luckValue, packObj)
+    : getEffectiveDenominator(drop, luckValue);
+  const m = getEffectivePityMultiplier(drop, luckValue, packObj, bulk);
+  if (!isFinite(m)) return new BigNumber(Infinity);
+  return BigNumber.max(1, denom.times(m).round());
+}
+
+// Closed-form expected individual rune-opens for ONE success, accounting for
+// shared-roll contention and bulk-aware pity: E[T] = (1 - (1 - p)^M) / p
+function expectedTrialsPerSuccess(drop, luckValue, packObj, bulk) {
+  const p = BigNumber.min(1, getNormalizedChance(drop, luckValue, packObj));
+  const M = getPityThreshold(drop, luckValue, packObj, bulk);
+
+  if (!p.gt(0)) return new BigNumber(Infinity);
+  if (!M.isFinite()) return new BigNumber(1).div(p);
+
+  const logQM = M.times(log1pNegative(p)).toNumber();
+  const qM = Math.exp(logQM);
+  return new BigNumber(1 - qM).div(p);
+}
+
+// Exact u-th quantile (0 < u < 1) of opens for ONE success (pity-capped geometric)
+function singleCopyQuantile(drop, luckValue, u, packObj, bulk) {
+  const p = BigNumber.min(1, getNormalizedChance(drop, luckValue, packObj));
+  if (!p.gt(0)) return new BigNumber(Infinity);
+  if (p.gte(1)) return new BigNumber(1);
+
+  const M = getPityThreshold(drop, luckValue, packObj, bulk);
+  const ratio = new BigNumber(Math.log(1 - u)).div(log1pNegative(p));
+  const k = BigNumber.max(1, ratio.times(1 - 1e-12).ceil());
+  return M.isFinite() ? BigNumber.min(k, M) : k;
+}
+
+function singleTrialStats(drop, luckValue, packObj, bulk) {
+  const p = BigNumber.min(1, getNormalizedChance(drop, luckValue, packObj));
+  const M = getPityThreshold(drop, luckValue, packObj, bulk);
+  const one = new BigNumber(1);
+  const q = one.minus(p);
+
+  if (!M.isFinite()) {
+    const meanNoPity = one.div(p);
+    const varianceNoPity = q.div(p.times(p));
+    return {
+      mean: meanNoPity,
+      variance: varianceNoPity,
+      stdDev: varianceNoPity.sqrt(),
+    };
+  }
+
+  const logQ = log1pNegative(p);
+  const qM = Math.exp(M.times(logQ).toNumber());
+  const qM1 = Math.exp(M.minus(1).times(logQ).toNumber());
+  const mean = new BigNumber(1 - qM).div(p);
+  const bracket = one.minus(M.times(p).plus(q).times(qM1));
+  const s1 = q.times(bracket).div(p.times(p));
+  const meanSquare = s1.times(2).plus(mean);
+  const variance = BigNumber.max(0, meanSquare.minus(mean.times(mean)));
+
+  return { mean, variance, stdDev: variance.sqrt() };
+}
+
+function totalTrialsStats(drop, luckValue, copies, packObj, bulk) {
+  const single = singleTrialStats(drop, luckValue, packObj, bulk);
+  const successesNeeded = getSuccessesNeeded(copies, packObj);
+  const variance = successesNeeded.times(single.variance);
+  return {
+    mean: successesNeeded.times(single.mean),
+    variance,
+    stdDev: variance.sqrt(),
+  };
+}
+
+function probit(p) {
+  if (!(p > 0) || !(p < 1)) {
+    if (p <= 0) return -Infinity;
+    if (p >= 1) return Infinity;
+    return NaN;
+  }
+  const a = [
+    -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2,
+    1.38357751867269e2, -3.066479806614716e1, 2.506628277459239,
+  ];
+  const b = [
+    -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2,
+    6.680131188771972e1, -1.328068155288572e1,
+  ];
+  const c = [
+    -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838,
+    -2.549732539343734, 4.374664141464968, 2.938163982698783,
+  ];
+  const d = [
+    7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996,
+    3.754408661907416,
+  ];
+  const pLow = 0.02425;
+  const pHigh = 1 - pLow;
+
+  if (p < pLow) {
+    const q = Math.sqrt(-2 * Math.log(p));
+    return (
+      (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    );
+  }
+  if (p <= pHigh) {
+    const q = p - 0.5;
+    const r = q * q;
+    return (
+      ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) *
+        q) /
+      (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+    );
+  }
+  const q = Math.sqrt(-2 * Math.log(1 - p));
+  return (
+    -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+    ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+  );
+}
+
+function gammaQuantile(mean, variance, p) {
+  mean = BigNumber.from(mean);
+  variance = BigNumber.from(variance);
+  if (!variance.gt(0)) return mean;
+  const z = probit(p);
+  const k = mean.times(mean).div(variance).toNumber();
+  const h = k === Infinity ? 0 : 1 / (9 * k);
+  if (!isFinite(h)) return new BigNumber(0);
+  const term = 1 - h + z * Math.sqrt(h);
+  if (term < 0) return new BigNumber(0);
+  return mean.times(term * term * term);
+}
+
+function erlangCdf(n, y) {
+  if (n === 0) return y >= 0 ? 1 : 0;
+  if (!(y > 0)) return 0;
+  let t = Math.exp(-y);
+  if (y < n) {
+    for (let i = 1; i <= n; i++) t *= y / i;
+    let sum = t;
+    for (let k = n + 1; t > 1e-18 * sum && k < n + 2000; k++) {
+      t *= y / k;
+      sum += t;
+    }
+    return Math.min(1, sum);
+  }
+  let cum = t;
+  let term = t;
+  for (let j = 1; j < n; j++) {
+    term *= y / j;
+    cum += term;
+  }
+  return Math.max(0, 1 - cum);
+}
+
+function binomCoeff(n, k) {
+  let r = 1;
+  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
+  return r;
+}
+
+function sumCdf(X, cap, x) {
+  if (cap === null) return erlangCdf(X, x);
+  const c = Math.exp(-cap);
+  let total = 0;
+  for (let j = 0; j <= X && cap * j <= x; j++) {
+    const n = X - j;
+    let inner = 0;
+    for (let m = 0; m <= n && cap * (j + m) <= x; m++) {
+      const term =
+        binomCoeff(n, m) * Math.pow(c, m) * erlangCdf(n, x - cap * (j + m));
+      inner += m % 2 === 0 ? term : -term;
+    }
+    total += binomCoeff(X, j) * Math.pow(c, j) * inner;
+  }
+  return Math.min(1, Math.max(0, total));
+}
+
+function sumQuantile(X, cap, u) {
+  let lo = 0;
+  let hi = cap === null ? X + 20 * Math.sqrt(X) + 60 : cap * X;
+  if (cap === null) {
+    while (sumCdf(X, cap, hi) < u) hi *= 2;
+  }
+  for (let it = 0; it < 100; it++) {
+    const mid = (lo + hi) / 2;
+    if (sumCdf(X, cap, mid) >= u) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+function exactSmallCountQuantile(drop, luckValue, successes, u, packObj, bulk) {
+  const X = BigNumber.from(successes).toNumber();
+  if (!(X >= 2) || Math.floor(X) !== X) return null;
+
+  const chance = BigNumber.min(
+    1,
+    getNormalizedChance(drop, luckValue, packObj),
+  );
+  if (!chance.gt(0) || chance.gt(0.01)) return null;
+
+  const hasPity = getPityThreshold(drop, luckValue, packObj, bulk).isFinite();
+  if (X > (hasPity ? 40 : 100)) return null;
+
+  const cap = hasPity
+    ? getEffectivePityMultiplier(drop, luckValue, packObj, bulk)
+    : null;
+  return new BigNumber(sumQuantile(X, cap, u)).div(chance);
+}
+
+function totalTrialsPercentile(drop, luckValue, copies, p, packObj, bulk) {
+  const successes = getSuccessesNeeded(copies, packObj);
+  if (successes.eq(1)) {
+    return singleCopyQuantile(drop, luckValue, p, packObj, bulk);
+  }
+  const exact = exactSmallCountQuantile(
+    drop,
+    luckValue,
+    successes,
+    p,
+    packObj,
+    bulk,
+  );
+  if (exact) {
+    const ceilBound = successes.times(
+      getPityThreshold(drop, luckValue, packObj, bulk),
+    );
+    return BigNumber.max(successes, BigNumber.min(exact, ceilBound));
+  }
+  const stats = totalTrialsStats(drop, luckValue, copies, packObj, bulk);
+  const value = gammaQuantile(stats.mean, stats.variance, p);
+  const M = getPityThreshold(drop, luckValue, packObj, bulk);
+  return BigNumber.max(successes, BigNumber.min(value, successes.times(M)));
+}
+
+function computeRuneChance(drop, luck, packObj, bulk) {
+  const baseOdds = parseBigGameNumber(drop.odds, 1);
   const isNoobinial = drop.type === "NOOBINIAL";
-  const isLuckOne = Math.abs(luck - 1) < 1e-9;
-  const rawChance = isNoobinial ? baseOdds : baseOdds / luck;
-  // Amount multiplier applied to Noobinial drops when luck == 1
-  const amountMult = isNoobinial && isLuckOne ? NOOBINIAL_LUCK_ONE_BOOST : 1;
-  const capped = rawChance <= 1.0;
-  const chance = Math.max(1.0, rawChance);
-  const pityCap = isNoobinial ? chance * NOOBINIAL_PITY_MULT : Infinity;
-  // Average rolls per drop, accounting for pity on Noobinials
-  // (1.5x amount at luck 1 means fewer rolls are needed per drop)
-  const expectedRolls = isNoobinial
-    ? expectedRollsWithPity(chance, NOOBINIAL_PITY_MULT) / amountMult
-    : chance;
+  const rawChance = getEffectiveDenominator(drop, luck);
+  const chance = packObj
+    ? getNormalizedDenominator(drop, luck, packObj)
+    : rawChance;
+  const capped = isDropAtCap(drop, luck);
+  const contended = isDropContended(drop, luck, packObj);
+  const pityCap = getPityThreshold(drop, luck, packObj);
+  const effectivePityCap = getPityThreshold(drop, luck, packObj, bulk);
+  const expectedRolls = expectedTrialsPerSuccess(drop, luck, packObj, bulk);
+  const copiesPerSuccess = getCopiesPerSuccess(packObj);
   return {
     baseOdds,
+    rawChance,
     chance,
     capped,
+    contended,
     isNoobinial,
     pityCap,
-    amountMult,
+    effectivePityCap,
     expectedRolls,
+    copiesPerSuccess,
   };
+}
+
+// Lookup helper for Rune Sacrifice (matches pack and drop even if pack spelling differs)
+const PACK_NAME_ALIASES = {
+  awakened: "Awakend",
+  lumberjack: "Lumber Jack",
+  atlantis: "Altantis",
+  tori: "Torii",
+};
+
+function findPackAndDropInDatabase(packName, dropName) {
+  if (typeof RUNE_DATABASE === "undefined")
+    return { packObj: null, drop: null };
+  const targetPackLower = String(packName || "").toLowerCase();
+  const aliasPack = PACK_NAME_ALIASES[targetPackLower];
+  const targetDropLower = String(dropName || "").toLowerCase();
+
+  for (const realmName of Object.keys(RUNE_DATABASE)) {
+    const packs = RUNE_DATABASE[realmName].packs;
+    for (const pName of Object.keys(packs)) {
+      if (
+        pName.toLowerCase() === targetPackLower ||
+        (aliasPack && pName === aliasPack)
+      ) {
+        const packObj = packs[pName];
+        const drop = packObj.drops.find(
+          (d) => d.name.toLowerCase() === targetDropLower,
+        );
+        if (drop) return { packObj, drop };
+      }
+    }
+  }
+
+  for (const realmName of Object.keys(RUNE_DATABASE)) {
+    const packs = RUNE_DATABASE[realmName].packs;
+    for (const pName of Object.keys(packs)) {
+      const packObj = packs[pName];
+      const drop = packObj.drops.find(
+        (d) => d.name.toLowerCase() === targetDropLower,
+      );
+      if (drop) return { packObj, drop };
+    }
+  }
+
+  return { packObj: null, drop: null };
 }
 
 // =========================================================================
@@ -447,48 +1280,58 @@ function executeSimulatedBatches(batchCount) {
   const { luck, bulk, speed } = getPlayerStats();
   const packObj = RUNE_DATABASE[state.realm].packs[state.pack];
 
-  const runesOpenedThisStep = batchCount * bulk;
+  const bulkNum = bulk.toNumber();
+  const runesOpenedThisStep = batchCount * bulkNum;
   state.sim.runesOpened += runesOpenedThisStep;
   state.sim.timeElapsed += batchCount * speed;
 
   if (!state.sim.pity) state.sim.pity = {};
   packObj.drops.forEach((drop) => {
-    const info = computeRuneChance(drop, luck);
-    const prob = 1.0 / info.chance;
-    let hits = sampleBinomialOrPoisson(runesOpenedThisStep, prob);
+    const info = computeRuneChance(drop, luck, packObj, bulk);
+    const prob = BigNumber.min(
+      1,
+      getNormalizedChance(drop, luck, packObj),
+    ).toNumber();
+    let successes = sampleBinomialOrPoisson(runesOpenedThisStep, prob);
 
-    // Pity: Noobinials are guaranteed after (2 x chance) rolls without a drop
-    if (info.isNoobinial && isFinite(info.pityCap) && info.pityCap > 0) {
-      const counter = state.sim.pity[drop.name] || 0;
-      const totalRolls = counter + runesOpenedThisStep;
-      const pityHits = Math.floor(totalRolls / info.pityCap);
-      if (pityHits > hits) {
-        hits = pityHits;
-        state.sim.pity[drop.name] = totalRolls - pityHits * info.pityCap;
-      } else if (hits > 0) {
-        // Natural hit(s) reset the counter to somewhere within this step
-        state.sim.pity[drop.name] = Math.floor(
-          Math.random() * Math.min(runesOpenedThisStep, info.pityCap),
+    // Pity: Noobinials are guaranteed after (2 x normalizedDenom) misses,
+    // capped at most 1 forced pity drop per opening action (batch)
+    if (info.isNoobinial && info.pityCap.isFinite() && info.pityCap.gt(0)) {
+      const pityCapNum = info.pityCap.toNumber();
+      if (isFinite(pityCapNum) && pityCapNum > 0) {
+        const counter = state.sim.pity[drop.name] || 0;
+        const totalRolls = counter + runesOpenedThisStep;
+        const maxForcedByActions = Math.min(
+          batchCount,
+          Math.floor(totalRolls / pityCapNum),
         );
-      } else {
-        state.sim.pity[drop.name] = totalRolls;
+        if (maxForcedByActions > successes) {
+          successes = maxForcedByActions;
+          state.sim.pity[drop.name] = Math.max(
+            0,
+            totalRolls - maxForcedByActions * pityCapNum,
+          );
+        } else if (successes > 0) {
+          state.sim.pity[drop.name] = Math.floor(
+            Math.random() * Math.min(runesOpenedThisStep, pityCapNum),
+          );
+        } else {
+          state.sim.pity[drop.name] = totalRolls;
+        }
       }
     }
-    // Luck = 1: Noobinial drops give 1.5x the amount (fractional part rolled randomly)
-    if (hits > 0 && info.amountMult !== 1) {
-      const scaled = hits * info.amountMult;
-      const whole = Math.floor(scaled);
-      hits = whole + (Math.random() < scaled - whole ? 1 : 0);
-    }
-    if (hits > 0) {
+
+    // Guaranteed clones: each success gives 2 copies (1 for Event runes)
+    const copiesGained = successes * info.copiesPerSuccess;
+    if (copiesGained > 0) {
       state.sim.inventory[drop.name] =
-        (state.sim.inventory[drop.name] || 0) + hits;
+        (state.sim.inventory[drop.name] || 0) + copiesGained;
 
       if (drop.type === "NOOBINIAL") {
-        state.sim.noobinialsPulled += hits;
+        state.sim.noobinialsPulled += copiesGained;
       }
 
-      if (info.baseOdds > state.sim.rarestDropBaseOdds) {
+      if (info.baseOdds.gt(state.sim.rarestDropBaseOdds)) {
         state.sim.rarestDropBaseOdds = info.baseOdds;
         state.sim.rarestDropName = `${drop.name} (1/${formatGameNumber(info.baseOdds)})`;
       }
@@ -531,32 +1374,27 @@ function populatePackDropdown() {
   });
 }
 
-// Probability percentiles: P(1) Lucky, P(50) Median, P(99) Unlucky
-// Using k = -ln(1 - p) * chance (with 2x chance pity cap for Noobinials)
-const P1_FACTOR = -Math.log(1 - 0.01); // ~0.01005x
-const P50_FACTOR = -Math.log(1 - 0.5); // ~0.69315x
-const P99_FACTOR = -Math.log(1 - 0.99); // ~4.60517x
-
-function renderRuneRow(drop, luck, runesPerSec) {
-  const info = computeRuneChance(drop, luck);
+function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
+  const info = computeRuneChance(drop, luck, packObj, bulk);
   const isNoob = info.isNoobinial;
-  // Math ETA uses expected rolls (pity-adjusted for Noobinials); percentiles are based on raw chance
-  const etaSeconds =
-    runesPerSec > 0 ? info.expectedRolls / runesPerSec : Infinity;
-  const baseEtaSeconds = runesPerSec > 0 ? info.chance / runesPerSec : Infinity;
-  const etaText = etaSeconds < 0.5 ? "Instant" : formatEta(etaSeconds);
+  const nameStyle = getRuneColorStyle(drop);
+
+  const etaSeconds = runesPerSec.gt(0)
+    ? info.expectedRolls.div(runesPerSec)
+    : new BigNumber(Infinity);
+  const etaText = etaSeconds.lt(0.5) ? "Instant" : formatEta(etaSeconds);
 
   let etaColorClass = "text-emerald-400";
-  if (etaSeconds < 3600) {
+  if (etaSeconds.lt(3600)) {
     etaColorClass = "text-emerald-400";
-  } else if (etaSeconds < 86400) {
+  } else if (etaSeconds.lt(86400)) {
     etaColorClass = "text-amber-300";
-  } else if (etaSeconds < 604800) {
+  } else if (etaSeconds.lt(604800)) {
     etaColorClass = "text-orange-400";
   } else {
     etaColorClass = "text-red-400";
   }
-  if (etaSeconds < 0.5) {
+  if (etaSeconds.lt(0.5)) {
     etaColorClass = "text-emerald-400";
   }
 
@@ -567,24 +1405,33 @@ function renderRuneRow(drop, luck, runesPerSec) {
 
   let etaCellHtml = "";
   if (!isLuckMode) {
+    let etaTitle = etaText;
+    if (isNoob && info.pityCap.isFinite()) {
+      etaTitle += ` (Pity at ${formatGameNumber(info.pityCap)} opens)`;
+    }
     etaCellHtml = `
-      <div class="text-center font-mono text-xs font-medium ${etaColorClass} truncate tabular-nums" title="${etaText}">
+      <div class="text-center font-mono text-xs font-medium ${etaColorClass} truncate tabular-nums" title="${etaTitle}">
         ${etaText}
       </div>
     `;
   } else {
-    // Noobinials ONLY have a pity of double the chance (2.0x cap)
-    const p1Mult = isNoob ? Math.min(2.0, P1_FACTOR) : P1_FACTOR;
-    const p50Mult = isNoob ? Math.min(2.0, P50_FACTOR) : P50_FACTOR;
-    const p99Mult = isNoob ? Math.min(2.0, P99_FACTOR) : P99_FACTOR;
+    const p1Trials = singleCopyQuantile(drop, luck, 0.01, packObj, bulk);
+    const p50Trials = singleCopyQuantile(drop, luck, 0.5, packObj, bulk);
+    const p99Trials = singleCopyQuantile(drop, luck, 0.99, packObj, bulk);
 
-    const p1Sec = baseEtaSeconds * p1Mult;
-    const p50Sec = baseEtaSeconds * p50Mult;
-    const p99Sec = baseEtaSeconds * p99Mult;
+    const p1Sec = runesPerSec.gt(0)
+      ? p1Trials.div(runesPerSec)
+      : new BigNumber(Infinity);
+    const p50Sec = runesPerSec.gt(0)
+      ? p50Trials.div(runesPerSec)
+      : new BigNumber(Infinity);
+    const p99Sec = runesPerSec.gt(0)
+      ? p99Trials.div(runesPerSec)
+      : new BigNumber(Infinity);
 
-    const p1Text = p1Sec < 0.5 ? "Instant" : formatEta(p1Sec);
-    const p50Text = p50Sec < 0.5 ? "Instant" : formatEta(p50Sec);
-    const p99Text = p99Sec < 0.5 ? "Instant" : formatEta(p99Sec);
+    const p1Text = p1Sec.lt(0.5) ? "Instant" : formatEta(p1Sec);
+    const p50Text = p50Sec.lt(0.5) ? "Instant" : formatEta(p50Sec);
+    const p99Text = p99Sec.lt(0.5) ? "Instant" : formatEta(p99Sec);
 
     etaCellHtml = `
       <div class="grid grid-cols-3 gap-1 text-center font-mono">
@@ -604,23 +1451,42 @@ function renderRuneRow(drop, luck, runesPerSec) {
     `;
   }
 
+  const showRawNote =
+    info.contended &&
+    info.chance.isFinite() &&
+    info.rawChance.gt(0) &&
+    info.chance.div(info.rawChance).minus(1).abs().gt(0.0005);
+
+  const dropsPerSec = info.expectedRolls.gt(0)
+    ? runesPerSec.div(info.expectedRolls).times(info.copiesPerSuccess)
+    : new BigNumber(0);
+
+  const maxLvlHtml =
+    drop.maxLevel !== undefined && drop.maxLevel !== null
+      ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">Max Lv. ${formatGameNumber(drop.maxLevel, 0)}</span>`
+      : "";
+
   return `
     <div class="grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : "hover:bg-[#1b1d24]"} transition" style="grid-template-columns: ${gridTemplate}">
-      <div class="flex items-center justify-center min-w-0 text-center">
-        <span class="text-xs font-medium ${isNoob ? "noobinial-text font-semibold" : "text-[#e6e8ec]"} truncate text-center" title="${drop.name}">${drop.name}</span>
+      <div class="flex flex-col items-center justify-center min-w-0 text-center">
+        <span class="text-xs font-semibold truncate max-w-full text-center" style="${nameStyle}" title="${drop.name}${drop.maxLevel ? ` (Max Lv. ${formatGameNumber(drop.maxLevel, 0)})` : ""}">${drop.name}</span>
+        ${maxLvlHtml}
       </div>
       <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${formatGameNumber(info.baseOdds)}">
         1/${formatGameNumber(info.baseOdds)}
       </div>
-      <div class="flex items-center justify-center gap-1 font-mono text-xs min-w-0 tabular-nums text-center" title="1/${formatGameNumber(info.chance)}${info.capped ? " [CAP]" : ""}">
-        <span class="truncate ${isNoob ? "noobinial-text font-semibold" : "text-[#d1d5db]"}">1/${formatGameNumber(info.chance)}</span>
-        ${info.capped ? '<span class="text-[9px] font-medium px-1 rounded bg-[#252830] text-[#9ca3af] border border-[#323640] shrink-0">CAP</span>' : ""}
+      <div class="flex flex-col items-center justify-center font-mono text-xs min-w-0 tabular-nums text-center" title="1/${formatGameNumber(info.chance)}${info.capped ? " [CAP]" : ""}${showRawNote ? ` (raw 1/${formatGameNumber(info.rawChance)})` : ""}">
+        <div class="flex items-center justify-center gap-1 min-w-0 max-w-full">
+          <span class="truncate ${isNoob ? "noobinial-text font-semibold" : "text-[#d1d5db]"}">1/${formatGameNumber(info.chance)}</span>
+          ${info.capped ? '<span class="text-[9px] font-medium px-1 rounded bg-[#252830] text-[#9ca3af] border border-[#323640] shrink-0">CAP</span>' : ""}
+        </div>
+        ${showRawNote ? `<span class="text-[10px] text-[#6b7280] leading-tight truncate max-w-full">raw 1/${formatGameNumber(info.rawChance)}</span>` : ""}
       </div>
       ${etaCellHtml}
-      <div class="text-center font-mono text-xs min-w-0 tabular-nums" title="${runesPerSec / info.expectedRolls >= 1 ? `${formatGameNumber(runesPerSec / info.expectedRolls)} /s` : "Less than 1/s"}">
+      <div class="text-center font-mono text-xs min-w-0 tabular-nums" title="${dropsPerSec.gte(1) ? `${formatGameNumber(dropsPerSec)} /s` : "Less than 1/s"}">
         ${
-          runesPerSec / info.expectedRolls >= 1
-            ? `<span class="text-[#d1d5db]">${formatGameNumber(runesPerSec / info.expectedRolls)}/s</span>`
+          dropsPerSec.gte(1)
+            ? `<span class="text-[#d1d5db]">${formatGameNumber(dropsPerSec)}/s</span>`
             : `<span class="text-[#6b7280]/50 select-none">—</span>`
         }
       </div>
@@ -630,25 +1496,25 @@ function renderRuneRow(drop, luck, runesPerSec) {
 
 // Chance Calculator logic
 function updateChanceCalculator() {
-  const rps = parseGameNumber(
+  const rps = parseBigGameNumber(
     document.getElementById("chanceCalcRps").value,
     0,
   );
-  const odds = parseGameNumber(
+  const odds = parseBigGameNumber(
     document.getElementById("chanceCalcOdds").value,
     0,
   );
   const result = document.getElementById("chanceCalcResult");
   const details = document.getElementById("chanceCalcDetails");
 
-  if (!(rps > 0) || !(odds > 0)) {
+  if (!rps.gt(0) || !odds.gt(0)) {
     result.textContent = "Enter valid values";
     details.textContent = "Both RPS and rune chance must be greater than zero.";
     return;
   }
 
-  const seconds = odds / rps;
-  result.textContent = seconds < 0.5 ? "Instant" : formatEta(seconds);
+  const seconds = odds.div(rps);
+  result.textContent = seconds.lt(0.5) ? "Instant" : formatEta(seconds);
   details.textContent = `1/${formatGameNumber(odds)} chance at ${formatGameNumber(rps)} RPS`;
 }
 
@@ -720,21 +1586,34 @@ function updateRuneSacrificeCalculator() {
     luck: "1",
     speed: "0.05",
   };
-  const bulk = Math.max(1, Math.floor(parseGameNumber(sacProfile.bulk, 1)));
-  const speed = Math.max(0.001, parseFloat(sacProfile.speed) || 0.05);
-  const rawLuck = Math.max(0.0001, parseGameNumber(sacProfile.luck, 1));
-  const luck =
-    sacRpsCategory === "Normal RPS" && state.forceLuckOne ? 1 : rawLuck;
-  const activeRps = (1.0 / speed) * bulk;
-
-  // Compute Rune Chance for this sacrifice rune
-  const dropInfo = computeRuneChance(
-    { name: entry.dropName, odds: entry.odds, type: entry.type },
-    luck,
+  const bulk = BigNumber.max(1, parseBigGameNumber(sacProfile.bulk, 1).floor());
+  const speed = Math.max(
+    MIN_SPEED_SECONDS,
+    parseFloat(sacProfile.speed) || 0.05,
   );
+  const rawLuck = BigNumber.max(1, parseBigGameNumber(sacProfile.luck, 1));
+  const luck =
+    sacRpsCategory === "Normal RPS" && state.forceLuckOne
+      ? new BigNumber(1)
+      : rawLuck;
+  const activeRps = bulk.div(speed);
+
+  // Resolve the sacrifice rune in RUNE_DATABASE so shared-roll contention,
+  // luck caps, bulk-aware pity, clones, and colors all use the new rune engine
+  const matched = findPackAndDropInDatabase(entry.pack, entry.dropName);
+  const sacPackObj = matched.packObj;
+  const sacDrop = matched.drop || {
+    name: entry.dropName,
+    odds: entry.odds,
+    type: entry.type,
+  };
+
+  const dropInfo = computeRuneChance(sacDrop, luck, sacPackObj, bulk);
   const runeChance = dropInfo.chance;
 
-  document.getElementById("sacrificeRuneHeaderLabel").textContent = entry.name;
+  const headerLabelEl = document.getElementById("sacrificeRuneHeaderLabel");
+  headerLabelEl.textContent = entry.name;
+  headerLabelEl.setAttribute("style", getRuneColorStyle(sacDrop));
   document.getElementById("sacrificeRuneOddsBadge").textContent =
     `1/${formatGameNumber(runeChance)}`;
 
@@ -785,16 +1664,20 @@ function updateRuneSacrificeCalculator() {
   }
 
   // Each entry.levels[lvl - minAllowed] is the exact requirement to upgrade from Level lvl to Level (lvl + 1)
-  let cumulativeRunes = 0;
+  let cumulativeRunes = new BigNumber(0);
   for (let lvl = currentLvl; lvl < wantedLvl; lvl++) {
     const reqStr = entry.levels[lvl - minAllowed] || "0";
-    cumulativeRunes += parseGameNumber(reqStr, 0);
+    cumulativeRunes = cumulativeRunes.plus(parseBigGameNumber(reqStr, 0));
   }
 
-  const totalRollsNeeded = cumulativeRunes * dropInfo.expectedRolls;
-  const totalSeconds = activeRps > 0 ? totalRollsNeeded / activeRps : Infinity;
-  const primaryEtaText =
-    totalSeconds < 0.5 ? "Instant" : formatEta(totalSeconds);
+  const successesNeeded = getSuccessesNeeded(cumulativeRunes, sacPackObj);
+  const totalRollsNeeded = successesNeeded.times(dropInfo.expectedRolls);
+  const totalSeconds = activeRps.gt(0)
+    ? totalRollsNeeded.div(activeRps)
+    : new BigNumber(Infinity);
+  const primaryEtaText = totalSeconds.lt(0.5)
+    ? "Instant"
+    : formatEta(totalSeconds);
   const exactTimeText = formatFullSacrificeTime(totalSeconds);
   const rangeDesc = `Lvl ${currentLvl} → Lvl ${wantedLvl}`;
 
@@ -811,8 +1694,8 @@ function renderAll() {
   const { luck, bulk, speed } = getPlayerStats();
   const packObj = RUNE_DATABASE[state.realm].packs[state.pack];
 
-  const batchesPerSec = 1.0 / speed;
-  const runesPerSec = batchesPerSec * bulk;
+  const runesPerSec = bulk.div(speed);
+  const totalWeight = getTotalPoolWeight(packObj, luck);
 
   document.getElementById("parsedLuckLabel").textContent =
     `${formatGameNumber(luck)}×`;
@@ -872,7 +1755,12 @@ function renderAll() {
   );
   const noobLuckNoteEl = document.getElementById("simNoobinialLuckNote");
   if (noobLuckNoteEl) {
-    noobLuckNoteEl.classList.toggle("hidden", Math.abs(luck - 1) >= 1e-9);
+    if (totalWeight.gt(1)) {
+      noobLuckNoteEl.textContent = `÷${formatGameNumber(totalWeight, 2)} (shared roll)`;
+      noobLuckNoteEl.classList.remove("hidden");
+    } else {
+      noobLuckNoteEl.classList.add("hidden");
+    }
   }
   document.getElementById("simRarestDrop").textContent =
     state.sim.rarestDropName || "None yet";
@@ -881,8 +1769,9 @@ function renderAll() {
   const allRolledRunes = packObj.drops
     .filter((drop) => (state.sim.inventory[drop.name] || 0) > 0)
     .map((drop) => {
-      const info = computeRuneChance(drop, luck);
+      const info = computeRuneChance(drop, luck, packObj, bulk);
       return {
+        drop,
         name: drop.name,
         count: state.sim.inventory[drop.name],
         type: drop.type,
@@ -898,13 +1787,14 @@ function renderAll() {
     showcase.innerHTML = allRolledRunes
       .map((d) => {
         const isNoob = d.type === "NOOBINIAL";
+        const nameStyle = getRuneColorStyle(d.drop);
         return `
         <div class="p-2 rounded border flex flex-col items-center justify-center text-center gap-0.5 ${
           isNoob
             ? "bg-amber-950/20 border-amber-500/40"
             : "bg-[#181a1f] border-[#282b33]"
         }">
-          <span class="text-xs font-medium ${isNoob ? "noobinial-text font-semibold" : "text-[#e6e8ec]"} truncate max-w-full text-center" title="${d.name}">${d.name}</span>
+          <span class="text-xs font-semibold truncate max-w-full text-center" style="${nameStyle}" title="${d.name}">${d.name}</span>
           <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#252830] text-[#d1d5db] text-center">+${formatGameNumber(d.count, 0)}</span>
           <div class="text-[10px] font-mono text-[#6b7280] text-center">
             1/${formatGameNumber(d.chance)} ${d.capped ? "[CAP]" : ""}
@@ -941,7 +1831,7 @@ function renderAll() {
 
   const combinedListEl = document.getElementById("combinedRunesList");
   combinedListEl.innerHTML = orderedDrops
-    .map((d) => renderRuneRow(d, luck, runesPerSec))
+    .map((d) => renderRuneRow(d, luck, runesPerSec, packObj, bulk))
     .join("");
 
   updateRuneSacrificeCalculator();
@@ -992,7 +1882,7 @@ function resetSession() {
     timeElapsed: 0,
     noobinialsPulled: 0,
     rarestDropName: null,
-    rarestDropBaseOdds: 0,
+    rarestDropBaseOdds: new BigNumber(0),
     inventory: {},
     pity: {},
   };
