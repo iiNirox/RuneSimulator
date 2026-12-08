@@ -793,7 +793,7 @@ function getPlayerStats() {
     MIN_SPEED_SECONDS,
     parseFloat(document.getElementById("runeSpeedInput").value) || 0.05,
   );
-  return { luck, bulk, speed };
+  return { luck, rawLuck, bulk, speed };
 }
 
 function getCopiesPerSuccess(packObj) {
@@ -1165,6 +1165,82 @@ function totalTrialsPercentile(drop, luckValue, copies, p, packObj, bulk) {
   const value = gammaQuantile(stats.mean, stats.variance, p);
   const M = getPityThreshold(drop, luckValue, packObj, bulk);
   return BigNumber.max(successes, BigNumber.min(value, successes.times(M)));
+}
+
+// Standalone Rune Luck recommendation engine:
+// Dynamically evaluates any pack from its drops & caps using the current rune system.
+// Automatically adapts when new runes or caps are added to RUNE_DATABASE.
+function getRuneLuckRecommendation(
+  packObj,
+  rawLuck,
+  isLuckOneForced,
+  rpsCategory,
+) {
+  if (!packObj || !Array.isArray(packObj.drops) || packObj.drops.length === 0) {
+    return { recommended: null, warning: null };
+  }
+
+  // Only Normal RPS packs support the Luck = 1 cap toggle
+  if (rpsCategory !== undefined && rpsCategory !== "Normal RPS") {
+    return { recommended: null, warning: null };
+  }
+
+  const uncappedLuck = BigNumber.max(1, BigNumber.from(rawLuck));
+  if (uncappedLuck.lte(1)) {
+    return { recommended: null, warning: null };
+  }
+
+  const one = new BigNumber(1);
+  const eps = 1 + 1e-12;
+  const hasNoobinial = packObj.drops.some((d) => d.type === "NOOBINIAL");
+  const divisorAtOne = BigNumber.max(1, getTotalPoolWeight(packObj, one));
+  const divisorAtUncapped = BigNumber.max(
+    1,
+    getTotalPoolWeight(packObj, uncappedLuck),
+  );
+
+  let recommended = null;
+  if (hasNoobinial && divisorAtUncapped.gt(divisorAtOne.times(eps))) {
+    recommended = "luck_one";
+  } else {
+    const uncappedImprovesBasic = packObj.drops.some(
+      (d) =>
+        d.type !== "NOOBINIAL" &&
+        getNormalizedChance(d, uncappedLuck, packObj).gt(
+          getNormalizedChance(d, one, packObj).times(eps),
+        ),
+    );
+    if (uncappedImprovesBasic) {
+      recommended = "uncap";
+    }
+  }
+
+  let warning = null;
+  if (recommended === "luck_one" && !isLuckOneForced) {
+    warning = "Set Rune Luck to be 1";
+  } else if (recommended === "uncap" && isLuckOneForced) {
+    warning = "Uncap Rune luck";
+  }
+
+  return { recommended, warning };
+}
+
+function updateRuneLuckWarning(packObj, rawLuck, isLuckOneForced, rpsCategory) {
+  const warningEl = document.getElementById("runeLuckWarning");
+  if (!warningEl) return;
+  const { warning } = getRuneLuckRecommendation(
+    packObj,
+    rawLuck,
+    isLuckOneForced,
+    rpsCategory,
+  );
+  if (warning) {
+    warningEl.textContent = warning;
+    warningEl.classList.remove("hidden");
+  } else {
+    warningEl.textContent = "";
+    warningEl.classList.add("hidden");
+  }
 }
 
 function computeRuneChance(drop, luck, packObj, bulk) {
@@ -1890,7 +1966,7 @@ function updateRuneSacrificeCalculator() {
 }
 
 function renderAll() {
-  const { luck, bulk, speed } = getPlayerStats();
+  const { luck, rawLuck, bulk, speed } = getPlayerStats();
   const packObj = RUNE_DATABASE[state.realm].packs[state.pack];
 
   const runesPerSec = bulk.div(speed);
@@ -1936,6 +2012,7 @@ function renderAll() {
       btnForceLuckOneEl.classList.add("hidden");
     }
   }
+  updateRuneLuckWarning(packObj, rawLuck, state.forceLuckOne, rpsCategory);
   document.getElementById("statRunesPerSec").textContent =
     `${formatGameNumber(runesPerSec)} /s`;
   document.getElementById("statBasicLuckMulti").textContent =
