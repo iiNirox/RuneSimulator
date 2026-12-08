@@ -113,13 +113,18 @@
                   class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
                   >Realm</label
                 >
-                <div class="input-shell">
-                  <span class="input-wing input-wing-left">Realm</span>
-                  <select
-                    id="realmSelect"
-                    class="w-full field-input px-2 py-1.5 text-xs font-medium text-center cursor-pointer"
-                  ></select>
-                </div>
+                <select
+                  id="realmSelect"
+                  class="sr-only"
+                  aria-hidden="true"
+                  tabindex="-1"
+                ></select>
+                <div
+                  id="realmPills"
+                  class="pill-strip"
+                  role="listbox"
+                  aria-label="Realm"
+                ></div>
               </div>
               <div class="field-card">
                 <label
@@ -127,13 +132,18 @@
                   class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
                   >Opening Rune</label
                 >
-                <div class="input-shell">
-                  <span class="input-wing input-wing-left">Rune</span>
-                  <select
-                    id="runePackSelect"
-                    class="w-full field-input px-2 py-1.5 text-xs font-medium text-center cursor-pointer"
-                  ></select>
-                </div>
+                <select
+                  id="runePackSelect"
+                  class="sr-only"
+                  aria-hidden="true"
+                  tabindex="-1"
+                ></select>
+                <div
+                  id="runePackPills"
+                  class="pill-strip"
+                  role="listbox"
+                  aria-label="Opening Rune"
+                ></div>
               </div>
             </div>
           </div>
@@ -591,20 +601,35 @@
 
             <!-- Inputs Grid -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <!-- Sacrifice Rune Select -->
+              <!-- Sacrifice Rune Picker Trigger -->
               <div class="field-card">
                 <label
-                  for="sacrificeRuneSelect"
+                  for="btnOpenSacrificePicker"
                   class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
                   >Sacrifice Rune</label
                 >
-                <div class="input-shell">
-                  <span class="input-wing input-wing-left">RUNE</span>
-                  <select
-                    id="sacrificeRuneSelect"
-                    class="w-full field-input px-2 py-1.5 text-xs font-medium text-center cursor-pointer"
-                  ></select>
-                </div>
+                <select
+                  id="sacrificeRuneSelect"
+                  class="sr-only"
+                  aria-hidden="true"
+                  tabindex="-1"
+                ></select>
+                <button
+                  id="btnOpenSacrificePicker"
+                  type="button"
+                  class="picker-trigger"
+                  aria-haspopup="dialog"
+                  aria-controls="sacrificePickerModal"
+                >
+                  <span
+                    id="sacrificePickerBtnName"
+                    class="truncate font-semibold"
+                    >Chronos Core</span
+                  >
+                  <span class="picker-trigger-chevron" aria-hidden="true"
+                    >▾</span
+                  >
+                </button>
               </div>
 
               <!-- Current Level -->
@@ -624,7 +649,7 @@
                     max="200"
                     step="1"
                     value="1"
-                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                    class="w-full field-input px-2 py-2 sm:py-1.5 text-sm sm:text-xs font-mono text-center"
                   />
                 </div>
               </div>
@@ -646,7 +671,7 @@
                     max="200"
                     step="1"
                     value="100"
-                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                    class="w-full field-input px-2 py-2 sm:py-1.5 text-sm sm:text-xs font-mono text-center"
                   />
                 </div>
               </div>
@@ -1386,6 +1411,46 @@
         />
       </div>
     </footer>
+
+    <!-- Searchable Sacrifice Rune Bottom-Sheet / Modal Picker -->
+    <div
+      id="sacrificePickerModal"
+      class="picker-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sacrificePickerTitle"
+    >
+      <div id="sacrificePickerBackdrop" class="picker-backdrop"></div>
+      <div class="picker-sheet">
+        <div class="picker-handle sm:hidden" aria-hidden="true"></div>
+        <div class="picker-header">
+          <h3
+            id="sacrificePickerTitle"
+            class="text-sm font-semibold text-[#f3f4f6]"
+          >
+            Select Sacrifice Rune
+          </h3>
+          <button
+            id="btnCloseSacrificePicker"
+            type="button"
+            aria-label="Close picker"
+            class="picker-close-btn"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="picker-search-wrap">
+          <input
+            id="sacrificePickerSearch"
+            type="search"
+            placeholder="Search sacrifice rune or pack..."
+            autocomplete="off"
+            class="picker-search-input"
+          />
+        </div>
+        <div id="sacrificePickerList" class="picker-options-list"></div>
+      </div>
+    </div>
 
     <script src="runes/runeDatabase.js?v=__BUILD_VERSION__"></script>
     <script src="runes/sacrificeDatabase.js?v=__BUILD_VERSION__"></script>

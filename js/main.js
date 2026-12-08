@@ -813,8 +813,12 @@ function getExpectedCopies(successes, packObj) {
 
 function getDropCap(drop) {
   if (!drop || drop.cap === null || drop.cap === undefined) return null;
-  if (typeof drop.cap === "string" && drop.cap.trim() === "") return null;
-  return parseBigGameNumber(drop.cap, 1);
+  if (typeof drop.cap === "string") {
+    const trimmed = drop.cap.trim();
+    if (trimmed === "" || trimmed === "???") return null;
+  }
+  const parsed = parseBigGameNumber(drop.cap, 0);
+  return parsed.gt(0) ? parsed : null;
 }
 
 function hasDropCap(drop) {
@@ -854,12 +858,15 @@ function isPooledDrop(drop) {
   return drop.type === "NOOBINIAL" || getDropCap(drop) !== null;
 }
 
+const SHARED_ROLL_MAX_WEIGHT = 1.5;
+
 function getTotalPoolWeight(packObj, luckValue) {
   if (!packObj || !Array.isArray(packObj.drops)) return new BigNumber(0);
-  return packObj.drops.reduce((sum, d) => {
+  const rawWeight = packObj.drops.reduce((sum, d) => {
     if (!isPooledDrop(d)) return sum;
     return sum.plus(getEffectiveChance(d, luckValue));
   }, new BigNumber(0));
+  return BigNumber.min(SHARED_ROLL_MAX_WEIGHT, rawWeight);
 }
 
 function isDropContended(drop, luckValue, packObj) {
@@ -1344,6 +1351,83 @@ function executeSimulatedBatches(batchCount) {
 // =========================================================================
 // 6. UI RENDERING
 // =========================================================================
+function selectRealm(rName) {
+  if (!RUNE_DATABASE[rName] || rName === state.realm) return;
+  syncCurrentInputsToRpsProfile();
+  state.realm = rName;
+  const realmSelect = document.getElementById("realmSelect");
+  if (realmSelect) realmSelect.value = state.realm;
+  populatePackDropdown();
+  const packSelect = document.getElementById("runePackSelect");
+  if (packSelect) state.pack = packSelect.value;
+  renderRealmPills();
+  applyRpsProfileForCurrentPack();
+  resetSession();
+}
+
+function selectPack(pName) {
+  const packs = RUNE_DATABASE[state.realm].packs;
+  if (!packs[pName] || pName === state.pack) return;
+  syncCurrentInputsToRpsProfile();
+  state.pack = pName;
+  const packSelect = document.getElementById("runePackSelect");
+  if (packSelect) packSelect.value = state.pack;
+  renderPackPills();
+  applyRpsProfileForCurrentPack();
+  resetSession();
+}
+
+function renderRealmPills() {
+  const container = document.getElementById("realmPills");
+  if (!container) return;
+  container.innerHTML = "";
+  Object.keys(RUNE_DATABASE).forEach((rName) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "option");
+    const isActive = rName === state.realm;
+    btn.setAttribute("aria-selected", String(isActive));
+    btn.className = isActive ? "picker-pill picker-pill-active" : "picker-pill";
+    btn.textContent = rName;
+    btn.addEventListener("click", () => selectRealm(rName));
+    container.appendChild(btn);
+  });
+  const activeBtn = container.querySelector(".picker-pill-active");
+  if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+    activeBtn.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }
+}
+
+function renderPackPills() {
+  const container = document.getElementById("runePackPills");
+  if (!container) return;
+  const packs = RUNE_DATABASE[state.realm].packs;
+  container.innerHTML = "";
+  Object.keys(packs).forEach((pName) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "option");
+    const isActive = pName === state.pack;
+    btn.setAttribute("aria-selected", String(isActive));
+    btn.className = isActive ? "picker-pill picker-pill-active" : "picker-pill";
+    btn.textContent = pName;
+    btn.addEventListener("click", () => selectPack(pName));
+    container.appendChild(btn);
+  });
+  const activeBtn = container.querySelector(".picker-pill-active");
+  if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+    activeBtn.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }
+}
+
 function populateRealmAndPackDropdowns() {
   const realmSelect = document.getElementById("realmSelect");
   realmSelect.innerHTML = "";
@@ -1354,6 +1438,7 @@ function populateRealmAndPackDropdowns() {
     if (rName === state.realm) opt.selected = true;
     realmSelect.appendChild(opt);
   });
+  renderRealmPills();
   populatePackDropdown();
 }
 
@@ -1372,6 +1457,7 @@ function populatePackDropdown() {
     if (pName === state.pack) opt.selected = true;
     packSelect.appendChild(opt);
   });
+  renderPackPills();
 }
 
 function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
@@ -1461,15 +1547,20 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
     ? runesPerSec.div(info.expectedRolls).times(info.copiesPerSuccess)
     : new BigNumber(0);
 
-  const maxLvlHtml =
-    drop.maxLevel !== undefined && drop.maxLevel !== null
-      ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">Max Lv. ${formatGameNumber(drop.maxLevel, 0)}</span>`
-      : "";
+  const maxLvlText =
+    typeof drop.maxLevel === "number"
+      ? formatGameNumber(drop.maxLevel, 0)
+      : drop.maxLevel !== undefined && drop.maxLevel !== null
+        ? String(drop.maxLevel)
+        : "";
+  const maxLvlHtml = maxLvlText
+    ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">Max Lv. ${maxLvlText}</span>`
+    : "";
 
   return `
     <div class="grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : "hover:bg-[#1b1d24]"} transition" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
-        <span class="text-xs font-semibold truncate max-w-full text-center" style="${nameStyle}" title="${drop.name}${drop.maxLevel ? ` (Max Lv. ${formatGameNumber(drop.maxLevel, 0)})` : ""}">${drop.name}</span>
+        <span class="text-xs font-semibold truncate max-w-full text-center" style="${nameStyle}" title="${drop.name}${maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
         ${maxLvlHtml}
       </div>
       <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${formatGameNumber(info.baseOdds)}">
@@ -1530,6 +1621,108 @@ function populateSacrificeRuneDropdown() {
     if (runeKey === state.sacrificeRune) opt.selected = true;
     selectEl.appendChild(opt);
   });
+}
+
+function selectSacrificeRune(runeKey) {
+  if (
+    typeof SACRIFICE_RUNE_DATABASE === "undefined" ||
+    !SACRIFICE_RUNE_DATABASE[runeKey]
+  )
+    return;
+  const prevSac = state.sacrificeRune;
+  state.sacrificeRune = runeKey;
+  const selectEl = document.getElementById("sacrificeRuneSelect");
+  if (selectEl) selectEl.value = runeKey;
+  syncSacrificeMinLevelOnRuneChange(prevSac, state.sacrificeRune);
+  updateRuneSacrificeCalculator();
+  closeSacrificePicker();
+}
+
+function renderSacrificePickerList(query = "") {
+  const listEl = document.getElementById("sacrificePickerList");
+  if (!listEl || typeof SACRIFICE_RUNE_DATABASE === "undefined") return;
+  const cleanQuery = String(query || "")
+    .trim()
+    .toLowerCase();
+  const keys = Object.keys(SACRIFICE_RUNE_DATABASE).filter((runeKey) => {
+    if (!cleanQuery) return true;
+    const entry = SACRIFICE_RUNE_DATABASE[runeKey];
+    return (
+      entry.name.toLowerCase().includes(cleanQuery) ||
+      String(entry.pack || "")
+        .toLowerCase()
+        .includes(cleanQuery)
+    );
+  });
+
+  if (keys.length === 0) {
+    listEl.innerHTML =
+      '<div class="text-xs text-[#6b7280] py-6 text-center">No matching sacrifice runes</div>';
+    return;
+  }
+
+  listEl.innerHTML = "";
+  keys.forEach((runeKey) => {
+    const entry = SACRIFICE_RUNE_DATABASE[runeKey];
+    const isActive = runeKey === state.sacrificeRune;
+    const matched = findPackAndDropInDatabase(entry.pack, entry.dropName);
+    const sacDrop = matched.drop || {
+      name: entry.dropName,
+      odds: entry.odds,
+      type: entry.type,
+    };
+    const sacRpsCategory = getRpsCategory(entry.pack);
+    const sacProfile = state.rpsProfiles[sacRpsCategory] || {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+    };
+    const rawLuck = BigNumber.max(1, parseBigGameNumber(sacProfile.luck, 1));
+    const luck =
+      sacRpsCategory === "Normal RPS" && state.forceLuckOne
+        ? new BigNumber(1)
+        : rawLuck;
+    const bulk = BigNumber.max(
+      1,
+      parseBigGameNumber(sacProfile.bulk, 1).floor(),
+    );
+    const dropInfo = computeRuneChance(sacDrop, luck, matched.packObj, bulk);
+    const minLvl = entry.minLevel !== undefined ? entry.minLevel : 1;
+    const maxLvl = entry.maxLevel || 100;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = isActive
+      ? "picker-option-row picker-option-row-active"
+      : "picker-option-row";
+    btn.innerHTML = `
+      <span class="text-sm sm:text-xs font-semibold truncate max-w-full text-center" style="${getRuneColorStyle(sacDrop)}">${entry.name}</span>
+      <span class="text-[11px] text-[#6b7280] font-mono text-center">${entry.pack} • Lvl ${minLvl}–${maxLvl} • <span class="text-[#d1d5db]">1/${formatGameNumber(dropInfo.chance)}</span></span>
+      ${isActive ? '<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400">✓</span>' : ""}
+    `;
+    btn.addEventListener("click", () => selectSacrificeRune(runeKey));
+    listEl.appendChild(btn);
+  });
+}
+
+function openSacrificePicker() {
+  const modal = document.getElementById("sacrificePickerModal");
+  if (!modal) return;
+  const searchEl = document.getElementById("sacrificePickerSearch");
+  if (searchEl) searchEl.value = "";
+  renderSacrificePickerList("");
+  modal.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+  if (searchEl && window.innerWidth >= 640) {
+    searchEl.focus();
+  }
+}
+
+function closeSacrificePicker() {
+  const modal = document.getElementById("sacrificePickerModal");
+  if (!modal) return;
+  modal.classList.add("hidden");
+  document.body.style.overflow = "";
 }
 
 function syncSacrificeMinLevelOnRuneChange(prevRuneKey, nextRuneKey) {
@@ -1611,9 +1804,15 @@ function updateRuneSacrificeCalculator() {
   const dropInfo = computeRuneChance(sacDrop, luck, sacPackObj, bulk);
   const runeChance = dropInfo.chance;
 
+  const sacColorStyle = getRuneColorStyle(sacDrop);
   const headerLabelEl = document.getElementById("sacrificeRuneHeaderLabel");
   headerLabelEl.textContent = entry.name;
-  headerLabelEl.setAttribute("style", getRuneColorStyle(sacDrop));
+  headerLabelEl.setAttribute("style", sacColorStyle);
+  const pickerBtnNameEl = document.getElementById("sacrificePickerBtnName");
+  if (pickerBtnNameEl) {
+    pickerBtnNameEl.textContent = entry.name;
+    pickerBtnNameEl.setAttribute("style", sacColorStyle);
+  }
   document.getElementById("sacrificeRuneOddsBadge").textContent =
     `1/${formatGameNumber(runeChance)}`;
 
@@ -1968,11 +2167,35 @@ window.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("sacrificeRuneSelect")
     .addEventListener("change", (e) => {
-      const prevSac = state.sacrificeRune;
-      state.sacrificeRune = e.target.value;
-      syncSacrificeMinLevelOnRuneChange(prevSac, state.sacrificeRune);
-      updateRuneSacrificeCalculator();
+      selectSacrificeRune(e.target.value);
     });
+
+  const btnOpenSacPicker = document.getElementById("btnOpenSacrificePicker");
+  if (btnOpenSacPicker) {
+    btnOpenSacPicker.addEventListener("click", openSacrificePicker);
+  }
+  const btnCloseSacPicker = document.getElementById("btnCloseSacrificePicker");
+  if (btnCloseSacPicker) {
+    btnCloseSacPicker.addEventListener("click", closeSacrificePicker);
+  }
+  const sacBackdrop = document.getElementById("sacrificePickerBackdrop");
+  if (sacBackdrop) {
+    sacBackdrop.addEventListener("click", closeSacrificePicker);
+  }
+  const sacSearch = document.getElementById("sacrificePickerSearch");
+  if (sacSearch) {
+    sacSearch.addEventListener("input", (e) => {
+      renderSacrificePickerList(e.target.value);
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const modal = document.getElementById("sacrificePickerModal");
+      if (modal && !modal.classList.contains("hidden")) {
+        closeSacrificePicker();
+      }
+    }
+  });
 
   ["sacrificeCurrentLvl", "sacrificeWantedLvl"].forEach((id) => {
     document
