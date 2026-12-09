@@ -2419,7 +2419,7 @@ const SACRIFICE_RUNE_DATABASE = {
     pack: "Pro Hacker",
     odds: "500QnTg",
     type: "NOOBINIAL",
-    minLevel: 1,
+    minLevel: 0,
     maxLevel: 100,
     levels: [
       "4.5T",
@@ -2531,7 +2531,7 @@ const SACRIFICE_RUNE_DATABASE = {
     pack: "Awaekened",
     odds: "10QdTg",
     type: "NOOBINIAL",
-    minLevel: 1,
+    minLevel: 0,
     maxLevel: 100,
     levels: [
       "135Qd",
