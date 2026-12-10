@@ -58,6 +58,15 @@ class BigNumber {
     return BigNumber._setNormalized(Object.create(BigNumber.prototype), m, e);
   }
 
+  static fromLog10(L) {
+    if (L === null || L === undefined || isNaN(L)) return new BigNumber(NaN);
+    if (L === Infinity) return new BigNumber(Infinity);
+    if (L === -Infinity) return new BigNumber(0);
+    const e = Math.floor(L);
+    const m = Math.pow(10, L - e);
+    return BigNumber._make(m, e);
+  }
+
   static _setFromNumber(b, n) {
     if (n !== n) {
       b.m = NaN;
@@ -263,43 +272,40 @@ class BigNumber {
   }
 }
 
+const SUFFIX_FIRST = ["", "U", "D", "T", "Qd", "Qn", "Sx", "Sp", "Oc", "No"];
+const SUFFIX_SECOND = [
+  "",
+  "De",
+  "Vt",
+  "Tg",
+  "qg",
+  "Qg",
+  "sg",
+  "Sg",
+  "Og",
+  "Ng",
+];
+const SUFFIX_THIRD = ["", "Ce", "Du", "Tr", "Qa", "Qi", "Se", "Si", "Ot", "Ni"];
+
+function getSuffixForGroup(group) {
+  if (group === 0) return "k";
+  if (group === 1) return "M";
+  if (group === 2) return "B";
+  return (
+    SUFFIX_FIRST[group % 10] +
+    SUFFIX_SECOND[Math.floor(group / 10) % 10] +
+    SUFFIX_THIRD[Math.floor(group / 100) % 10]
+  );
+}
+
 function buildRobloxSuffixTable() {
-  const baseOnes = ["", "U", "D", "T", "Qd", "Qn", "Sx", "Sp", "Oc", "No"];
-  const tensGroups = [
-    { expBase: 33, root: "De" },
-    { expBase: 63, root: "Vt" },
-    { expBase: 93, root: "Tg" },
-    { expBase: 123, root: "qg" },
-    { expBase: 153, root: "Qg" },
-    { expBase: 183, root: "sg" },
-    { expBase: 213, root: "Sg" },
-    { expBase: 243, root: "Og" },
-    { expBase: 273, root: "Ng" },
-  ];
-
-  const table = [
-    { exp: 3, suf: "K" },
-    { exp: 6, suf: "M" },
-    { exp: 9, suf: "B" },
-    { exp: 12, suf: "T" },
-    { exp: 15, suf: "Qd" },
-    { exp: 18, suf: "Qn" },
-    { exp: 21, suf: "Sx" },
-    { exp: 24, suf: "Sp" },
-    { exp: 27, suf: "Oc" },
-    { exp: 30, suf: "No" },
-  ];
-
-  tensGroups.forEach((group) => {
-    baseOnes.forEach((prefix, idx) => {
-      table.push({
-        exp: group.expBase + idx * 3,
-        suf: prefix + group.root,
-      });
+  const table = [];
+  for (let group = 0; group < 333; group++) {
+    table.push({
+      exp: (group + 1) * 3,
+      suf: getSuffixForGroup(group),
     });
-  });
-
-  table.push({ exp: 303, suf: "Ce" });
+  }
   return table;
 }
 
@@ -335,6 +341,7 @@ ALIAS_ROOTS.forEach((group) => {
     SUFFIX_LOWER_MAP[p + group.root] = group.expBase + idx * 3;
   });
 });
+SUFFIX_EXACT_MAP["K"] = 3;
 SUFFIX_LOWER_MAP["ct"] = 303;
 SUFFIX_LOWER_MAP["cent"] = 303;
 SUFFIX_LOWER_MAP["n"] = 30;
@@ -423,6 +430,122 @@ function stripDecimalZeros(numStr) {
   return numStr.replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1");
 }
 
+function roundHalfAway(x) {
+  return x >= 0 ? Math.floor(x + 0.5) : -Math.floor(-x + 0.5);
+}
+
+function formatFixedEven(x, d) {
+  if (x < 0) {
+    const r = formatFixedEven(-x, d);
+    return Number(r) === 0 ? r : "-" + r;
+  }
+  const exact = x.toFixed(Math.min(100, d + 40));
+  const cut = exact.indexOf(".") + 1 + d;
+  const rest = exact.slice(cut);
+  if (/^50*$/.test(rest)) {
+    const down = exact.slice(0, d ? cut : cut - 1);
+    const last = Number(down.replace(".", "").slice(-1));
+    if (last % 2 === 0) return down;
+  }
+  return x.toFixed(d);
+}
+
+function formatCleanFloat(n) {
+  if (Math.abs(n - Math.round(n)) < 1e-12) return String(Math.round(n));
+  return String(parseFloat(n.toPrecision(14)));
+}
+
+function formatExponentPart(e) {
+  if (e < 1000) return String(e);
+  const ee = Math.floor(Math.log10(e));
+  let m = parseFloat((e / Math.pow(10, ee)).toPrecision(12));
+  const group = Math.floor(ee / 3) - 1;
+  const left = ee % 3;
+  if (e < 10000) {
+    m = roundHalfAway(m * 1000) / 1000;
+    return (
+      formatFixedEven(m * Math.pow(10, left), 3) + getSuffixForGroup(group)
+    );
+  }
+  return (
+    formatFixedEven(roundHalfAway(m * Math.pow(10, left) * 1000) / 1000, 3) +
+    getSuffixForGroup(group)
+  );
+}
+
+function normalizePair(m, e) {
+  if (m === 0) return { m: 0, e: 0 };
+  const sign = m < 0 ? -1 : 1;
+  const am = Math.abs(m);
+  const d = Math.floor(Math.log10(am));
+  return { m: (sign * am) / Math.pow(10, d), e: e + d };
+}
+
+function formatShortNumber(val, limit = 303) {
+  if (val === 0) return "0";
+  if (val < 0) return "-" + formatShortNumber(-val, limit);
+  if (val > 0 && val < 1) {
+    const s2 = formatFixedEven(val, 2)
+      .replace(/(\.\d*?)0+$/, "$1")
+      .replace(/\.$/, "");
+    return Number(s2) === 0 ? "0" : s2;
+  }
+  const s = String(val);
+  const idx = s.indexOf("e");
+  const pair =
+    idx < 0
+      ? normalizePair(val, 0)
+      : normalizePair(Number(s.slice(0, idx)), Number(s.slice(idx + 1)));
+  if (pair.e >= limit) {
+    return formatFixedEven(pair.m, 1) + "e" + formatExponentPart(pair.e);
+  }
+  const m = roundHalfAway(pair.m * 100) / 100;
+  const group = Math.floor(pair.e / 3) - 1;
+  const left = pair.e % 3;
+  if (group <= -1) {
+    return formatCleanFloat(Math.floor(Number(m + "e" + pair.e) * 100) / 100);
+  }
+  return (
+    formatCleanFloat(Math.floor(m * Math.pow(10, left) * 100) / 100) +
+    getSuffixForGroup(group)
+  );
+}
+
+function formatShortLog10(L, limit = 303) {
+  if (L === null || L === undefined || isNaN(L)) return "∞";
+  let e = Math.floor(L);
+  let m = parseFloat(Math.pow(10, L - e).toPrecision(12));
+  if (m >= 10) {
+    m /= 10;
+    e += 1;
+  }
+  if (m < 1) {
+    m *= 10;
+    e -= 1;
+  }
+  if (e >= limit) {
+    return formatFixedEven(m, 1) + "e" + formatExponentPart(e);
+  }
+  const mr = roundHalfAway(m * 100) / 100;
+  const group = Math.floor(e / 3) - 1;
+  const left = e % 3;
+  if (group <= -1) {
+    return formatCleanFloat(Math.floor(Number(mr + "e" + e) * 100) / 100);
+  }
+  return (
+    formatCleanFloat(Math.floor(mr * Math.pow(10, left) * 100) / 100) +
+    getSuffixForGroup(group)
+  );
+}
+
+function logAdd10(a, b) {
+  if (a === null || a === undefined) return b;
+  if (b === null || b === undefined) return a;
+  const hi = Math.max(a, b);
+  const lo = Math.min(a, b);
+  return hi + Math.log10(1 + Math.pow(10, lo - hi));
+}
+
 function formatGameNumber(num, decimals = 2) {
   if (num instanceof BigNumber) {
     if (num.isNaN() || !num.isFinite()) return "∞";
@@ -431,40 +554,35 @@ function formatGameNumber(num, decimals = 2) {
     const abs = num.abs();
     if (abs.e < 3) {
       const n = abs.toNumber();
+      if (decimals === 0) {
+        return sign + Math.round(n).toLocaleString("en-US");
+      }
       if (n >= 100 || Number.isInteger(n)) {
         return (
-          sign +
-          n.toLocaleString(undefined, { maximumFractionDigits: decimals })
+          sign + n.toLocaleString("en-US", { maximumFractionDigits: decimals })
         );
       }
       return sign + stripDecimalZeros(n.toFixed(decimals));
     }
-    const tierIndex = Math.floor(abs.e / 3) - 1;
-    if (tierIndex >= 0 && tierIndex < SUFFIX_TABLE.length) {
-      const item = SUFFIX_TABLE[tierIndex];
-      const scaled = abs.m * Math.pow(10, abs.e - item.exp);
-      return `${sign}${stripDecimalZeros(scaled.toFixed(decimals))}${item.suf}`;
-    }
-    return `${sign}${stripDecimalZeros(abs.m.toFixed(decimals))}e${abs.e}`;
+    return sign + formatShortLog10(abs.log10());
   }
 
-  if (!isFinite(num) || isNaN(num)) return "Ce+";
+  if (!isFinite(num) || isNaN(num)) return "∞";
   if (num === 0) return "0";
+  const sign = num < 0 ? "-" : "";
   const abs = Math.abs(num);
   if (abs < 1000) {
-    if (abs >= 100 || Number.isInteger(num)) {
-      return num.toLocaleString(undefined, { maximumFractionDigits: decimals });
+    if (decimals === 0) {
+      return sign + Math.round(abs).toLocaleString("en-US");
     }
-    return stripDecimalZeros(num.toFixed(decimals));
+    if (abs >= 100 || Number.isInteger(abs)) {
+      return (
+        sign + abs.toLocaleString("en-US", { maximumFractionDigits: decimals })
+      );
+    }
+    return sign + stripDecimalZeros(abs.toFixed(decimals));
   }
-  const exp = Math.floor(Math.log10(abs));
-  const tierIndex = Math.min(SUFFIX_TABLE.length - 1, Math.floor(exp / 3) - 1);
-  if (tierIndex >= 0 && tierIndex < SUFFIX_TABLE.length) {
-    const item = SUFFIX_TABLE[tierIndex];
-    const scaled = num / Math.pow(10, item.exp);
-    return `${stripDecimalZeros(scaled.toFixed(decimals))}${item.suf}`;
-  }
-  return num.toFixed(decimals);
+  return sign + formatShortNumber(abs);
 }
 
 // ln(1 - p) as a BigNumber for 0 <= p <= 1, accurate even when p < 1e-308
@@ -589,18 +707,70 @@ const RARITY_COLOR_BANDS = [
   { max: Infinity, color: "#ffd76a" },
 ];
 
+function extractHexFromStop(stop) {
+  const m = /#?([a-f\d]{6})/i.exec(String(stop || ""));
+  return m ? `#${m[1]}` : "#ffffff";
+}
+
 function hexToRgbTriplet(hex) {
-  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  const m = /#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})/i.exec(String(hex || ""));
   if (!m) return "255, 255, 255";
   return `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}`;
 }
 
+const DARK_AVG_LUMINANCE = 88;
+const DARK_MAX_LUMINANCE = 105;
+
+function getStopColorMetrics(stops) {
+  let best = [255, 255, 255];
+  let maxLum = -1;
+  let sumLum = 0;
+  let count = 0;
+  let bestSat = -1;
+  let hueRgb = [215, 222, 234];
+  for (let i = 0; i < stops.length; i++) {
+    const m = /#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})/i.exec(String(stops[i]));
+    if (!m) continue;
+    const r = parseInt(m[1], 16);
+    const g = parseInt(m[2], 16);
+    const b = parseInt(m[3], 16);
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    sumLum += lum;
+    count++;
+    if (lum > maxLum) {
+      maxLum = lum;
+      best = [r, g, b];
+    }
+    if (sat > bestSat) {
+      bestSat = sat;
+      hueRgb = [r, g, b];
+    }
+  }
+  const bestRgb = `${best[0]}, ${best[1]}, ${best[2]}`;
+  let rimRgb = "215, 222, 234";
+  if (bestSat >= 25) {
+    const peak = Math.max(hueRgb[0], hueRgb[1], hueRgb[2]) || 1;
+    const scale = 255 / peak;
+    const lr = Math.round(hueRgb[0] * scale * 0.65 + 255 * 0.35);
+    const lg = Math.round(hueRgb[1] * scale * 0.65 + 255 * 0.35);
+    const lb = Math.round(hueRgb[2] * scale * 0.65 + 255 * 0.35);
+    rimRgb = `${lr}, ${lg}, ${lb}`;
+  }
+  return {
+    bestRgb,
+    rimRgb,
+    maxLum: maxLum < 0 ? 255 : maxLum,
+    avgLum: count > 0 ? sumLum / count : 255,
+  };
+}
+
 function getRuneColor(drop) {
   if (drop && Array.isArray(drop.color) && drop.color.length > 0) {
-    return drop.color[0];
+    return extractHexFromStop(drop.color[0]);
   }
   if (drop && typeof drop.color === "string" && drop.color) {
-    return drop.color;
+    return extractHexFromStop(drop.color);
   }
   const denom = parseBigGameNumber(drop ? drop.odds : 1, 1).toNumber();
   for (let i = 0; i < RARITY_COLOR_BANDS.length; i++) {
@@ -613,7 +783,11 @@ function getRuneColorStyle(drop) {
   const custom = drop && drop.color;
   if (Array.isArray(custom) && custom.length >= 2) {
     const stops = custom.join(", ");
-    const glowRgb = hexToRgbTriplet(custom[0]);
+    const { bestRgb, rimRgb, maxLum, avgLum } = getStopColorMetrics(custom);
+    const isDark = avgLum < DARK_AVG_LUMINANCE || maxLum < DARK_MAX_LUMINANCE;
+    const filterCss = isDark
+      ? `filter: drop-shadow(0.6px 0 0 rgba(${rimRgb}, 0.92)) drop-shadow(-0.6px 0 0 rgba(${rimRgb}, 0.92)) drop-shadow(0 0.6px 0 rgba(${rimRgb}, 0.92)) drop-shadow(0 -0.6px 0 rgba(${rimRgb}, 0.92)) drop-shadow(0 0 3px rgba(${rimRgb}, 0.5));`
+      : `filter: drop-shadow(0 0 2px rgba(${bestRgb}, 0.7)) drop-shadow(0 0 5px rgba(${bestRgb}, 0.55)) drop-shadow(0 0 10px rgba(${bestRgb}, 0.35));`;
     return (
       `background-image: linear-gradient(to bottom, ${stops});` +
       "background-color: transparent;" +
@@ -621,17 +795,18 @@ function getRuneColorStyle(drop) {
       "background-clip: text;" +
       "color: transparent;" +
       "-webkit-text-fill-color: transparent;" +
-      `filter: drop-shadow(0 0 2px rgba(${glowRgb}, 0.7)) drop-shadow(0 0 5px rgba(${glowRgb}, 0.55)) drop-shadow(0 0 10px rgba(${glowRgb}, 0.35));` +
+      filterCss +
       "text-shadow: none;"
     );
   }
 
   const color = getRuneColor(drop);
-  const rgb = hexToRgbTriplet(color);
-  return (
-    `color: ${color};` +
-    `text-shadow: 0 0 2px rgba(${rgb}, 0.75), 0 0 5px rgba(${rgb}, 0.6), 0 0 10px rgba(${rgb}, 0.35);`
-  );
+  const { bestRgb, rimRgb, maxLum, avgLum } = getStopColorMetrics([color]);
+  const isDark = avgLum < DARK_AVG_LUMINANCE || maxLum < DARK_MAX_LUMINANCE;
+  const shadowCss = isDark
+    ? `text-shadow: 0.6px 0 0 rgba(${rimRgb}, 0.92), -0.6px 0 0 rgba(${rimRgb}, 0.92), 0 0.6px 0 rgba(${rimRgb}, 0.92), 0 -0.6px 0 rgba(${rimRgb}, 0.92), 0 0 3px rgba(${rimRgb}, 0.5);`
+    : `text-shadow: 0 0 2px rgba(${bestRgb}, 0.75), 0 0 5px rgba(${bestRgb}, 0.6), 0 0 10px rgba(${bestRgb}, 0.35);`;
+  return `color: ${color};` + shadowCss;
 }
 
 // =========================================================================
@@ -740,8 +915,10 @@ function loadSettings() {
       if (settings.realm && RUNE_DATABASE[settings.realm]) {
         state.realm = settings.realm;
       }
-      if (settings.pack && RUNE_DATABASE[state.realm].packs[settings.pack]) {
-        state.pack = settings.pack;
+      const savedPack =
+        settings.pack === "Altantis" ? "Atlantis" : settings.pack;
+      if (savedPack && RUNE_DATABASE[state.realm].packs[savedPack]) {
+        state.pack = savedPack;
       }
       if (settings.forceLuckOne !== undefined)
         state.forceLuckOne = Boolean(settings.forceLuckOne);
@@ -796,6 +973,47 @@ function getPlayerStats() {
   return { luck, rawLuck, bulk, speed };
 }
 
+function isLuckAffectedDrop(drop) {
+  if (!drop) return false;
+  if (drop.type === "NOOBINIAL") return false;
+  return drop.luck !== false;
+}
+
+function getLuckLog10(luckValue) {
+  const luck = BigNumber.max(1, BigNumber.from(luckValue));
+  const L = luck.log10();
+  return isFinite(L) && L > 0 ? L : 0;
+}
+
+function getDropBaseChance(drop) {
+  if (drop && typeof drop.chance === "number" && drop.chance > 0) {
+    return drop.chance;
+  }
+  const denom = parseBigGameNumber(drop ? drop.odds : 1, 1);
+  return denom.gt(0) ? new BigNumber(100).div(denom).toNumber() : 0;
+}
+
+function getDropBaseChanceLog(drop) {
+  if (drop && typeof drop.chance === "number" && drop.chance > 0) {
+    return Math.log10(drop.chance);
+  }
+  const denom = parseBigGameNumber(drop ? drop.odds : 1, 1);
+  return denom.gt(0) ? 2 - denom.log10() : null;
+}
+
+function getDropWeightLog(drop, luckValue) {
+  const baseL = getDropBaseChanceLog(drop);
+  if (baseL === null) return null;
+  const luckL = getLuckLog10(luckValue);
+  let L = baseL + (isLuckAffectedDrop(drop) ? luckL : 0);
+  const oneInL = 2 - baseL;
+  const capL = 2 - 0.1 * oneInL;
+  if (L > capL) L = capL;
+  if (L > 1) L = 1;
+  if (L < baseL) L = baseL;
+  return L;
+}
+
 function getCopiesPerSuccess(packObj) {
   if (packObj && packObj.clones === false) return 1;
   return COPIES_PER_SUCCESS >= 1 ? Math.floor(COPIES_PER_SUCCESS) : 1;
@@ -812,364 +1030,290 @@ function getExpectedCopies(successes, packObj) {
 }
 
 function getDropCap(drop) {
-  if (!drop || drop.cap === null || drop.cap === undefined) return null;
-  if (typeof drop.cap === "string") {
-    const trimmed = drop.cap.trim();
-    if (trimmed === "" || trimmed === "???") return null;
-  }
-  const parsed = parseBigGameNumber(drop.cap, 0);
-  return parsed.gt(0) ? parsed : null;
+  if (!isLuckAffectedDrop(drop)) return null;
+  const baseL = getDropBaseChanceLog(drop);
+  if (baseL === null) return null;
+  const oneInL = 2 - baseL;
+  let capW = 2 - 0.1 * oneInL;
+  if (capW > 1) capW = 1;
+  if (capW < baseL) capW = baseL;
+  return BigNumber.fromLog10(2 - capW);
 }
 
 function hasDropCap(drop) {
-  return drop.type !== "NOOBINIAL" && getDropCap(drop) !== null;
+  return isLuckAffectedDrop(drop);
 }
 
 function getEffectiveDenominator(drop, luckValue) {
-  const base = parseBigGameNumber(drop.odds, 1);
-  if (drop.type === "NOOBINIAL") {
-    return base;
-  }
-  const luck = BigNumber.max(1, BigNumber.from(luckValue));
-  const effective = base.div(luck);
-  const cap = getDropCap(drop);
-  if (cap === null) return effective;
-  return BigNumber.max(cap, effective);
+  const wL = getDropWeightLog(drop, luckValue);
+  if (wL === null) return new BigNumber(Infinity);
+  return BigNumber.fromLog10(2 - wL);
 }
 
 function getEffectiveChance(drop, luckValue) {
-  const denom = getEffectiveDenominator(drop, luckValue);
-  return denom.gt(0) ? new BigNumber(1).div(denom) : new BigNumber(0);
+  const wL = getDropWeightLog(drop, luckValue);
+  if (wL === null) return new BigNumber(0);
+  return BigNumber.fromLog10(wL - 2);
 }
 
 function isDropAtCap(drop, luckValue) {
-  if (!hasDropCap(drop)) return false;
-  const base = parseBigGameNumber(drop.odds, 1);
-  const luck = BigNumber.max(1, BigNumber.from(luckValue));
-  return base.div(luck).lte(getDropCap(drop));
+  if (!isLuckAffectedDrop(drop)) return false;
+  const luckL = getLuckLog10(luckValue);
+  if (!(luckL > 0)) return false;
+  const baseL = getDropBaseChanceLog(drop);
+  const wL = getDropWeightLog(drop, luckValue);
+  if (baseL === null || wL === null) return false;
+  return baseL + luckL > wL + 1e-9;
 }
 
-// Shared roll ("contention"):
-// Every rune-open is one roll against the whole drop table. Capped Basic drops
-// and Noobinials share the pool; uncapped Basic drops are excluded. When the
-// pool's raw chances sum to > 100%, every pooled drop's per-roll chance is
-// scaled down by totalWeight.
+// Weighted roll pool normalization:
+// Every drop in the pack contributes its effective weight to the total pool.
 function isPooledDrop(drop) {
-  return drop.type === "NOOBINIAL" || getDropCap(drop) !== null;
+  return Boolean(drop);
 }
 
-const SHARED_ROLL_MAX_WEIGHT = 1.5;
+function getTotalPoolWeightLog(packObj, luckValue) {
+  if (!packObj || !Array.isArray(packObj.drops)) return null;
+  let totalL = null;
+  for (let i = 0; i < packObj.drops.length; i++) {
+    const w = getDropWeightLog(packObj.drops[i], luckValue);
+    if (w !== null) totalL = logAdd10(totalL, w);
+  }
+  return totalL;
+}
 
 function getTotalPoolWeight(packObj, luckValue) {
-  if (!packObj || !Array.isArray(packObj.drops)) return new BigNumber(0);
-  const rawWeight = packObj.drops.reduce((sum, d) => {
-    if (!isPooledDrop(d)) return sum;
-    return sum.plus(getEffectiveChance(d, luckValue));
-  }, new BigNumber(0));
-  return BigNumber.min(SHARED_ROLL_MAX_WEIGHT, rawWeight);
+  const totalL = getTotalPoolWeightLog(packObj, luckValue);
+  if (totalL === null) return new BigNumber(0);
+  return BigNumber.fromLog10(totalL - 2);
 }
 
 function isDropContended(drop, luckValue, packObj) {
   if (!packObj || !isPooledDrop(drop)) return false;
-  return getTotalPoolWeight(packObj, luckValue).gt(1);
+  const totalL = getTotalPoolWeightLog(packObj, luckValue);
+  if (totalL === null) return false;
+  return Math.abs(totalL - 2) > 1e-6;
+}
+
+function getNormalizedChanceLog(drop, luckValue, packObj) {
+  const targetL = getDropWeightLog(drop, luckValue);
+  if (targetL === null) return null;
+  if (!packObj) return targetL - 2;
+  const totalL = getTotalPoolWeightLog(packObj, luckValue);
+  if (totalL === null) return targetL - 2;
+  return targetL - totalL;
 }
 
 function getNormalizedChance(drop, luckValue, packObj) {
-  const raw = getEffectiveChance(drop, luckValue);
-  if (!packObj || !isPooledDrop(drop)) return raw;
-  const totalWeight = getTotalPoolWeight(packObj, luckValue);
-  return totalWeight.gt(1) ? raw.div(totalWeight) : raw;
+  const pL = getNormalizedChanceLog(drop, luckValue, packObj);
+  if (pL === null) return new BigNumber(0);
+  return BigNumber.fromLog10(pL);
 }
 
 function getNormalizedDenominator(drop, luckValue, packObj) {
-  const chance = getNormalizedChance(drop, luckValue, packObj);
-  return chance.gt(0) ? new BigNumber(1).div(chance) : new BigNumber(Infinity);
+  const pL = getNormalizedChanceLog(drop, luckValue, packObj);
+  if (pL === null) return new BigNumber(Infinity);
+  return BigNumber.fromLog10(-pL);
 }
 
-// Bulk-aware pity: Noobinials only, guaranteed after (2 x normalizedDenom)
-// misses, capped at most ONE forced pity drop per bulk opening action.
-function getEffectivePityMultiplier(drop, luckValue, packObj, bulk) {
-  if (drop.type !== "NOOBINIAL") return Infinity;
-  if (bulk === undefined || bulk === null) return NOOBINIAL_PITY_MULT;
-
-  const B = BigNumber.from(bulk);
-  if (B.isNaN() || B.lte(1)) return NOOBINIAL_PITY_MULT;
-
-  const chance = packObj
-    ? getNormalizedChance(drop, luckValue, packObj)
-    : getEffectiveChance(drop, luckValue);
-  const p = BigNumber.min(1, chance);
-  if (!p.gt(0) || p.gte(1)) return NOOBINIAL_PITY_MULT;
-
-  const denom = new BigNumber(1).div(p);
-  const M = BigNumber.max(1, denom.times(NOOBINIAL_PITY_MULT).round());
-  if (B.lte(M)) return NOOBINIAL_PITY_MULT;
-
-  const oneMinusP = new BigNumber(1).minus(p);
-  const logQM = M.times(log1pNegative(p)).toNumber();
-  const qM = Math.exp(logQM);
-  const oneMinusQM = -Math.expm1(logQM);
-  if (!(oneMinusQM > 0)) return NOOBINIAL_PITY_MULT;
-
-  const extraUncapped = p.times(qM).div(oneMinusQM);
-  const lambda = B.times(extraUncapped).div(oneMinusP);
-  const n = BigNumber.max(1, B.div(M));
-  const s = Math.min(lambda.div(n).toNumber(), 1 - 1e-12);
-  if (!(s > 0)) return Infinity;
-
-  const expo = n.times(Math.log1p(-s)).toNumber();
-  const pForced = -Math.expm1(expo);
-  const extra = oneMinusP.times(pForced).div(B);
-  if (!extra.gt(0)) return Infinity;
-
-  const m = p.plus(extra).div(extra).log10() * Math.LN10;
-  return Math.max(NOOBINIAL_PITY_MULT, m);
-}
-
-function getPityThreshold(drop, luckValue, packObj, bulk) {
-  if (drop.type !== "NOOBINIAL") {
-    return new BigNumber(Infinity);
+// Exact expected batches to collect `h` hits (log10) under bulk + pity
+function expectedBatchesLog(h, bulk, p, lambda, S, qK, rate) {
+  if (h <= 0) return null;
+  const approxL = Math.log10(h) - Math.log10(rate);
+  if (h > 4000 || approxL > 6.5) return approxL;
+  const pmf = new Float64Array(h);
+  let k;
+  if (bulk <= 100) {
+    const odds = p / (1 - p);
+    let cur = Math.exp(bulk * Math.log1p(-p));
+    for (k = 1; k < h && k <= bulk; k++) {
+      cur *= ((bulk - k + 1) / k) * odds;
+      pmf[k] = cur;
+    }
+  } else {
+    const lnLam = Math.log(lambda);
+    let lnFact = 0;
+    for (k = 1; k < h; k++) {
+      lnFact += Math.log(k);
+      pmf[k] = Math.exp(-lambda + k * lnLam - lnFact);
+    }
   }
-  const denom = packObj
-    ? getNormalizedDenominator(drop, luckValue, packObj)
-    : getEffectiveDenominator(drop, luckValue);
-  const m = getEffectivePityMultiplier(drop, luckValue, packObj, bulk);
-  if (!isFinite(m)) return new BigNumber(Infinity);
-  return BigNumber.max(1, denom.times(m).round());
+  const E = new Float64Array(h + 1);
+  for (let hh = 1; hh <= h; hh++) {
+    let R = 0;
+    for (k = 1; k < hh; k++) {
+      if (pmf[k] > 1e-300) R += pmf[k] * E[hh - k];
+    }
+    E[hh] = (1 + R) * S + qK * E[hh - 1];
+  }
+  return Math.log10(E[h]);
 }
 
-// Closed-form expected individual rune-opens for ONE success, accounting for
-// shared-roll contention and bulk-aware pity: E[T] = (1 - (1 - p)^M) / p
-function expectedTrialsPerSuccess(drop, luckValue, packObj, bulk) {
-  const p = BigNumber.min(1, getNormalizedChance(drop, luckValue, packObj));
-  const M = getPityThreshold(drop, luckValue, packObj, bulk);
+// Bulk + Noobinial pity roll model (pity after 200 / baseChance empty opens)
+function getRollModel(drop, luckValue, packObj, bulk) {
+  const pL = getNormalizedChanceLog(drop, luckValue, packObj);
+  const pBN =
+    pL === null ? new BigNumber(0) : BigNumber.min(1, BigNumber.fromLog10(pL));
+  const B = BigNumber.max(1, BigNumber.from(bulk || 1).floor());
+  const baseChance = getDropBaseChance(drop);
+  const baseChanceL = getDropBaseChanceLog(drop);
+  const isNoob = drop.type === "NOOBINIAL" && baseChanceL !== null;
 
-  if (!p.gt(0)) return new BigNumber(Infinity);
-  if (!M.isFinite()) return new BigNumber(1).div(p);
-
-  const logQM = M.times(log1pNegative(p)).toNumber();
-  const qM = Math.exp(logQM);
-  return new BigNumber(1 - qM).div(p);
-}
-
-// Exact u-th quantile (0 < u < 1) of opens for ONE success (pity-capped geometric)
-function singleCopyQuantile(drop, luckValue, u, packObj, bulk) {
-  const p = BigNumber.min(1, getNormalizedChance(drop, luckValue, packObj));
-  if (!p.gt(0)) return new BigNumber(Infinity);
-  if (p.gte(1)) return new BigNumber(1);
-
-  const M = getPityThreshold(drop, luckValue, packObj, bulk);
-  const ratio = new BigNumber(Math.log(1 - u)).div(log1pNegative(p));
-  const k = BigNumber.max(1, ratio.times(1 - 1e-12).ceil());
-  return M.isFinite() ? BigNumber.min(k, M) : k;
-}
-
-function singleTrialStats(drop, luckValue, packObj, bulk) {
-  const p = BigNumber.min(1, getNormalizedChance(drop, luckValue, packObj));
-  const M = getPityThreshold(drop, luckValue, packObj, bulk);
-  const one = new BigNumber(1);
-  const q = one.minus(p);
-
-  if (!M.isFinite()) {
-    const meanNoPity = one.div(p);
-    const varianceNoPity = q.div(p.times(p));
-    return {
-      mean: meanNoPity,
-      variance: varianceNoPity,
-      stdDev: varianceNoPity.sqrt(),
-    };
+  let pityOpensBN = new BigNumber(Infinity);
+  let K_BN = new BigNumber(Infinity);
+  if (isNoob) {
+    const T_log = Math.log10(200) - baseChanceL;
+    pityOpensBN = BigNumber.fromLog10(T_log);
+    const bNum = B.toNumber();
+    const T_num = baseChance > 0 ? 200 / baseChance : Infinity;
+    if (isFinite(T_num) && isFinite(bNum) && bNum > 0) {
+      let K = Math.max(1, Math.ceil(T_num / bNum));
+      if (K > 1 && (K - 1) * bNum >= T_num) K -= 1;
+      if (K * bNum < T_num) K += 1;
+      K_BN = new BigNumber(K);
+    } else {
+      K_BN = BigNumber.max(1, pityOpensBN.div(B).ceil());
+    }
   }
 
-  const logQ = log1pNegative(p);
-  const qM = Math.exp(M.times(logQ).toNumber());
-  const qM1 = Math.exp(M.minus(1).times(logQ).toNumber());
-  const mean = new BigNumber(1 - qM).div(p);
-  const bracket = one.minus(M.times(p).plus(q).times(qM1));
-  const s1 = q.times(bracket).div(p.times(p));
-  const meanSquare = s1.times(2).plus(mean);
-  const variance = BigNumber.max(0, meanSquare.minus(mean.times(mean)));
+  const lnqBN = B.times(log1pNegative(pBN));
+  const lnqNum = lnqBN.toNumber();
+  const lambdaBN = B.times(pBN);
+  const lambdaNum = lambdaBN.toNumber();
 
-  return { mean, variance, stdDev: variance.sqrt() };
-}
+  let qK = 0;
+  let S_BN;
+  if (!pBN.gt(0)) {
+    qK = isNoob ? 1 : 0;
+    S_BN = K_BN;
+  } else if (lnqNum <= -700) {
+    qK = 0;
+    S_BN = new BigNumber(1);
+  } else if (lnqNum < -1e-12) {
+    const oneMinusQ = -Math.expm1(lnqNum);
+    if (!isNoob || !K_BN.isFinite()) {
+      qK = 0;
+      S_BN = new BigNumber(1 / oneMinusQ);
+    } else {
+      const kLnq = K_BN.times(lnqBN).toNumber();
+      qK = kLnq <= -700 ? 0 : Math.exp(kLnq);
+      S_BN = new BigNumber(-Math.expm1(kLnq) / oneMinusQ);
+    }
+  } else {
+    const negLnqBN = lnqBN.neg();
+    if (!isNoob || !K_BN.isFinite()) {
+      qK = 0;
+      S_BN = negLnqBN.gt(0)
+        ? new BigNumber(1).div(negLnqBN)
+        : new BigNumber(Infinity);
+    } else {
+      const kLnq = K_BN.times(lnqBN).toNumber();
+      qK = kLnq <= -700 ? 0 : Math.exp(kLnq);
+      const num = -Math.expm1(kLnq);
+      S_BN = negLnqBN.gt(0) ? new BigNumber(num).div(negLnqBN) : K_BN;
+    }
+  }
 
-function totalTrialsStats(drop, luckValue, copies, packObj, bulk) {
-  const single = singleTrialStats(drop, luckValue, packObj, bulk);
-  const successesNeeded = getSuccessesNeeded(copies, packObj);
-  const variance = successesNeeded.times(single.variance);
+  const pityRateBN =
+    qK > 0 && S_BN.gt(0) ? new BigNumber(qK).div(S_BN) : new BigNumber(0);
+  const hitsPerRollBN = lambdaBN.plus(pityRateBN);
+  const copiesPerSuccess = getCopiesPerSuccess(packObj);
+
   return {
-    mean: successesNeeded.times(single.mean),
-    variance,
-    stdDev: variance.sqrt(),
+    pBN,
+    B,
+    isNoob,
+    pityOpensBN,
+    K_BN,
+    lnqBN,
+    lambdaNum,
+    qK,
+    S_BN,
+    hitsPerRollBN,
+    copiesPerSuccess,
   };
 }
 
-function probit(p) {
-  if (!(p > 0) || !(p < 1)) {
-    if (p <= 0) return -Infinity;
-    if (p >= 1) return Infinity;
-    return NaN;
-  }
-  const a = [
-    -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2,
-    1.38357751867269e2, -3.066479806614716e1, 2.506628277459239,
-  ];
-  const b = [
-    -5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2,
-    6.680131188771972e1, -1.328068155288572e1,
-  ];
-  const c = [
-    -7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838,
-    -2.549732539343734, 4.374664141464968, 2.938163982698783,
-  ];
-  const d = [
-    7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996,
-    3.754408661907416,
-  ];
-  const pLow = 0.02425;
-  const pHigh = 1 - pLow;
+function getExpectedBatchesForHits(model, hitsNeededBN) {
+  const hBN = BigNumber.from(hitsNeededBN);
+  if (!hBN.gt(0)) return new BigNumber(0);
+  const hNum = hBN.toNumber();
+  const bNum = model.B.toNumber();
+  const pNum = model.pBN.toNumber();
+  const SNum = model.S_BN.toNumber();
+  const rateNum = model.hitsPerRollBN.toNumber();
 
-  if (p < pLow) {
-    const q = Math.sqrt(-2 * Math.log(p));
-    return (
-      (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+  if (
+    isFinite(hNum) &&
+    hNum >= 1 &&
+    Math.floor(hNum) === hNum &&
+    isFinite(bNum) &&
+    bNum >= 1 &&
+    isFinite(pNum) &&
+    pNum > 0 &&
+    pNum < 1 &&
+    isFinite(SNum) &&
+    SNum > 0 &&
+    isFinite(rateNum) &&
+    rateNum > 0
+  ) {
+    const rollsL = expectedBatchesLog(
+      hNum,
+      bNum,
+      pNum,
+      model.lambdaNum,
+      SNum,
+      model.qK,
+      rateNum,
     );
-  }
-  if (p <= pHigh) {
-    const q = p - 0.5;
-    const r = q * q;
-    return (
-      ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) *
-        q) /
-      (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
-    );
-  }
-  const q = Math.sqrt(-2 * Math.log(1 - p));
-  return (
-    -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-    ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
-  );
-}
-
-function gammaQuantile(mean, variance, p) {
-  mean = BigNumber.from(mean);
-  variance = BigNumber.from(variance);
-  if (!variance.gt(0)) return mean;
-  const z = probit(p);
-  const k = mean.times(mean).div(variance).toNumber();
-  const h = k === Infinity ? 0 : 1 / (9 * k);
-  if (!isFinite(h)) return new BigNumber(0);
-  const term = 1 - h + z * Math.sqrt(h);
-  if (term < 0) return new BigNumber(0);
-  return mean.times(term * term * term);
-}
-
-function erlangCdf(n, y) {
-  if (n === 0) return y >= 0 ? 1 : 0;
-  if (!(y > 0)) return 0;
-  let t = Math.exp(-y);
-  if (y < n) {
-    for (let i = 1; i <= n; i++) t *= y / i;
-    let sum = t;
-    for (let k = n + 1; t > 1e-18 * sum && k < n + 2000; k++) {
-      t *= y / k;
-      sum += t;
+    if (rollsL !== null && isFinite(rollsL)) {
+      return BigNumber.fromLog10(rollsL);
     }
-    return Math.min(1, sum);
   }
-  let cum = t;
-  let term = t;
-  for (let j = 1; j < n; j++) {
-    term *= y / j;
-    cum += term;
-  }
-  return Math.max(0, 1 - cum);
+  if (hBN.eq(1)) return model.S_BN;
+  return model.hitsPerRollBN.gt(0)
+    ? hBN.div(model.hitsPerRollBN)
+    : new BigNumber(Infinity);
 }
 
-function binomCoeff(n, k) {
-  let r = 1;
-  for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i;
-  return r;
+function getPityThreshold(drop) {
+  const baseL = getDropBaseChanceLog(drop);
+  if (!drop || drop.type !== "NOOBINIAL" || baseL === null) {
+    return new BigNumber(Infinity);
+  }
+  return BigNumber.fromLog10(Math.log10(200) - baseL);
 }
 
-function sumCdf(X, cap, x) {
-  if (cap === null) return erlangCdf(X, x);
-  const c = Math.exp(-cap);
-  let total = 0;
-  for (let j = 0; j <= X && cap * j <= x; j++) {
-    const n = X - j;
-    let inner = 0;
-    for (let m = 0; m <= n && cap * (j + m) <= x; m++) {
-      const term =
-        binomCoeff(n, m) * Math.pow(c, m) * erlangCdf(n, x - cap * (j + m));
-      inner += m % 2 === 0 ? term : -term;
-    }
-    total += binomCoeff(X, j) * Math.pow(c, j) * inner;
-  }
-  return Math.min(1, Math.max(0, total));
+function expectedTrialsPerSuccess(drop, luckValue, packObj, bulk) {
+  const model = getRollModel(drop, luckValue, packObj, bulk || 1);
+  return getExpectedBatchesForHits(model, 1).times(model.B);
 }
 
-function sumQuantile(X, cap, u) {
-  let lo = 0;
-  let hi = cap === null ? X + 20 * Math.sqrt(X) + 60 : cap * X;
-  if (cap === null) {
-    while (sumCdf(X, cap, hi) < u) hi *= 2;
+// Exact u-th quantile (0 < u < 1) of opens for ONE hit under bulk + pity
+function singleCopyQuantile(drop, luckValue, u, packObj, bulk) {
+  const model = getRollModel(drop, luckValue, packObj, bulk || 1);
+  if (!model.pBN.gt(0)) {
+    return model.K_BN.isFinite()
+      ? model.K_BN.times(model.B)
+      : new BigNumber(Infinity);
   }
-  for (let it = 0; it < 100; it++) {
-    const mid = (lo + hi) / 2;
-    if (sumCdf(X, cap, mid) >= u) hi = mid;
-    else lo = mid;
+  if (model.pBN.gte(1)) return model.B;
+  const negLnqBN = model.lnqBN.neg();
+  if (!negLnqBN.gt(0)) {
+    return model.K_BN.isFinite()
+      ? model.K_BN.times(model.B)
+      : new BigNumber(Infinity);
   }
-  return hi;
-}
-
-function exactSmallCountQuantile(drop, luckValue, successes, u, packObj, bulk) {
-  const X = BigNumber.from(successes).toNumber();
-  if (!(X >= 2) || Math.floor(X) !== X) return null;
-
-  const chance = BigNumber.min(
-    1,
-    getNormalizedChance(drop, luckValue, packObj),
-  );
-  if (!chance.gt(0) || chance.gt(0.01)) return null;
-
-  const hasPity = getPityThreshold(drop, luckValue, packObj, bulk).isFinite();
-  if (X > (hasPity ? 40 : 100)) return null;
-
-  const cap = hasPity
-    ? getEffectivePityMultiplier(drop, luckValue, packObj, bulk)
-    : null;
-  return new BigNumber(sumQuantile(X, cap, u)).div(chance);
-}
-
-function totalTrialsPercentile(drop, luckValue, copies, p, packObj, bulk) {
-  const successes = getSuccessesNeeded(copies, packObj);
-  if (successes.eq(1)) {
-    return singleCopyQuantile(drop, luckValue, p, packObj, bulk);
+  const ratio = new BigNumber(-Math.log(1 - u)).div(negLnqBN);
+  let rolls = BigNumber.max(1, ratio.times(1 - 1e-12).ceil());
+  if (model.K_BN.isFinite()) {
+    rolls = BigNumber.min(rolls, model.K_BN);
   }
-  const exact = exactSmallCountQuantile(
-    drop,
-    luckValue,
-    successes,
-    p,
-    packObj,
-    bulk,
-  );
-  if (exact) {
-    const ceilBound = successes.times(
-      getPityThreshold(drop, luckValue, packObj, bulk),
-    );
-    return BigNumber.max(successes, BigNumber.min(exact, ceilBound));
-  }
-  const stats = totalTrialsStats(drop, luckValue, copies, packObj, bulk);
-  const value = gammaQuantile(stats.mean, stats.variance, p);
-  const M = getPityThreshold(drop, luckValue, packObj, bulk);
-  return BigNumber.max(successes, BigNumber.min(value, successes.times(M)));
+  return rolls.times(model.B);
 }
 
 // Standalone Rune Luck recommendation engine:
 // Dynamically evaluates any pack from its drops & caps using the current rune system.
-// Automatically adapts when new runes or caps are added to RUNE_DATABASE.
 function getRuneLuckRecommendation(
   packObj,
   rawLuck,
@@ -1193,11 +1337,8 @@ function getRuneLuckRecommendation(
   const one = new BigNumber(1);
   const eps = 1 + 1e-12;
   const hasNoobinial = packObj.drops.some((d) => d.type === "NOOBINIAL");
-  const divisorAtOne = BigNumber.max(1, getTotalPoolWeight(packObj, one));
-  const divisorAtUncapped = BigNumber.max(
-    1,
-    getTotalPoolWeight(packObj, uncappedLuck),
-  );
+  const divisorAtOne = getTotalPoolWeight(packObj, one);
+  const divisorAtUncapped = getTotalPoolWeight(packObj, uncappedLuck);
 
   let recommended = null;
   if (hasNoobinial && divisorAtUncapped.gt(divisorAtOne.times(eps))) {
@@ -1243,8 +1384,24 @@ function updateRuneLuckWarning(packObj, rawLuck, isLuckOneForced, rpsCategory) {
   }
 }
 
+function formatBaseOddsText(drop, baseOddsBN) {
+  if (drop && typeof drop.chance === "number" && drop.chance > 0) {
+    const oneIn = (1 / drop.chance) * 100;
+    return isFinite(oneIn)
+      ? formatShortNumber(oneIn)
+      : formatShortLog10(2 - Math.log10(drop.chance));
+  }
+  return formatGameNumber(baseOddsBN);
+}
+
 function computeRuneChance(drop, luck, packObj, bulk) {
-  const baseOdds = parseBigGameNumber(drop.odds, 1);
+  const baseL = getDropBaseChanceLog(drop);
+  const baseOdds =
+    baseL !== null
+      ? BigNumber.fromLog10(2 - baseL)
+      : parseBigGameNumber(drop.odds, 1);
+  const baseOddsText = formatBaseOddsText(drop, baseOdds);
+  const model = getRollModel(drop, luck, packObj, bulk || 1);
   const isNoobinial = drop.type === "NOOBINIAL";
   const rawChance = getEffectiveDenominator(drop, luck);
   const chance = packObj
@@ -1252,38 +1409,58 @@ function computeRuneChance(drop, luck, packObj, bulk) {
     : rawChance;
   const capped = isDropAtCap(drop, luck);
   const contended = isDropContended(drop, luck, packObj);
-  const pityCap = getPityThreshold(drop, luck, packObj);
-  const effectivePityCap = getPityThreshold(drop, luck, packObj, bulk);
-  const expectedRolls = expectedTrialsPerSuccess(drop, luck, packObj, bulk);
-  const copiesPerSuccess = getCopiesPerSuccess(packObj);
+  const pityCap = model.pityOpensBN;
+  const pityRolls = model.K_BN;
+  const expectedBatchesForOne = getExpectedBatchesForHits(model, 1);
+  const expectedRolls = expectedBatchesForOne.times(model.B);
+  const hitsPerRoll = model.hitsPerRollBN;
+  const copiesPerSuccess = model.copiesPerSuccess;
   return {
     baseOdds,
+    baseOddsText,
     rawChance,
     chance,
     capped,
     contended,
     isNoobinial,
     pityCap,
-    effectivePityCap,
+    pityRolls,
+    expectedBatchesForOne,
     expectedRolls,
+    hitsPerRoll,
     copiesPerSuccess,
+    model,
   };
 }
 
 // Lookup helper for Rune Sacrifice (matches pack and drop even if pack spelling differs)
 const PACK_NAME_ALIASES = {
   awakened: "Awakend",
+  awaekened: "Awakend",
   lumberjack: "Lumber Jack",
-  atlantis: "Altantis",
+  altantis: "Atlantis",
+  atlantis: "Atlantis",
+  colosseum: "Colloseum",
   tori: "Torii",
 };
+
+function normalizeLookupName(name) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[‘’']/g, "'")
+    .replace(/\s+/g, "");
+}
 
 function findPackAndDropInDatabase(packName, dropName) {
   if (typeof RUNE_DATABASE === "undefined")
     return { packObj: null, drop: null };
-  const targetPackLower = String(packName || "").toLowerCase();
+  const targetPackLower = String(packName || "")
+    .toLowerCase()
+    .trim();
   const aliasPack = PACK_NAME_ALIASES[targetPackLower];
-  const targetDropLower = String(dropName || "").toLowerCase();
+  const targetDropNorm = normalizeLookupName(dropName);
+
+  const matchDrop = (d) => normalizeLookupName(d.name) === targetDropNorm;
 
   for (const realmName of Object.keys(RUNE_DATABASE)) {
     const packs = RUNE_DATABASE[realmName].packs;
@@ -1293,9 +1470,7 @@ function findPackAndDropInDatabase(packName, dropName) {
         (aliasPack && pName === aliasPack)
       ) {
         const packObj = packs[pName];
-        const drop = packObj.drops.find(
-          (d) => d.name.toLowerCase() === targetDropLower,
-        );
+        const drop = packObj.drops.find(matchDrop);
         if (drop) return { packObj, drop };
       }
     }
@@ -1305,9 +1480,7 @@ function findPackAndDropInDatabase(packName, dropName) {
     const packs = RUNE_DATABASE[realmName].packs;
     for (const pName of Object.keys(packs)) {
       const packObj = packs[pName];
-      const drop = packObj.drops.find(
-        (d) => d.name.toLowerCase() === targetDropLower,
-      );
+      const drop = packObj.drops.find(matchDrop);
       if (drop) return { packObj, drop };
     }
   }
@@ -1369,42 +1542,77 @@ function executeSimulatedBatches(batchCount) {
   state.sim.timeElapsed += batchCount * speed;
 
   if (!state.sim.pity) state.sim.pity = {};
-  packObj.drops.forEach((drop) => {
+
+  const pool = packObj.drops.map((drop) => {
     const info = computeRuneChance(drop, luck, packObj, bulk);
     const prob = BigNumber.min(
       1,
       getNormalizedChance(drop, luck, packObj),
     ).toNumber();
-    let successes = sampleBinomialOrPoisson(runesOpenedThisStep, prob);
+    return { drop, info, prob, successes: 0 };
+  });
 
-    // Pity: Noobinials are guaranteed after (2 x normalizedDenom) misses,
-    // capped at most 1 forced pity drop per opening action (batch)
+  if (batchCount === 1 && isFinite(bulkNum) && bulkNum <= 100) {
+    for (let i = 0; i < bulkNum; i++) {
+      const u = Math.random();
+      let acc = 0;
+      for (let j = 0; j < pool.length; j++) {
+        acc += pool[j].prob;
+        if (u < acc || j === pool.length - 1) {
+          pool[j].successes++;
+          break;
+        }
+      }
+    }
+  } else {
+    pool.forEach((entry) => {
+      entry.successes = sampleBinomialOrPoisson(
+        runesOpenedThisStep,
+        entry.prob,
+      );
+    });
+  }
+
+  pool.forEach(({ drop, info, successes }) => {
     if (info.isNoobinial && info.pityCap.isFinite() && info.pityCap.gt(0)) {
       const pityCapNum = info.pityCap.toNumber();
       if (isFinite(pityCapNum) && pityCapNum > 0) {
-        const counter = state.sim.pity[drop.name] || 0;
-        const totalRolls = counter + runesOpenedThisStep;
-        const maxForcedByActions = Math.min(
-          batchCount,
-          Math.floor(totalRolls / pityCapNum),
-        );
-        if (maxForcedByActions > successes) {
-          successes = maxForcedByActions;
-          state.sim.pity[drop.name] = Math.max(
-            0,
-            totalRolls - maxForcedByActions * pityCapNum,
-          );
-        } else if (successes > 0) {
-          state.sim.pity[drop.name] = Math.floor(
-            Math.random() * Math.min(runesOpenedThisStep, pityCapNum),
-          );
+        if (batchCount === 1) {
+          if (successes > 0) {
+            state.sim.pity[drop.name] = 0;
+          } else {
+            const nextCounter = (state.sim.pity[drop.name] || 0) + bulkNum;
+            if (nextCounter >= pityCapNum) {
+              successes = 1;
+              state.sim.pity[drop.name] = 0;
+            } else {
+              state.sim.pity[drop.name] = nextCounter;
+            }
+          }
         } else {
-          state.sim.pity[drop.name] = totalRolls;
+          const counter = state.sim.pity[drop.name] || 0;
+          const totalRolls = counter + runesOpenedThisStep;
+          const maxForcedByActions = Math.min(
+            batchCount,
+            Math.floor(totalRolls / pityCapNum),
+          );
+          if (maxForcedByActions > successes) {
+            successes = maxForcedByActions;
+            state.sim.pity[drop.name] = Math.max(
+              0,
+              totalRolls - maxForcedByActions * pityCapNum,
+            );
+          } else if (successes > 0) {
+            state.sim.pity[drop.name] = Math.floor(
+              Math.random() * Math.min(runesOpenedThisStep, pityCapNum),
+            );
+          } else {
+            state.sim.pity[drop.name] = totalRolls;
+          }
         }
       }
     }
 
-    // Guaranteed clones: each success gives 2 copies (1 for Event runes)
     const copiesGained = successes * info.copiesPerSuccess;
     if (copiesGained > 0) {
       state.sim.inventory[drop.name] =
@@ -1416,7 +1624,7 @@ function executeSimulatedBatches(batchCount) {
 
       if (info.baseOdds.gt(state.sim.rarestDropBaseOdds)) {
         state.sim.rarestDropBaseOdds = info.baseOdds;
-        state.sim.rarestDropName = `${drop.name} (1/${formatGameNumber(info.baseOdds)})`;
+        state.sim.rarestDropName = `${drop.name} (1/${info.baseOddsText})`;
       }
     }
   });
@@ -1539,7 +1747,6 @@ function populatePackDropdown() {
 function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
   const info = computeRuneChance(drop, luck, packObj, bulk);
   const isNoob = info.isNoobinial;
-  const nameStyle = getRuneColorStyle(drop);
 
   const etaSeconds = runesPerSec.gt(0)
     ? info.expectedRolls.div(runesPerSec)
@@ -1619,9 +1826,15 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
     info.rawChance.gt(0) &&
     info.chance.div(info.rawChance).minus(1).abs().gt(0.0005);
 
-  const dropsPerSec = info.expectedRolls.gt(0)
-    ? runesPerSec.div(info.expectedRolls).times(info.copiesPerSuccess)
-    : new BigNumber(0);
+  const dropsPerSec =
+    bulk && bulk.gt(0) && info.hitsPerRoll
+      ? info.hitsPerRoll
+          .times(info.copiesPerSuccess)
+          .times(runesPerSec)
+          .div(bulk)
+      : info.expectedRolls.gt(0)
+        ? runesPerSec.div(info.expectedRolls).times(info.copiesPerSuccess)
+        : new BigNumber(0);
 
   const maxLvlText =
     typeof drop.maxLevel === "number"
@@ -1636,11 +1849,11 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
   return `
     <div class="grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : "hover:bg-[#1b1d24]"} transition" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
-        <span class="text-xs font-semibold truncate max-w-full text-center" style="${nameStyle}" title="${drop.name}${maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
+        <span class="text-xs font-semibold truncate max-w-full text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
         ${maxLvlHtml}
       </div>
-      <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${formatGameNumber(info.baseOdds)}">
-        1/${formatGameNumber(info.baseOdds)}
+      <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${info.baseOddsText}">
+        1/${info.baseOddsText}
       </div>
       <div class="flex flex-col items-center justify-center font-mono text-xs min-w-0 tabular-nums text-center" title="1/${formatGameNumber(info.chance)}${info.capped ? " [CAP]" : ""}${showRawNote ? ` (raw 1/${formatGameNumber(info.rawChance)})` : ""}">
         <div class="flex items-center justify-center gap-1 min-w-0 max-w-full">
@@ -1946,10 +2159,11 @@ function updateRuneSacrificeCalculator() {
   }
 
   const successesNeeded = getSuccessesNeeded(cumulativeRunes, sacPackObj);
-  const totalRollsNeeded = successesNeeded.times(dropInfo.expectedRolls);
-  const totalSeconds = activeRps.gt(0)
-    ? totalRollsNeeded.div(activeRps)
-    : new BigNumber(Infinity);
+  const expectedBatches = getExpectedBatchesForHits(
+    dropInfo.model,
+    successesNeeded,
+  );
+  const totalSeconds = expectedBatches.times(speed);
   const primaryEtaText = totalSeconds.lt(0.5)
     ? "Instant"
     : formatEta(totalSeconds);
@@ -2063,14 +2277,13 @@ function renderAll() {
     showcase.innerHTML = allRolledRunes
       .map((d) => {
         const isNoob = d.type === "NOOBINIAL";
-        const nameStyle = getRuneColorStyle(d.drop);
         return `
         <div class="p-2 rounded border flex flex-col items-center justify-center text-center gap-0.5 ${
           isNoob
             ? "bg-amber-950/20 border-amber-500/40"
             : "bg-[#181a1f] border-[#282b33]"
         }">
-          <span class="text-xs font-semibold truncate max-w-full text-center" style="${nameStyle}" title="${d.name}">${d.name}</span>
+          <span class="text-xs font-semibold truncate max-w-full text-center" style="${getRuneColorStyle(d.drop)}" title="${d.name}">${d.name}</span>
           <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#252830] text-[#d1d5db] text-center">+${formatGameNumber(d.count, 0)}</span>
           <div class="text-[10px] font-mono text-[#6b7280] text-center">
             1/${formatGameNumber(d.chance)} ${d.capped ? "[CAP]" : ""}
@@ -2446,20 +2659,20 @@ window.addEventListener("DOMContentLoaded", () => {
     );
     const hasGamepass = document.getElementById("minionMasterCheckbox").checked;
 
-    const openInterval = hasGamepass ? 0.9 : 1.0;
+    const openInterval = hasGamepass ? 0.94 : 1.175;
     const costPerOpenBatch = capsuleCost * capsuleBulk;
     const costPerSec = costPerOpenBatch / openInterval;
     const netDrainPerSec = costPerSec - prismPerSec;
 
     document.getElementById("capsuleOpenSpeedPill").textContent =
-      `${openInterval.toFixed(1)}s / open`;
+      `${openInterval}s / open`;
     const badgeEl = document.getElementById("gamepassBadge");
     if (hasGamepass) {
-      badgeEl.textContent = "ON (0.9s)";
+      badgeEl.textContent = `ON (${openInterval}s)`;
       badgeEl.className =
         "text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-center";
     } else {
-      badgeEl.textContent = "OFF (1.0s)";
+      badgeEl.textContent = `OFF (${openInterval}s)`;
       badgeEl.className =
         "text-[11px] font-mono px-2 py-0.5 rounded bg-[#181a1f] text-[#9ca3af] border border-[#282b33] text-center";
     }
