@@ -2046,6 +2046,8 @@ function updateRuneSacrificeCalculator() {
   const wantInput = document.getElementById("sacrificeWantedLvl");
   currInput.min = String(minAllowed);
   wantInput.min = String(minAllowed);
+  currInput.max = String(maxAllowed);
+  wantInput.max = String(maxAllowed);
 
   document.getElementById("sacrificeCurrLvlLabel").textContent =
     `Current Level (${minAllowed}–${maxAllowed})`;
@@ -2121,7 +2123,7 @@ function updateRuneSacrificeCalculator() {
     return;
   }
 
-  // Check if either level exceeds the rune's max possible level (200 for Chronos Core & Oblivion Sigil, 100 for all others)
+  // Check if either level exceeds the rune's max possible level (500 for Chronos Core & Oblivion Sigil, 70 for Dragon Shard, 100 for all others)
   if (rawCurr > maxAllowed || rawWant > maxAllowed) {
     const overLvl = Math.max(rawCurr, rawWant);
     etaTitleEl.textContent = "";
@@ -3416,6 +3418,7 @@ window.addEventListener("DOMContentLoaded", () => {
     ExtremeTrialKey: "https://i.imgur.com/AZu4Fyh.png",
     Chi: "https://i.imgur.com/wfbPVMg.png",
     Nectar: "https://i.imgur.com/nIeLRXL.png",
+    BlessingStones: "",
   };
 
   const EXPEDITIONS = [
@@ -3524,7 +3527,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "dojo",
       name: "Dojo",
       styleClass: "expo-dojo",
-      chance: 94,
+      chance: 93,
       multiplier: 2.75,
       rewards: [
         { name: "2x Rune Bulk", chance: 0.01, amount: 8 },
@@ -3532,6 +3535,7 @@ window.addEventListener("DOMContentLoaded", () => {
         { name: "2x Expedition Luck", chance: 0.01, amount: 8 },
         { name: "Chi", chance: 4.5, amount: 45 },
         { name: "Nectar", chance: 1.5, amount: 5 },
+        { name: "BlessingStones", chance: 0.5, amount: 25 },
       ],
     },
   ];
