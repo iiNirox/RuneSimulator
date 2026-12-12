@@ -216,20 +216,20 @@
           </div>
 
           <!-- Player Stats -->
-          <div class="panel p-3.5 space-y-3">
+          <div class="panel p-2.5 space-y-2" data-box-size-id="player-stats">
             <div
-              class="border-b border-[#282b33] pb-2 flex items-center justify-center text-center"
+              class="border-b border-[#282b33] pb-1.5 flex items-center justify-center text-center"
             >
               <h2 class="text-xs font-semibold text-[#d1d5db]">Player Stats</h2>
             </div>
 
-            <div class="space-y-2.5">
+            <div class="space-y-1.5">
               <!-- Rune Bulk -->
-              <div class="field-card">
+              <div>
                 <label
                   id="labelRuneBulk"
                   for="runeBulkInput"
-                  class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center truncate w-full"
+                  class="block text-[11px] font-medium text-[#9ca3af] mb-0.5 text-center truncate w-full"
                   >Normal Rune Bulk</label
                 >
                 <div class="input-shell">
@@ -239,20 +239,20 @@
                     type="text"
                     value="1"
                     placeholder="1, 100, 5K"
-                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                    class="w-full field-input px-2 py-1 text-xs font-mono text-center"
                   />
                 </div>
               </div>
 
               <!-- Rune Luck -->
-              <div class="field-card">
+              <div>
                 <label
                   id="labelRuneLuck"
                   for="runeLuckInput"
-                  class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center truncate w-full"
+                  class="block text-[11px] font-medium text-[#9ca3af] mb-0.5 text-center truncate w-full"
                   >Normal Rune Luck (×)</label
                 >
-                <div id="runeLuckRow" class="w-full flex flex-col gap-1.5">
+                <div id="runeLuckRow" class="w-full flex flex-col gap-1">
                   <div class="input-shell">
                     <span class="input-wing input-wing-left">LUCK</span>
                     <input
@@ -260,7 +260,7 @@
                       type="text"
                       value="1"
                       placeholder="1, 50K, 10Qd"
-                      class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                      class="w-full field-input px-2 py-1 text-xs font-mono text-center"
                     />
                     <span
                       id="parsedLuckLabel"
@@ -272,24 +272,24 @@
                     id="btnForceLuckOne"
                     type="button"
                     title="Toggle active Rune Luck = 1 without overwriting input"
-                    class="w-full px-2 py-1 text-[11px] font-mono font-medium btn-secondary text-center"
+                    class="w-full px-2 py-0.5 text-[11px] font-mono font-medium btn-secondary text-center"
                   >
                     Luck = 1
                   </button>
                   <div
                     id="runeLuckWarning"
                     role="alert"
-                    class="hidden rounded bg-amber-500/10 border border-amber-500/40 px-2 py-1.5 text-[11px] font-medium text-amber-300 text-center"
+                    class="hidden rounded bg-amber-500/10 border border-amber-500/40 px-2 py-1 text-[11px] font-medium text-amber-300 text-center"
                   ></div>
                 </div>
               </div>
 
               <!-- Rune Speed -->
-              <div class="field-card">
+              <div>
                 <label
                   id="labelRuneSpeed"
                   for="runeSpeedInput"
-                  class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center truncate w-full"
+                  class="block text-[11px] font-medium text-[#9ca3af] mb-0.5 text-center truncate w-full"
                   >Normal Rune Speed (s)</label
                 >
                 <div class="input-shell">
@@ -300,15 +300,16 @@
                     step="0.005"
                     min="0.001"
                     value="0.05"
-                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                    class="w-full field-input px-2 py-1 text-xs font-mono text-center"
                   />
                 </div>
               </div>
             </div>
 
-            <!-- Effective Output Readout -->
+            <!-- Effective Output Readout (shown for non-Normal RPS categories) -->
             <div
-              class="subpanel p-2.5 grid grid-cols-2 divide-x divide-[#282b33] text-center"
+              id="effectiveOutputReadout"
+              class="subpanel p-2 grid grid-cols-2 divide-x divide-[#282b33] text-center hidden"
             >
               <div class="px-1 flex flex-col items-center justify-center">
                 <div class="text-[10px] text-[#6b7280] text-center">
@@ -337,58 +338,45 @@
               </div>
             </div>
 
-            <!-- Friend Boost (FB) Scaling -->
-            <div class="subpanel p-2.5 space-y-2">
-              <div class="space-y-1.5">
+            <!-- Friend Boost (FB) Scaling (Normal RPS only) -->
+            <div id="friendBoostSection" class="subpanel p-2 space-y-1.5">
+              <div class="space-y-1">
                 <div class="flex items-center justify-between gap-1">
                   <span class="text-[10px] font-medium text-[#9ca3af]"
                     >Current Friend Boost</span
                   >
                   <span
                     id="currentFbBadge"
-                    class="text-[10px] font-mono text-amber-400"
+                    class="text-[10px] font-mono font-semibold text-amber-400"
                     >0%</span
                   >
                 </div>
+                <input
+                  id="fbSliderInput"
+                  type="range"
+                  min="0"
+                  max="25"
+                  step="5"
+                  value="0"
+                  aria-label="Current Friend Boost percentage"
+                  class="w-full accent-amber-500 cursor-pointer h-1.5"
+                />
                 <div
-                  id="currentFbGroup"
-                  class="grid grid-cols-6 gap-1"
-                  role="radiogroup"
-                  aria-label="Current Friend Boost"
+                  class="flex justify-between text-[9px] font-mono text-[#6b7280] px-0.5"
                 >
-                  <button
-                    type="button"
-                    data-curr-fb="0"
-                    class="fb-pill fb-pill-active"
-                  >
-                    0%
-                  </button>
-                  <button type="button" data-curr-fb="5" class="fb-pill">
-                    5%
-                  </button>
-                  <button type="button" data-curr-fb="10" class="fb-pill">
-                    10%
-                  </button>
-                  <button type="button" data-curr-fb="15" class="fb-pill">
-                    15%
-                  </button>
-                  <button type="button" data-curr-fb="20" class="fb-pill">
-                    20%
-                  </button>
-                  <button type="button" data-curr-fb="25" class="fb-pill">
-                    25%
-                  </button>
+                  <span>0%</span><span>5%</span><span>10%</span><span>15%</span
+                  ><span>20%</span><span>25%</span>
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-0.5">
                   <span
                     id="fbBaseStatusLabel"
-                    class="text-[10px] font-mono text-[#6b7280] truncate"
-                    >Base not set</span
+                    class="text-[10px] font-mono text-[#6b7280] leading-tight"
+                    >Base not set — click Set</span
                   >
                   <button
                     id="btnSetFriendBoostBase"
                     type="button"
-                    title="Set current Rune Bulk & Friend Boost as your main base value"
+                    title="Set current Rune Bulk & Friend Boost as your base"
                     class="px-2.5 py-1 rounded text-[10px] font-semibold btn-secondary shrink-0 cursor-pointer"
                   >
                     Set
@@ -397,7 +385,7 @@
               </div>
 
               <div
-                class="pt-2 border-t border-[#282b33] grid grid-cols-2 divide-x divide-[#282b33] text-center"
+                class="pt-1.5 border-t border-[#282b33] grid grid-cols-2 divide-x divide-[#282b33] text-center"
               >
                 <div
                   class="px-1 flex flex-col items-center justify-center min-w-0"
@@ -628,12 +616,41 @@
               </button>
             </div>
 
+            <!-- Custom Roll Amount -->
+            <div
+              class="flex items-center gap-2 bg-[#101114] rounded px-2.5 py-1.5 border border-[#282b33]"
+            >
+              <span class="text-[11px] text-[#9ca3af] shrink-0"
+                >Roll Amount:</span
+              >
+              <input
+                id="simCustomRollInput"
+                type="text"
+                placeholder="e.g. 100Qd, 5M"
+                class="w-full min-w-0 field-input px-2 py-1 text-xs font-mono text-center rounded bg-[#181a1f] border border-[#282b33]"
+              />
+              <button
+                id="btnRollCustomAmount"
+                type="button"
+                class="px-3 py-1 rounded text-xs font-semibold btn-primary shrink-0 cursor-pointer"
+              >
+                Roll
+              </button>
+            </div>
+
             <!-- Time Skip -->
             <div
               class="flex flex-wrap items-center justify-center gap-2 bg-[#101114] rounded px-2.5 py-2 border border-[#282b33] text-center"
             >
               <span class="text-xs text-[#9ca3af]">Fast-forward:</span>
               <div class="flex items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  data-warp-sec="1"
+                  class="warp-btn px-2.5 py-1 rounded text-xs font-mono btn-secondary text-center"
+                >
+                  +1s
+                </button>
                 <button
                   type="button"
                   data-warp-sec="60"
@@ -1735,7 +1752,30 @@
             >80%</span
           >
         </div>
-        <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="btnBoxSizeModal"
+            type="button"
+            title="Scale individual box sizes (10% - 200%)"
+            class="version-badge-btn inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] text-[11px] font-mono text-[#d1d5db] hover:border-amber-500/60 hover:text-amber-400 transition cursor-pointer"
+          >
+            <svg
+              class="w-3 h-3 opacity-80"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span>Size</span>
+          </button>
           <button
             id="btnVersionHistory"
             type="button"
@@ -1755,7 +1795,7 @@
               <circle cx="12" cy="12" r="9" />
               <polyline points="12 7 12 12 15.5 14" />
             </svg>
-            <span id="footerVersionLabel">v7.3</span>
+            <span id="footerVersionLabel">v7.4.0</span>
           </button>
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"
@@ -1806,6 +1846,46 @@
       </div>
     </div>
 
+    <!-- Box Size Scaler Modal -->
+    <div
+      id="boxSizeModal"
+      class="picker-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="boxSizeModalTitle"
+    >
+      <div id="boxSizeBackdrop" class="picker-backdrop"></div>
+      <div class="picker-sheet">
+        <div class="picker-handle sm:hidden" aria-hidden="true"></div>
+        <div class="picker-header">
+          <div class="flex items-center gap-2">
+            <h3
+              id="boxSizeModalTitle"
+              class="text-sm font-semibold text-[#f3f4f6]"
+            >
+              Box Sizes (10% – 200%)
+            </h3>
+            <button
+              id="btnResetAllBoxSizes"
+              type="button"
+              class="px-2 py-0.5 rounded text-[10px] font-mono btn-secondary cursor-pointer"
+            >
+              Reset All
+            </button>
+          </div>
+          <button
+            id="btnCloseBoxSizeModal"
+            type="button"
+            aria-label="Close box size settings"
+            class="picker-close-btn"
+          >
+            ✕
+          </button>
+        </div>
+        <div id="boxSizeList" class="picker-options-list space-y-1.5 p-3"></div>
+      </div>
+    </div>
+
     <!-- Version History Modal -->
     <div
       id="versionHistoryModal"
@@ -1828,7 +1908,7 @@
             <span
               id="versionHistoryCurrentPill"
               class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/40"
-              >v7.3</span
+              >v7.4.0</span
             >
           </div>
           <button

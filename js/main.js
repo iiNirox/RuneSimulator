@@ -806,8 +806,19 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.3",
+    version: "v7.4.0",
     tag: "Current",
+    title: "Box Size Scaler, FB Slider & Rolling Milestones",
+    changes: [
+      "Added Box Size Scaler (10%–200%) next to Version History with flow-safe scaling and auto-save.",
+      "Switched Friend Boost to a 0%–25% slider (Normal RPS only) with auto-prompt on Bulk edits and a cleaner, more compact Player Stats panel.",
+      "Added +1s fast-forward and custom roll amount (e.g. 100Qd) to the Rolling Simulator, plus First Roll and Latest Roll milestones on the 3 rarest rolled runes.",
+      "Added Light Mode brightness slider (30%–100%) on the pinned bottom bar and fixed vertical clipping in the Rune Sacrifice list.",
+    ],
+  },
+  {
+    version: "v7.3",
+    tag: "FB & UI",
     title: "Friend Boost Scaling, Refined Neon & Version History",
     changes: [
       "Added Current Friend Boost (0%–25%) with a Set base button under Player Stats; changing FB auto-recalculates Rune Bulk and updates Raw RPS & FB Boosted RPS.",
@@ -875,7 +886,8 @@ const state = {
   chanceCalcLevelValue: "",
   chanceCalcCurrentCopiesValue: "0",
   chanceCalcCopiesValue: "1",
-  currentFriendBoost: 0, // 0, 5, 10, 15, 20, 25 (%)
+  currentFriendBoost: 0, // 0, 5, 10, 15, 20, 25 (%) — Normal RPS only
+  fbBaseNeedsReset: false,
   targetLevelByRune: {}, // { "pack::runeName": { currLvl, targetLvl, currCopies, targetCopies } }
   selectedSubruneByPack: {}, // { "realm::pack": "runeName" }
   sacrificeLevelsByRune: {}, // { "runeKey": { curr, want } }
@@ -924,6 +936,8 @@ const state = {
     rarestDropBaseOdds: new BigNumber(0),
     inventory: {},
     pity: {},
+    firstRoll: {},
+    latestRoll: {},
   },
 };
 
@@ -1114,27 +1128,20 @@ function getRawBulkFromCurrentFb(bulkVal) {
 }
 
 function recalculateProfilesForNewFriendBoost(newFb) {
+  const profile = state.rpsProfiles["Normal RPS"];
+  if (!profile || profile.baseBulk == null || profile.baseFb == null) return;
   const nextMult = 1 + newFb / 100;
-  Object.keys(state.rpsProfiles).forEach((cat) => {
-    const profile = state.rpsProfiles[cat];
-    if (!profile || profile.baseBulk == null || profile.baseFb == null) return;
-    if (newFb === profile.baseFb) {
-      profile.bulk = profile.baseBulk;
-    } else {
-      const baseBn = BigNumber.max(1, parseBigGameNumber(profile.baseBulk, 1));
-      const baseDivisor = 1 + profile.baseFb / 100;
-      const newBulkBn = BigNumber.max(
-        1,
-        baseBn.div(baseDivisor).times(nextMult),
-      );
-      profile.bulk = formatBulkInputValue(newBulkBn);
-    }
-  });
-  const activeCat = getRpsCategory(state.pack);
-  const activeProfile = state.rpsProfiles[activeCat];
-  const bulkInput = document.getElementById("runeBulkInput");
-  if (bulkInput && activeProfile && activeProfile.baseBulk != null) {
-    bulkInput.value = activeProfile.bulk;
+  if (newFb === profile.baseFb) {
+    profile.bulk = profile.baseBulk;
+  } else {
+    const baseBn = BigNumber.max(1, parseBigGameNumber(profile.baseBulk, 1));
+    const baseDivisor = 1 + profile.baseFb / 100;
+    const newBulkBn = BigNumber.max(1, baseBn.div(baseDivisor).times(nextMult));
+    profile.bulk = formatBulkInputValue(newBulkBn);
+  }
+  if (getRpsCategory(state.pack) === "Normal RPS") {
+    const bulkInput = document.getElementById("runeBulkInput");
+    if (bulkInput) bulkInput.value = profile.bulk;
   }
 }
 
@@ -1152,7 +1159,7 @@ function getPlayerStats() {
       1,
     ).floor(),
   );
-  const rawBulk = getRawBulkFromCurrentFb(bulk);
+  const rawBulk = isNormalRps ? getRawBulkFromCurrentFb(bulk) : bulk;
   const speed = Math.max(
     MIN_SPEED_SECONDS,
     parseFloat(document.getElementById("runeSpeedInput").value) || 0.05,
@@ -1804,6 +1811,120 @@ function executeSimulatedBatches(batchCount) {
     if (copiesGained > 0) {
       state.sim.inventory[drop.name] =
         (state.sim.inventory[drop.name] || 0) + copiesGained;
+
+      if (!state.sim.firstRoll) state.sim.firstRoll = {};
+      if (!state.sim.latestRoll) state.sim.latestRoll = {};
+      const milestone = {
+        rolls: state.sim.runesOpened,
+        time: state.sim.timeElapsed,
+      };
+      if (!state.sim.firstRoll[drop.name]) {
+        state.sim.firstRoll[drop.name] = milestone;
+      }
+      state.sim.latestRoll[drop.name] = milestone;
+
+      if (drop.type === "NOOBINIAL") {
+        state.sim.noobinialsPulled += copiesGained;
+      }
+
+      if (info.baseOdds.gt(state.sim.rarestDropBaseOdds)) {
+        state.sim.rarestDropBaseOdds = info.baseOdds;
+        state.sim.rarestDropName = `${drop.name} (1/${info.baseOddsText})`;
+      }
+    }
+  });
+
+  renderAll();
+}
+
+function executeSimulatedExactRolls(rollsInput) {
+  const rollsBn = BigNumber.max(0, BigNumber.from(rollsInput).floor());
+  if (rollsBn.lte(0)) return;
+  const { luck, bulk, speed } = getPlayerStats();
+  const packObj = RUNE_DATABASE[state.realm].packs[state.pack];
+  if (!packObj) return;
+
+  const rollsNum = rollsBn.toNumber();
+  const rpsNum = bulk.div(speed).toNumber();
+  const elapsedThisStep =
+    rpsNum > 0 && isFinite(rpsNum) ? rollsNum / rpsNum : 0;
+
+  state.sim.runesOpened += rollsNum;
+  state.sim.timeElapsed += elapsedThisStep;
+
+  if (!state.sim.pity) state.sim.pity = {};
+  if (!state.sim.firstRoll) state.sim.firstRoll = {};
+  if (!state.sim.latestRoll) state.sim.latestRoll = {};
+
+  const pool = packObj.drops.map((drop) => {
+    const info = computeRuneChance(drop, luck, packObj, bulk);
+    const prob = BigNumber.min(
+      1,
+      getNormalizedChance(drop, luck, packObj),
+    ).toNumber();
+    return { drop, info, prob, successes: 0 };
+  });
+
+  if (isFinite(rollsNum) && rollsNum <= 100) {
+    for (let i = 0; i < rollsNum; i++) {
+      const u = Math.random();
+      let acc = 0;
+      for (let j = 0; j < pool.length; j++) {
+        acc += pool[j].prob;
+        if (u < acc || j === pool.length - 1) {
+          pool[j].successes++;
+          break;
+        }
+      }
+    }
+  } else {
+    pool.forEach((entry) => {
+      entry.successes = sampleBinomialOrPoisson(rollsNum, entry.prob);
+    });
+  }
+
+  const bulkNum = Math.max(1, bulk.toNumber());
+  const approxBatches = Math.max(1, Math.ceil(rollsNum / bulkNum));
+
+  pool.forEach(({ drop, info, successes }) => {
+    if (info.isNoobinial && info.pityCap.isFinite() && info.pityCap.gt(0)) {
+      const pityCapNum = info.pityCap.toNumber();
+      if (isFinite(pityCapNum) && pityCapNum > 0) {
+        const counter = state.sim.pity[drop.name] || 0;
+        const totalRolls = counter + rollsNum;
+        const maxForced = Math.min(
+          approxBatches,
+          Math.floor(totalRolls / pityCapNum),
+        );
+        if (maxForced > successes) {
+          successes = maxForced;
+          state.sim.pity[drop.name] = Math.max(
+            0,
+            totalRolls - maxForced * pityCapNum,
+          );
+        } else if (successes > 0) {
+          state.sim.pity[drop.name] = Math.floor(
+            Math.random() * Math.min(rollsNum, pityCapNum),
+          );
+        } else {
+          state.sim.pity[drop.name] = totalRolls;
+        }
+      }
+    }
+
+    const copiesGained = successes * info.copiesPerSuccess;
+    if (copiesGained > 0) {
+      state.sim.inventory[drop.name] =
+        (state.sim.inventory[drop.name] || 0) + copiesGained;
+
+      const milestone = {
+        rolls: state.sim.runesOpened,
+        time: state.sim.timeElapsed,
+      };
+      if (!state.sim.firstRoll[drop.name]) {
+        state.sim.firstRoll[drop.name] = milestone;
+      }
+      state.sim.latestRoll[drop.name] = milestone;
 
       if (drop.type === "NOOBINIAL") {
         state.sim.noobinialsPulled += copiesGained;
@@ -2813,23 +2934,31 @@ function updateRuneSacrificeCalculator() {
 }
 
 function syncFriendBoostUI() {
+  const isNormalRps = getRpsCategory(state.pack) === "Normal RPS";
+  const fbSection = document.getElementById("friendBoostSection");
+  const effReadout = document.getElementById("effectiveOutputReadout");
+  if (fbSection) fbSection.classList.toggle("hidden", !isNormalRps);
+  if (effReadout) effReadout.classList.toggle("hidden", isNormalRps);
+
   const currBadge = document.getElementById("currentFbBadge");
   if (currBadge) currBadge.textContent = `${state.currentFriendBoost}%`;
 
-  document.querySelectorAll("[data-curr-fb]").forEach((btn) => {
-    const val = parseInt(btn.getAttribute("data-curr-fb"), 10);
-    btn.classList.toggle("fb-pill-active", val === state.currentFriendBoost);
-    btn.setAttribute("aria-checked", String(val === state.currentFriendBoost));
-  });
+  const slider = document.getElementById("fbSliderInput");
+  if (slider) slider.value = String(state.currentFriendBoost);
 
   const statusEl = document.getElementById("fbBaseStatusLabel");
   if (statusEl) {
-    const cat = getRpsCategory(state.pack);
-    const profile = state.rpsProfiles[cat];
-    if (profile && profile.baseBulk != null && profile.baseFb != null) {
+    const profile = state.rpsProfiles["Normal RPS"];
+    if (state.fbBaseNeedsReset) {
+      statusEl.textContent = "Bulk changed — adjust FB slider & press Set";
+      statusEl.className =
+        "text-[10px] font-mono text-amber-400 font-semibold leading-tight";
+    } else if (profile && profile.baseBulk != null && profile.baseFb != null) {
       statusEl.textContent = `Base: ${profile.baseBulk} @ ${profile.baseFb}% FB`;
+      statusEl.className = "text-[10px] font-mono text-[#6b7280] leading-tight";
     } else {
-      statusEl.textContent = "Base not set — click Set";
+      statusEl.textContent = "Set slider & press Set to lock base";
+      statusEl.className = "text-[10px] font-mono text-[#6b7280] leading-tight";
     }
   }
 }
@@ -2935,9 +3064,32 @@ function renderAll() {
   if (allRolledRunes.length > 0) {
     document.getElementById("lastBatchSummary").textContent =
       `${allRolledRunes.length} / ${packObj.drops.length} runes unlocked`;
+
+    // Identify the rarest 3 rolled runes (highest effective odds denominator)
+    const rarest3Names = new Set(
+      [...allRolledRunes]
+        .sort((a, b) =>
+          b.chance.gt(a.chance) ? 1 : b.chance.lt(a.chance) ? -1 : 0,
+        )
+        .slice(0, 3)
+        .map((r) => r.name),
+    );
+
     showcase.innerHTML = allRolledRunes
       .map((d) => {
         const isNoob = d.type === "NOOBINIAL";
+        const showMilestones = rarest3Names.has(d.name);
+        const firstM = state.sim.firstRoll && state.sim.firstRoll[d.name];
+        const latestM = state.sim.latestRoll && state.sim.latestRoll[d.name];
+        const milestoneHtml =
+          showMilestones && (firstM || latestM)
+            ? `
+          <div class="w-full pt-1 mt-0.5 border-t border-[#282b33] space-y-0.5 text-[9px] font-mono text-[#9ca3af] leading-tight">
+            ${firstM ? `<div>First roll at ${formatGameNumber(firstM.rolls, 0)} | ${formatEta(firstM.time)}</div>` : ""}
+            ${latestM ? `<div>Latest roll at ${formatGameNumber(latestM.rolls, 0)} | ${formatEta(latestM.time)}</div>` : ""}
+          </div>
+        `
+            : "";
         return `
         <div class="p-2 rounded border flex flex-col items-center justify-center text-center gap-0.5 ${
           isNoob
@@ -2949,6 +3101,7 @@ function renderAll() {
           <div class="text-[10px] font-mono text-[#6b7280] text-center">
             1/${formatGameNumber(d.chance)} ${d.capped ? "[CAP]" : ""}
           </div>
+          ${milestoneHtml}
         </div>
       `;
       })
@@ -3036,6 +3189,8 @@ function resetSession() {
     rarestDropBaseOdds: new BigNumber(0),
     inventory: {},
     pity: {},
+    firstRoll: {},
+    latestRoll: {},
   };
   renderAll();
 }
@@ -4452,26 +4607,40 @@ window.addEventListener("DOMContentLoaded", () => {
   // 12. FRIEND BOOST CONTROLS
   // =====================================================================
   function initFriendBoostControls() {
-    document.querySelectorAll("[data-curr-fb]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const nextVal = parseInt(btn.getAttribute("data-curr-fb"), 10) || 0;
+    const slider = document.getElementById("fbSliderInput");
+    const bulkInput = document.getElementById("runeBulkInput");
+
+    if (bulkInput) {
+      bulkInput.addEventListener("input", () => {
+        if (getRpsCategory(state.pack) === "Normal RPS") {
+          state.fbBaseNeedsReset = true;
+          syncFriendBoostUI();
+        }
+      });
+    }
+
+    if (slider) {
+      slider.addEventListener("input", () => {
+        const nextVal = parseInt(slider.value, 10) || 0;
         state.currentFriendBoost = nextVal;
-        recalculateProfilesForNewFriendBoost(nextVal);
+        if (!state.fbBaseNeedsReset) {
+          recalculateProfilesForNewFriendBoost(nextVal);
+        }
         saveSettings();
         renderAll();
       });
-    });
+    }
 
     const btnSet = document.getElementById("btnSetFriendBoostBase");
     if (btnSet) {
       btnSet.addEventListener("click", () => {
         syncCurrentInputsToRpsProfile();
-        const cat = getRpsCategory(state.pack);
         const bulkVal = (
           document.getElementById("runeBulkInput").value || "1"
         ).trim();
-        state.rpsProfiles[cat].baseBulk = bulkVal || "1";
-        state.rpsProfiles[cat].baseFb = state.currentFriendBoost;
+        state.rpsProfiles["Normal RPS"].baseBulk = bulkVal || "1";
+        state.rpsProfiles["Normal RPS"].baseFb = state.currentFriendBoost;
+        state.fbBaseNeedsReset = false;
         saveSettings();
         renderAll();
         btnSet.textContent = "Set ✓";
@@ -4481,7 +4650,207 @@ window.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    // Rolling Simulator: Custom Roll Amount
+    const btnCustomRoll = document.getElementById("btnRollCustomAmount");
+    const customRollInput = document.getElementById("simCustomRollInput");
+    const triggerCustomRoll = () => {
+      if (!customRollInput) return;
+      const raw = customRollInput.value.trim();
+      if (!raw) return;
+      const parsed = parseBigGameNumber(raw, 0);
+      if (parsed.gt(0)) {
+        executeSimulatedExactRolls(parsed);
+      }
+    };
+    if (btnCustomRoll) {
+      btnCustomRoll.addEventListener("click", triggerCustomRoll);
+    }
+    if (customRollInput) {
+      customRollInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          triggerCustomRoll();
+        }
+      });
+    }
+
     syncFriendBoostUI();
+  }
+
+  // =====================================================================
+  // 14. BOX SIZE SCALER (10% - 200%, FLOW-SAFE ZOOM + PERSISTENCE)
+  // =====================================================================
+  function initBoxSizeScaler() {
+    const STORAGE_KEY = "noob_rune_sim_box_sizes";
+    const BOX_DEFS = [
+      {
+        id: "rune-selection",
+        label: "Rune Selection",
+        selector: '[data-collapsible-panel="rune-selection"]',
+      },
+      {
+        id: "player-stats",
+        label: "Player Stats",
+        selector: '[data-box-size-id="player-stats"]',
+      },
+      {
+        id: "target-level",
+        label: "Target Level",
+        selector: '[data-collapsible-panel="target-level"]',
+      },
+      {
+        id: "rolling-simulator",
+        label: "Rolling Simulator",
+        selector: '[data-collapsible-panel="rolling-simulator"]',
+      },
+      {
+        id: "rune-pool",
+        label: "Rune Pool",
+        selector: '[data-collapsible-panel="rune-pool"]',
+      },
+      {
+        id: "rune-sacrifice",
+        label: "Rune Sacrifice",
+        selector: '[data-collapsible-panel="rune-sacrifice"]',
+      },
+      {
+        id: "capsule-opening",
+        label: "Capsule Opening (Prism)",
+        selector: '[data-collapsible-panel="capsule-opening"]',
+      },
+      {
+        id: "chest-estimator",
+        label: "Chest Estimator (Prism)",
+        selector: '[data-collapsible-panel="chest-estimator"]',
+      },
+      {
+        id: "passive-prism-income",
+        label: "Passive Prism Income (Prism)",
+        selector: '[data-collapsible-panel="passive-prism-income"]',
+      },
+      {
+        id: "expedition-prism-estimation",
+        label: "Expedition Prism Estimation (Prism)",
+        selector: '[data-collapsible-panel="expedition-prism-estimation"]',
+      },
+    ];
+
+    let savedSizes = {};
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) savedSizes = JSON.parse(raw) || {};
+    } catch (e) {}
+
+    const saveSizes = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedSizes));
+      } catch (e) {}
+    };
+
+    const applyBoxSize = (def, pct) => {
+      const clamped = Math.min(200, Math.max(10, parseInt(pct, 10) || 100));
+      const el = document.querySelector(def.selector);
+      if (el) {
+        el.style.zoom = clamped === 100 ? "" : String(clamped / 100);
+      }
+      savedSizes[def.id] = clamped;
+    };
+
+    // Apply all saved sizes on load
+    BOX_DEFS.forEach((def) => {
+      if (savedSizes[def.id] != null) {
+        applyBoxSize(def, savedSizes[def.id]);
+      }
+    });
+
+    const btnOpen = document.getElementById("btnBoxSizeModal");
+    const modal = document.getElementById("boxSizeModal");
+    const backdrop = document.getElementById("boxSizeBackdrop");
+    const btnClose = document.getElementById("btnCloseBoxSizeModal");
+    const btnResetAll = document.getElementById("btnResetAllBoxSizes");
+    const listEl = document.getElementById("boxSizeList");
+
+    const renderList = () => {
+      if (!listEl) return;
+      listEl.innerHTML = BOX_DEFS.map((def) => {
+        const pct = savedSizes[def.id] != null ? savedSizes[def.id] : 100;
+        return `
+          <div class="subpanel p-2.5 flex flex-col gap-1.5" style="flex-shrink: 0;">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-[#e5e7eb]">${def.label}</span>
+              <div class="flex items-center gap-1.5">
+                <span data-box-size-val="${def.id}" class="text-[11px] font-mono font-semibold text-amber-400 w-10 text-right tabular-nums">${pct}%</span>
+                <button type="button" data-box-size-reset="${def.id}" class="px-1.5 py-0.5 rounded text-[10px] font-mono btn-secondary cursor-pointer" title="Reset to 100%">100%</button>
+              </div>
+            </div>
+            <input
+              type="range"
+              min="10"
+              max="200"
+              step="5"
+              value="${pct}"
+              data-box-size-slider="${def.id}"
+              class="w-full accent-amber-500 cursor-pointer"
+            />
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("[data-box-size-slider]").forEach((slider) => {
+        slider.addEventListener("input", () => {
+          const id = slider.getAttribute("data-box-size-slider");
+          const def = BOX_DEFS.find((d) => d.id === id);
+          if (!def) return;
+          const pct = parseInt(slider.value, 10) || 100;
+          applyBoxSize(def, pct);
+          const lbl = listEl.querySelector(`[data-box-size-val="${id}"]`);
+          if (lbl) lbl.textContent = `${pct}%`;
+          saveSizes();
+        });
+      });
+
+      listEl.querySelectorAll("[data-box-size-reset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-box-size-reset");
+          const def = BOX_DEFS.find((d) => d.id === id);
+          if (!def) return;
+          applyBoxSize(def, 100);
+          const slider = listEl.querySelector(`[data-box-size-slider="${id}"]`);
+          if (slider) slider.value = "100";
+          const lbl = listEl.querySelector(`[data-box-size-val="${id}"]`);
+          if (lbl) lbl.textContent = "100%";
+          saveSizes();
+        });
+      });
+    };
+
+    renderList();
+
+    const openModal = () => {
+      if (!modal) return;
+      renderList();
+      modal.classList.remove("hidden");
+    };
+    const closeModal = () => {
+      if (!modal) return;
+      modal.classList.add("hidden");
+    };
+
+    if (btnOpen) btnOpen.addEventListener("click", openModal);
+    if (btnClose) btnClose.addEventListener("click", closeModal);
+    if (backdrop) backdrop.addEventListener("click", closeModal);
+    if (btnResetAll) {
+      btnResetAll.addEventListener("click", () => {
+        BOX_DEFS.forEach((def) => applyBoxSize(def, 100));
+        saveSizes();
+        renderList();
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) {
+        closeModal();
+      }
+    });
   }
 
   // =====================================================================
@@ -4691,5 +5060,6 @@ window.addEventListener("DOMContentLoaded", () => {
 
   initThemeToggle();
   initFriendBoostControls();
+  initBoxSizeScaler();
   initVersionHistoryModal();
 });
