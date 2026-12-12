@@ -783,11 +783,6 @@ function getRuneColorStyle(drop) {
   const custom = drop && drop.color;
   if (Array.isArray(custom) && custom.length >= 2) {
     const stops = custom.join(", ");
-    const { bestRgb, rimRgb, maxLum, avgLum } = getStopColorMetrics(custom);
-    const isDark = avgLum < DARK_AVG_LUMINANCE || maxLum < DARK_MAX_LUMINANCE;
-    const filterCss = isDark
-      ? `filter: drop-shadow(0.6px 0 0 rgba(${rimRgb}, 0.92)) drop-shadow(-0.6px 0 0 rgba(${rimRgb}, 0.92)) drop-shadow(0 0.6px 0 rgba(${rimRgb}, 0.92)) drop-shadow(0 -0.6px 0 rgba(${rimRgb}, 0.92)) drop-shadow(0 0 3px rgba(${rimRgb}, 0.5));`
-      : `filter: drop-shadow(0 0 2px rgba(${bestRgb}, 0.7)) drop-shadow(0 0 5px rgba(${bestRgb}, 0.55)) drop-shadow(0 0 10px rgba(${bestRgb}, 0.35));`;
     return (
       `background-image: linear-gradient(to bottom, ${stops});` +
       "background-color: transparent;" +
@@ -795,19 +790,73 @@ function getRuneColorStyle(drop) {
       "background-clip: text;" +
       "color: transparent;" +
       "-webkit-text-fill-color: transparent;" +
-      filterCss +
-      "text-shadow: none;"
+      "text-shadow: none;" +
+      "filter: none;"
     );
   }
-
   const color = getRuneColor(drop);
-  const { bestRgb, rimRgb, maxLum, avgLum } = getStopColorMetrics([color]);
-  const isDark = avgLum < DARK_AVG_LUMINANCE || maxLum < DARK_MAX_LUMINANCE;
-  const shadowCss = isDark
-    ? `text-shadow: 0.6px 0 0 rgba(${rimRgb}, 0.92), -0.6px 0 0 rgba(${rimRgb}, 0.92), 0 0.6px 0 rgba(${rimRgb}, 0.92), 0 -0.6px 0 rgba(${rimRgb}, 0.92), 0 0 3px rgba(${rimRgb}, 0.5);`
-    : `text-shadow: 0 0 2px rgba(${bestRgb}, 0.75), 0 0 5px rgba(${bestRgb}, 0.6), 0 0 10px rgba(${bestRgb}, 0.35);`;
-  return `color: ${color};` + shadowCss;
+  return `color: ${color}; text-shadow: none; filter: none;`;
 }
+
+// =========================================================================
+// VERSION HISTORY (Each Realm = Major Version; Realm 7 = v7.x)
+// =========================================================================
+// Versioning rule:
+// - Major version = Realm count (currently Realm 7 -> v7.x).
+// - Minor/patch revisions increment based on feature & UI updates.
+const VERSION_HISTORY = [
+  {
+    version: "v7.3",
+    tag: "Current",
+    title: "Friend Boost Scaling, Refined Neon & Version History",
+    changes: [
+      "Added Current Friend Boost (0%–25%) with a Set base button under Player Stats; changing FB auto-recalculates Rune Bulk and updates Raw RPS & FB Boosted RPS.",
+      "Removed neon glow from rune names, kept clean rune colors, and increased rune name font size by 2 steps for readability.",
+      "Made Rune Selection and Target Level panels collapsible.",
+      "Added Version History changelog modal next to the visitor badge.",
+    ],
+  },
+  {
+    version: "v7.2",
+    tag: "UI & Persistence",
+    title: "Light Mode, Full Input Saving & Expedition Filters",
+    changes: [
+      "Added a Dark / Light Mode toggle with a soft alabaster-white theme.",
+      "Added full localStorage persistence across all inputs (per-rune Sacrifice levels, per-rune Target Level values, Chest Estimator, and Expedition checkboxes).",
+      "Moved Target Level above Rolling Simulator.",
+      "Added individual checkboxes (plus select-all) to include or exclude expeditions from Total Prisms.",
+    ],
+  },
+  {
+    version: "v7.1",
+    tag: "Calculator Update",
+    title: "Target Level Calculator, Collapsible Boxes & Data Sync",
+    changes: [
+      "Replaced Rune Chance Calculator with Target Level & Copies calculator supporting current/target inputs and per-category RPS scaling.",
+      "Added collapsible arrow toggles to Rolling Simulator, Rune Pool, Rune Sacrifice, Capsule Opening, Passive Prism Income, Expedition Prism Estimation, and Chest Estimator.",
+      "Added Blessing Stones to Dojo Expedition and synced all rune/sacrifice values and max-level formulas with game data.",
+    ],
+  },
+  {
+    version: "v7.0",
+    tag: "Realm 7",
+    title: "Realm 7 & Rune System Overhaul",
+    changes: [
+      "Added Realm 7 runes, packs, max levels, and sacrifice data.",
+      "Added rune color styling, luck cap warnings, and updated rolling simulation mechanics.",
+    ],
+  },
+  {
+    version: "v1.0 – v6.0",
+    tag: "Realms 1–6",
+    title: "Core Simulator, Event Packs & Prism Mode",
+    changes: [
+      "Realms 1 through 6 plus Event packs (Halloween, Thanksgiving, Football, Prism).",
+      "Rolling Simulator, Rune Pool ETA & probability tables, and Rune Sacrifice calculator.",
+      "Prism Mode with Capsule Opening, Passive Prism Income, Expedition Prism Estimation, and Chest Estimator.",
+    ],
+  },
+];
 
 // =========================================================================
 // 3. STATE
@@ -826,12 +875,46 @@ const state = {
   chanceCalcLevelValue: "",
   chanceCalcCurrentCopiesValue: "0",
   chanceCalcCopiesValue: "1",
+  currentFriendBoost: 0, // 0, 5, 10, 15, 20, 25 (%)
+  targetLevelByRune: {}, // { "pack::runeName": { currLvl, targetLvl, currCopies, targetCopies } }
+  selectedSubruneByPack: {}, // { "realm::pack": "runeName" }
+  sacrificeLevelsByRune: {}, // { "runeKey": { curr, want } }
   rpsProfiles: {
-    "Normal RPS": { bulk: "1", luck: "1", speed: "0.05" },
-    "Football RPS": { bulk: "1", luck: "1", speed: "0.05" },
-    "Halloween RPS": { bulk: "1", luck: "1", speed: "0.05" },
-    "Prism RPS": { bulk: "1", luck: "1", speed: "0.05" },
-    "Thanksgiving RPS": { bulk: "1", luck: "1", speed: "0.05" },
+    "Normal RPS": {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+      baseBulk: null,
+      baseFb: null,
+    },
+    "Football RPS": {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+      baseBulk: null,
+      baseFb: null,
+    },
+    "Halloween RPS": {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+      baseBulk: null,
+      baseFb: null,
+    },
+    "Prism RPS": {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+      baseBulk: null,
+      baseFb: null,
+    },
+    "Thanksgiving RPS": {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+      baseBulk: null,
+      baseFb: null,
+    },
   },
   sim: {
     runesOpened: 0,
@@ -890,10 +973,13 @@ function applyRpsProfileForCurrentPack() {
 
 function syncCurrentInputsToRpsProfile() {
   const cat = getRpsCategory(state.pack);
+  const prev = state.rpsProfiles[cat] || {};
   state.rpsProfiles[cat] = {
     bulk: document.getElementById("runeBulkInput").value,
     luck: document.getElementById("runeLuckInput").value,
     speed: document.getElementById("runeSpeedInput").value,
+    baseBulk: prev.baseBulk !== undefined ? prev.baseBulk : null,
+    baseFb: prev.baseFb !== undefined ? prev.baseFb : null,
   };
 }
 
@@ -906,8 +992,16 @@ function saveSettings() {
     const settings = {
       realm: state.realm,
       pack: state.pack,
+      etaMode: state.etaMode,
       forceLuckOne: state.forceLuckOne,
+      currentFriendBoost: state.currentFriendBoost,
       rpsProfiles: state.rpsProfiles,
+      sacrificeRune: state.sacrificeRune,
+      sacrificeLevelsByRune: state.sacrificeLevelsByRune,
+      chanceCalcMode: state.chanceCalcMode,
+      chanceCalcSubrune: state.chanceCalcSubrune,
+      selectedSubruneByPack: state.selectedSubruneByPack,
+      targetLevelByRune: state.targetLevelByRune,
     };
     localStorage.setItem("noob_rune_sim_settings", JSON.stringify(settings));
   } catch (e) {}
@@ -926,8 +1020,51 @@ function loadSettings() {
       if (savedPack && RUNE_DATABASE[state.realm].packs[savedPack]) {
         state.pack = savedPack;
       }
-      if (settings.forceLuckOne !== undefined)
-        state.forceLuckOne = Boolean(settings.forceLuckOne);
+      if (settings.etaMode === "math" || settings.etaMode === "luck")
+        state.etaMode = settings.etaMode;
+      if (typeof settings.forceLuckOne === "boolean")
+        state.forceLuckOne = settings.forceLuckOne;
+      if (
+        typeof settings.currentFriendBoost === "number" &&
+        [0, 5, 10, 15, 20, 25].includes(settings.currentFriendBoost)
+      ) {
+        state.currentFriendBoost = settings.currentFriendBoost;
+      }
+
+      if (
+        settings.sacrificeRune &&
+        typeof SACRIFICE_RUNE_DATABASE !== "undefined" &&
+        SACRIFICE_RUNE_DATABASE[settings.sacrificeRune]
+      ) {
+        state.sacrificeRune = settings.sacrificeRune;
+      }
+      if (
+        settings.sacrificeLevelsByRune &&
+        typeof settings.sacrificeLevelsByRune === "object"
+      ) {
+        state.sacrificeLevelsByRune = settings.sacrificeLevelsByRune;
+      }
+      if (
+        settings.chanceCalcMode === "level" ||
+        settings.chanceCalcMode === "copies"
+      ) {
+        state.chanceCalcMode = settings.chanceCalcMode;
+      }
+      if (typeof settings.chanceCalcSubrune === "string") {
+        state.chanceCalcSubrune = settings.chanceCalcSubrune;
+      }
+      if (
+        settings.selectedSubruneByPack &&
+        typeof settings.selectedSubruneByPack === "object"
+      ) {
+        state.selectedSubruneByPack = settings.selectedSubruneByPack;
+      }
+      if (
+        settings.targetLevelByRune &&
+        typeof settings.targetLevelByRune === "object"
+      ) {
+        state.targetLevelByRune = settings.targetLevelByRune;
+      }
       if (settings.rpsProfiles && typeof settings.rpsProfiles === "object") {
         [
           "Normal RPS",
@@ -942,6 +1079,12 @@ function loadSettings() {
               bulk: p.bulk !== undefined ? String(p.bulk) : "1",
               luck: p.luck !== undefined ? String(p.luck) : "1",
               speed: p.speed !== undefined ? String(p.speed) : "0.05",
+              baseBulk: p.baseBulk != null ? String(p.baseBulk) : null,
+              baseFb:
+                typeof p.baseFb === "number" &&
+                [0, 5, 10, 15, 20, 25].includes(p.baseFb)
+                  ? p.baseFb
+                  : null,
             };
           }
         });
@@ -958,6 +1101,43 @@ const COPIES_PER_SUCCESS = 2;
 const NOOBINIAL_PITY_MULT = 2;
 const MIN_SPEED_SECONDS = 0.001;
 
+function formatBulkInputValue(bn) {
+  if (!bn || bn.lte(1)) return "1";
+  if (bn.lt(1000)) return String(Math.round(bn.toNumber()));
+  return formatGameNumber(bn, 2);
+}
+
+function getRawBulkFromCurrentFb(bulkVal) {
+  const currFb = Math.max(0, Number(state.currentFriendBoost) || 0);
+  const divisor = 1 + currFb / 100;
+  return BigNumber.max(1, BigNumber.from(bulkVal).div(divisor));
+}
+
+function recalculateProfilesForNewFriendBoost(newFb) {
+  const nextMult = 1 + newFb / 100;
+  Object.keys(state.rpsProfiles).forEach((cat) => {
+    const profile = state.rpsProfiles[cat];
+    if (!profile || profile.baseBulk == null || profile.baseFb == null) return;
+    if (newFb === profile.baseFb) {
+      profile.bulk = profile.baseBulk;
+    } else {
+      const baseBn = BigNumber.max(1, parseBigGameNumber(profile.baseBulk, 1));
+      const baseDivisor = 1 + profile.baseFb / 100;
+      const newBulkBn = BigNumber.max(
+        1,
+        baseBn.div(baseDivisor).times(nextMult),
+      );
+      profile.bulk = formatBulkInputValue(newBulkBn);
+    }
+  });
+  const activeCat = getRpsCategory(state.pack);
+  const activeProfile = state.rpsProfiles[activeCat];
+  const bulkInput = document.getElementById("runeBulkInput");
+  if (bulkInput && activeProfile && activeProfile.baseBulk != null) {
+    bulkInput.value = activeProfile.bulk;
+  }
+}
+
 function getPlayerStats() {
   const isNormalRps = getRpsCategory(state.pack) === "Normal RPS";
   const rawLuck = BigNumber.max(
@@ -972,11 +1152,12 @@ function getPlayerStats() {
       1,
     ).floor(),
   );
+  const rawBulk = getRawBulkFromCurrentFb(bulk);
   const speed = Math.max(
     MIN_SPEED_SECONDS,
     parseFloat(document.getElementById("runeSpeedInput").value) || 0.05,
   );
-  return { luck, rawLuck, bulk, speed };
+  return { luck, rawLuck, bulk, rawBulk, speed };
 }
 
 function isLuckAffectedDrop(drop) {
@@ -1855,7 +2036,7 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
   return `
     <div class="grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : "hover:bg-[#1b1d24]"} transition" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
-        <span class="text-xs font-semibold truncate max-w-full text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
+        <span class="rune-name-text text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
         ${maxLvlHtml}
       </div>
       <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${info.baseOddsText}">
@@ -1948,24 +2129,62 @@ function getOrderedDropsForPack(packObj) {
   return [...basic, ...noob];
 }
 
+function getTargetRuneStorageKey(packName, dropName) {
+  return `${packName}::${dropName}`;
+}
+
+function loadSavedTargetInputsForDrop(drop) {
+  if (!drop) return;
+  const key = getTargetRuneStorageKey(state.pack, drop.name);
+  const saved = state.targetLevelByRune[key] || {};
+  state.chanceCalcCurrentLevelValue =
+    saved.currLvl !== undefined ? String(saved.currLvl) : "0";
+  state.chanceCalcLevelValue =
+    saved.targetLvl !== undefined
+      ? String(saved.targetLvl)
+      : String(drop.maxLevel || 1);
+  state.chanceCalcCurrentCopiesValue =
+    saved.currCopies !== undefined ? String(saved.currCopies) : "0";
+  state.chanceCalcCopiesValue =
+    saved.targetCopies !== undefined ? String(saved.targetCopies) : "1";
+
+  const currInp = document.getElementById("chanceCalcCurrentInput");
+  const targetInp = document.getElementById("chanceCalcTargetInput");
+  if (state.chanceCalcMode === "level") {
+    if (currInp) currInp.value = state.chanceCalcCurrentLevelValue;
+    if (targetInp) targetInp.value = state.chanceCalcLevelValue;
+  } else {
+    if (currInp) currInp.value = state.chanceCalcCurrentCopiesValue;
+    if (targetInp) targetInp.value = state.chanceCalcCopiesValue;
+  }
+}
+
+function persistTargetInputsForDrop(drop) {
+  if (!drop) return;
+  const key = getTargetRuneStorageKey(state.pack, drop.name);
+  state.targetLevelByRune[key] = {
+    currLvl: state.chanceCalcCurrentLevelValue,
+    targetLvl: state.chanceCalcLevelValue,
+    currCopies: state.chanceCalcCurrentCopiesValue,
+    targetCopies: state.chanceCalcCopiesValue,
+  };
+  saveSettings();
+}
+
 function ensureValidChanceCalcSubrune(packObj) {
   const drops = getOrderedDropsForPack(packObj);
   if (drops.length === 0) {
     state.chanceCalcSubrune = null;
     return null;
   }
+  const packKey = `${state.realm}::${state.pack}`;
   let selected = drops.find((d) => d.name === state.chanceCalcSubrune);
   if (!selected) {
-    selected = drops[0];
+    const remembered = state.selectedSubruneByPack[packKey];
+    selected = drops.find((d) => d.name === remembered) || drops[0];
     state.chanceCalcSubrune = selected.name;
-    if (state.chanceCalcMode === "level") {
-      state.chanceCalcCurrentLevelValue = "0";
-      state.chanceCalcLevelValue = String(selected.maxLevel || 1);
-      const currInp = document.getElementById("chanceCalcCurrentInput");
-      const targetInp = document.getElementById("chanceCalcTargetInput");
-      if (currInp) currInp.value = state.chanceCalcCurrentLevelValue;
-      if (targetInp) targetInp.value = state.chanceCalcLevelValue;
-    }
+    state.selectedSubruneByPack[packKey] = selected.name;
+    loadSavedTargetInputsForDrop(selected);
   }
   return selected;
 }
@@ -2007,30 +2226,10 @@ function selectChanceCalcSubrune(dropName) {
   const nextDrop = drops.find((d) => d.name === dropName);
   if (!nextDrop) return;
 
-  const prevDrop = drops.find((d) => d.name === state.chanceCalcSubrune);
   state.chanceCalcSubrune = nextDrop.name;
-
-  if (state.chanceCalcMode === "level") {
-    const currInp = document.getElementById("chanceCalcCurrentInput");
-    const targetInp = document.getElementById("chanceCalcTargetInput");
-    const curCurrVal = currInp ? parseInt(currInp.value, 10) : 0;
-    if (isNaN(curCurrVal) || curCurrVal < 0 || curCurrVal > nextDrop.maxLevel) {
-      state.chanceCalcCurrentLevelValue = "0";
-      if (currInp) currInp.value = "0";
-    }
-    const curTargetVal = targetInp ? parseInt(targetInp.value, 10) : NaN;
-    const prevMax = prevDrop ? prevDrop.maxLevel : null;
-    if (
-      isNaN(curTargetVal) ||
-      curTargetVal <= 0 ||
-      (prevMax && curTargetVal === prevMax) ||
-      curTargetVal > nextDrop.maxLevel
-    ) {
-      state.chanceCalcLevelValue = String(nextDrop.maxLevel || 1);
-      if (targetInp) targetInp.value = state.chanceCalcLevelValue;
-    }
-  }
-
+  state.selectedSubruneByPack[`${state.realm}::${state.pack}`] = nextDrop.name;
+  loadSavedTargetInputsForDrop(nextDrop);
+  saveSettings();
   updateChanceCalculator();
 }
 
@@ -2047,11 +2246,12 @@ function renderChanceCalcSubruneList(packObj, selectedDrop) {
     btn.setAttribute("role", "option");
     btn.setAttribute("aria-selected", String(isActive));
     btn.className = isActive
-      ? "px-2.5 py-1 rounded text-[11px] font-semibold border transition cursor-pointer bg-amber-500/15 border-amber-500 shadow-[0_0_0_1px_rgba(245,158,11,0.25)]"
+      ? "px-2.5 py-1 rounded text-sm font-bold border transition cursor-pointer bg-amber-500/15 border-amber-500 shadow-[0_0_0_1px_rgba(245,158,11,0.25)]"
       : isNoob
-        ? "px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer bg-amber-950/15 border-amber-500/30 hover:border-amber-400/60"
-        : "px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer bg-[#101114] border-[#282b33] hover:border-[#434857] hover:bg-[#1b1d24]";
+        ? "px-2.5 py-1 rounded text-sm font-bold border transition cursor-pointer bg-amber-950/15 border-amber-500/30 hover:border-amber-400/60"
+        : "px-2.5 py-1 rounded text-sm font-bold border transition cursor-pointer bg-[#101114] border-[#282b33] hover:border-[#434857] hover:bg-[#1b1d24]";
     const span = document.createElement("span");
+    span.className = "rune-name-text text-sm";
     span.textContent = drop.name;
     span.setAttribute("style", getRuneColorStyle(drop));
     btn.appendChild(span);
@@ -2160,6 +2360,7 @@ function updateChanceCalculator() {
   if (isLevelMode) {
     state.chanceCalcCurrentLevelValue = rawCurr;
     state.chanceCalcLevelValue = rawTarget;
+    persistTargetInputsForDrop(drop);
 
     const parsedCurr =
       rawCurr === "" ? new BigNumber(0) : parseBigGameNumber(rawCurr, NaN);
@@ -2179,7 +2380,7 @@ function updateChanceCalculator() {
       targetLvl < 1
     ) {
       if (titleEl) {
-        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+        titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
       }
       resultEl.textContent = "Enter valid levels";
       if (copiesSubEl)
@@ -2190,7 +2391,7 @@ function updateChanceCalculator() {
 
     if (currentLvl > maxLvl || targetLvl > maxLvl) {
       if (titleEl) {
-        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+        titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
       }
       resultEl.textContent = `Max level is ${formatGameNumber(maxLvl, 0)}`;
       if (copiesSubEl)
@@ -2201,7 +2402,7 @@ function updateChanceCalculator() {
 
     if (targetLvl < currentLvl) {
       if (titleEl) {
-        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+        titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
       }
       resultEl.textContent = "Travel back in time to achieve that";
       if (copiesSubEl)
@@ -2214,7 +2415,7 @@ function updateChanceCalculator() {
 
     if (targetLvl === currentLvl) {
       if (titleEl) {
-        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
+        titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
       }
       resultEl.textContent = "0s (Already Reached)";
       if (copiesSubEl)
@@ -2238,6 +2439,7 @@ function updateChanceCalculator() {
   } else {
     state.chanceCalcCurrentCopiesValue = rawCurr;
     state.chanceCalcCopiesValue = rawTarget;
+    persistTargetInputsForDrop(drop);
 
     const currCopies =
       rawCurr === ""
@@ -2252,7 +2454,7 @@ function updateChanceCalculator() {
       !targetCopies.gt(0)
     ) {
       if (titleEl) {
-        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+        titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
       }
       resultEl.textContent = "Enter valid copy amounts";
       if (copiesSubEl)
@@ -2270,7 +2472,7 @@ function updateChanceCalculator() {
 
     if (targetCopies.lte(currCopies)) {
       if (titleEl) {
-        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
+        titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
       }
       resultEl.textContent = "0s (Already Reached)";
       if (copiesSubEl)
@@ -2296,7 +2498,7 @@ function updateChanceCalculator() {
   const primaryEta = totalSeconds.lt(0.5) ? "Instant" : formatEta(totalSeconds);
 
   if (titleEl) {
-    titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
+    titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
   }
   resultEl.textContent =
     primaryEta === "Forever"
@@ -2393,7 +2595,7 @@ function renderSacrificePickerList(query = "") {
       ? "picker-option-row picker-option-row-active"
       : "picker-option-row";
     btn.innerHTML = `
-      <span class="text-sm sm:text-xs font-semibold truncate max-w-full text-center" style="${getRuneColorStyle(sacDrop)}">${entry.name}</span>
+      <span class="rune-name-text text-lg sm:text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(sacDrop)}">${entry.name}</span>
       <span class="text-[11px] text-[#6b7280] font-mono text-center">${entry.pack} • Lvl ${minLvl}–${maxLvl} • <span class="text-[#d1d5db]">1/${formatGameNumber(dropInfo.chance)}</span></span>
       ${isActive ? '<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400">✓</span>' : ""}
     `;
@@ -2422,20 +2624,35 @@ function closeSacrificePicker() {
   document.body.style.overflow = "";
 }
 
-function syncSacrificeMinLevelOnRuneChange(prevRuneKey, nextRuneKey) {
-  const prevEntry = SACRIFICE_RUNE_DATABASE[prevRuneKey];
-  const nextEntry = SACRIFICE_RUNE_DATABASE[nextRuneKey];
-  if (!nextEntry) return;
-  const prevMin =
-    prevEntry && prevEntry.minLevel !== undefined ? prevEntry.minLevel : 1;
-  const nextMin =
-    nextEntry && nextEntry.minLevel !== undefined ? nextEntry.minLevel : 1;
+function applySavedSacrificeLevels(runeKey) {
+  const entry = SACRIFICE_RUNE_DATABASE[runeKey];
+  if (!entry) return;
   const currInput = document.getElementById("sacrificeCurrentLvl");
-  if (!currInput) return;
-  const rawCurr = parseInt(currInput.value, 10);
-  if (rawCurr === prevMin || rawCurr < nextMin) {
-    currInput.value = String(nextMin);
+  const wantInput = document.getElementById("sacrificeWantedLvl");
+  if (!currInput || !wantInput) return;
+  const minLvl = entry.minLevel !== undefined ? entry.minLevel : 0;
+  const maxLvl = entry.maxLevel || 100;
+  const saved = state.sacrificeLevelsByRune[runeKey];
+  if (saved) {
+    if (saved.curr !== undefined) currInput.value = String(saved.curr);
+    if (saved.want !== undefined) wantInput.value = String(saved.want);
+  } else {
+    currInput.value = String(minLvl);
+    wantInput.value = String(Math.min(100, maxLvl));
   }
+}
+
+function syncSacrificeMinLevelOnRuneChange(prevRuneKey, nextRuneKey) {
+  const currInput = document.getElementById("sacrificeCurrentLvl");
+  const wantInput = document.getElementById("sacrificeWantedLvl");
+  if (prevRuneKey && currInput && wantInput) {
+    state.sacrificeLevelsByRune[prevRuneKey] = {
+      curr: currInput.value,
+      want: wantInput.value,
+    };
+  }
+  applySavedSacrificeLevels(nextRuneKey);
+  saveSettings();
 }
 
 function updateRuneSacrificeCalculator() {
@@ -2506,15 +2723,21 @@ function updateRuneSacrificeCalculator() {
   const sacColorStyle = getRuneColorStyle(sacDrop);
   const headerLabelEl = document.getElementById("sacrificeRuneHeaderLabel");
   headerLabelEl.textContent = entry.name;
+  headerLabelEl.className = "rune-name-text text-base font-bold";
   headerLabelEl.setAttribute("style", sacColorStyle);
   const pickerBtnNameEl = document.getElementById("sacrificePickerBtnName");
   if (pickerBtnNameEl) {
     pickerBtnNameEl.textContent = entry.name;
+    pickerBtnNameEl.className = "rune-name-text text-base truncate font-bold";
     pickerBtnNameEl.setAttribute("style", sacColorStyle);
   }
   document.getElementById("sacrificeRuneOddsBadge").textContent =
     `1/${formatGameNumber(runeChance)}`;
 
+  state.sacrificeLevelsByRune[state.sacrificeRune] = {
+    curr: currInput.value,
+    want: wantInput.value,
+  };
   const rawCurr = parseInt(currInput.value, 10);
   const rawWant = parseInt(wantInput.value, 10);
 
@@ -2589,10 +2812,33 @@ function updateRuneSacrificeCalculator() {
   etaDetailsEl.textContent = `${rangeDesc} • 1/${formatGameNumber(runeChance)} chance at ${formatGameNumber(activeRps)} ${sacRpsCategory}`;
 }
 
+function syncFriendBoostUI() {
+  const currBadge = document.getElementById("currentFbBadge");
+  if (currBadge) currBadge.textContent = `${state.currentFriendBoost}%`;
+
+  document.querySelectorAll("[data-curr-fb]").forEach((btn) => {
+    const val = parseInt(btn.getAttribute("data-curr-fb"), 10);
+    btn.classList.toggle("fb-pill-active", val === state.currentFriendBoost);
+    btn.setAttribute("aria-checked", String(val === state.currentFriendBoost));
+  });
+
+  const statusEl = document.getElementById("fbBaseStatusLabel");
+  if (statusEl) {
+    const cat = getRpsCategory(state.pack);
+    const profile = state.rpsProfiles[cat];
+    if (profile && profile.baseBulk != null && profile.baseFb != null) {
+      statusEl.textContent = `Base: ${profile.baseBulk} @ ${profile.baseFb}% FB`;
+    } else {
+      statusEl.textContent = "Base not set — click Set";
+    }
+  }
+}
+
 function renderAll() {
-  const { luck, rawLuck, bulk, speed } = getPlayerStats();
+  const { luck, rawLuck, bulk, rawBulk, speed } = getPlayerStats();
   const packObj = RUNE_DATABASE[state.realm].packs[state.pack];
 
+  const rawRunesPerSec = rawBulk.div(speed);
   const runesPerSec = bulk.div(speed);
   const totalWeight = getTotalPoolWeight(packObj, luck);
 
@@ -2639,6 +2885,11 @@ function renderAll() {
   updateRuneLuckWarning(packObj, rawLuck, state.forceLuckOne, rpsCategory);
   document.getElementById("statRunesPerSec").textContent =
     `${formatGameNumber(runesPerSec)} /s`;
+  const rawRpsEl = document.getElementById("statRawRunesPerSec");
+  if (rawRpsEl) rawRpsEl.textContent = `${formatGameNumber(rawRunesPerSec)} /s`;
+  const fbRpsEl = document.getElementById("statFbBoostedRunesPerSec");
+  if (fbRpsEl) fbRpsEl.textContent = `${formatGameNumber(runesPerSec)} /s`;
+  syncFriendBoostUI();
   document.getElementById("statBasicLuckMulti").textContent =
     `${formatGameNumber(luck)}×`;
 
@@ -2693,7 +2944,7 @@ function renderAll() {
             ? "bg-amber-950/20 border-amber-500/40"
             : "bg-[#181a1f] border-[#282b33]"
         }">
-          <span class="text-xs font-semibold truncate max-w-full text-center" style="${getRuneColorStyle(d.drop)}" title="${d.name}">${d.name}</span>
+          <span class="rune-name-text text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(d.drop)}" title="${d.name}">${d.name}</span>
           <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#252830] text-[#d1d5db] text-center">+${formatGameNumber(d.count, 0)}</span>
           <div class="text-[10px] font-mono text-[#6b7280] text-center">
             1/${formatGameNumber(d.chance)} ${d.capped ? "[CAP]" : ""}
@@ -2796,12 +3047,18 @@ window.addEventListener("DOMContentLoaded", () => {
     populateRealmAndPackDropdowns();
     if (typeof SACRIFICE_RUNE_DATABASE !== "undefined") {
       populateSacrificeRuneDropdown();
+      applySavedSacrificeLevels(state.sacrificeRune);
     }
 
     // Ensure UI selection matches loaded state
     document.getElementById("realmSelect").value = state.realm;
     populatePackDropdown();
     document.getElementById("runePackSelect").value = state.pack;
+    const initPackObj =
+      RUNE_DATABASE[state.realm] &&
+      RUNE_DATABASE[state.realm].packs[state.pack];
+    const initDrop = ensureValidChanceCalcSubrune(initPackObj);
+    if (initDrop) loadSavedTargetInputsForDrop(initDrop);
 
     renderAll();
   }
@@ -2929,9 +3186,10 @@ window.addEventListener("DOMContentLoaded", () => {
   });
 
   ["sacrificeCurrentLvl", "sacrificeWantedLvl"].forEach((id) => {
-    document
-      .getElementById(id)
-      .addEventListener("input", updateRuneSacrificeCalculator);
+    document.getElementById(id).addEventListener("input", () => {
+      updateRuneSacrificeCalculator();
+      saveSettings();
+    });
   });
 
   // =====================================================================
@@ -3176,6 +3434,18 @@ window.addEventListener("DOMContentLoaded", () => {
           expeditionTime: document.getElementById("expeditionTimeInput")
             ? document.getElementById("expeditionTimeInput").value
             : "30m",
+          chests: {
+            t1: document.getElementById("t1ChestAmountInput")?.value ?? "0",
+            t2: document.getElementById("t2ChestAmountInput")?.value ?? "0",
+            t3: document.getElementById("t3ChestAmountInput")?.value ?? "0",
+            normal:
+              document.getElementById("normalChestAmountInput")?.value ?? "0",
+            golden:
+              document.getElementById("goldenChestAmountInput")?.value ?? "0",
+            diamond:
+              document.getElementById("diamondChestAmountInput")?.value ?? "0",
+          },
+          expeditionEnabled: window.__expeditionEnabledState || {},
         }),
       );
     } catch (e) {}
@@ -3212,6 +3482,23 @@ window.addEventListener("DOMContentLoaded", () => {
         document.getElementById("expeditionTimeInput").value = String(
           ps.expeditionTime,
         ).trim();
+      }
+      if (ps.chests && typeof ps.chests === "object") {
+        const chestIdMap = {
+          t1: "t1ChestAmountInput",
+          t2: "t2ChestAmountInput",
+          t3: "t3ChestAmountInput",
+          normal: "normalChestAmountInput",
+          golden: "goldenChestAmountInput",
+          diamond: "diamondChestAmountInput",
+        };
+        Object.entries(chestIdMap).forEach(([k, id]) => {
+          const el = document.getElementById(id);
+          if (el && ps.chests[k] !== undefined) el.value = String(ps.chests[k]);
+        });
+      }
+      if (ps.expeditionEnabled && typeof ps.expeditionEnabled === "object") {
+        window.__expeditionEnabledState = ps.expeditionEnabled;
       }
     }
     const savedMode = localStorage.getItem("noob_rune_sim_active_mode");
@@ -3825,7 +4112,10 @@ window.addEventListener("DOMContentLoaded", () => {
   ].forEach((id) => {
     const inp = document.getElementById(id);
     if (inp) {
-      inp.addEventListener("input", updateChestSummaryLabel);
+      inp.addEventListener("input", () => {
+        updateChestSummaryLabel();
+        updatePrismModeCalculators();
+      });
     }
   });
 
@@ -3980,8 +4270,30 @@ window.addEventListener("DOMContentLoaded", () => {
   ];
 
   const expeditionTimeInputEl = document.getElementById("expeditionTimeInput");
+  if (!window.__expeditionEnabledState) {
+    window.__expeditionEnabledState = {};
+  }
+  EXPEDITIONS.forEach((exp) => {
+    if (window.__expeditionEnabledState[exp.id] === undefined) {
+      window.__expeditionEnabledState[exp.id] = true;
+    }
+  });
 
   if (expeditionTimeInputEl) {
+    const selectAllExpoEl = document.getElementById(
+      "expeditionSelectAllCheckbox",
+    );
+
+    function syncExpeditionSelectAllCheckbox() {
+      if (!selectAllExpoEl) return;
+      const enabledCount = EXPEDITIONS.filter(
+        (e) => window.__expeditionEnabledState[e.id] !== false,
+      ).length;
+      selectAllExpoEl.checked = enabledCount === EXPEDITIONS.length;
+      selectAllExpoEl.indeterminate =
+        enabledCount > 0 && enabledCount < EXPEDITIONS.length;
+    }
+
     function updateExpeditionEstimator() {
       const currentGain = parsePrismNumberAllowZero(
         document.getElementById("prismPerCycleInput").value,
@@ -4000,14 +4312,19 @@ window.addEventListener("DOMContentLoaded", () => {
 
       let totalExpectedPrism = 0;
       let totalExpectedPerMin = 0;
+      let selectedCount = 0;
 
       const rowsHtml = EXPEDITIONS.map((exp) => {
+        const isEnabled = window.__expeditionEnabledState[exp.id] !== false;
         const prismPerHit = currentGain * exp.multiplier;
         const expectedPerMin = prismPerHit * (exp.chance / 100);
         const expectedPrism = totalRolls * expectedPerMin;
 
-        totalExpectedPerMin += expectedPerMin;
-        totalExpectedPrism += expectedPrism;
+        if (isEnabled) {
+          totalExpectedPerMin += expectedPerMin;
+          totalExpectedPrism += expectedPrism;
+          selectedCount++;
+        }
 
         const getRewardSortGroup = (name) => {
           if (name.startsWith("2x ")) return 0; // Potions
@@ -4044,13 +4361,22 @@ window.addEventListener("DOMContentLoaded", () => {
           : "";
 
         return `
-          <div class="grid grid-cols-2 items-center px-3 py-2 gap-3 hover:bg-[#1b1d24] transition text-center">
+          <div class="grid items-center px-3 py-2 gap-2 hover:bg-[#1b1d24] transition text-center ${isEnabled ? "" : "opacity-45"}" style="grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) 2.25rem;">
             <div class="flex flex-col items-center justify-center min-w-0 text-center">
               <div class="text-base font-semibold ${exp.styleClass} truncate text-center">${exp.name}</div>
               ${rewardsRowHtml}
             </div>
             <div class="text-center font-mono shrink-0 tabular-nums">
               <div class="text-base font-semibold text-amber-400 text-center">${formatGameNumber(expectedPrism, 2)}</div>
+            </div>
+            <div class="flex items-center justify-center">
+              <input
+                type="checkbox"
+                data-expo-toggle="${exp.id}"
+                ${isEnabled ? "checked" : ""}
+                aria-label="Include ${exp.name} expedition in total"
+                class="w-4 h-4 accent-amber-500 cursor-pointer"
+              />
             </div>
           </div>
         `;
@@ -4061,7 +4387,7 @@ window.addEventListener("DOMContentLoaded", () => {
         selectedCardEl.innerHTML = `
           <div class="flex items-center justify-center gap-1.5 text-[11px] text-[#6b7280] text-center">
             <img src="${PRISM_ICON_URL}" alt="Prisms" class="w-5 h-5 object-contain">
-            <span>Total Prisms</span>
+            <span>Total Prisms (${selectedCount}/${EXPEDITIONS.length} active)</span>
           </div>
           <div class="text-lg font-mono font-bold prism-glow tabular-nums text-center">
             ${formatGameNumber(totalExpectedPrism, 2)} Prism
@@ -4075,7 +4401,28 @@ window.addEventListener("DOMContentLoaded", () => {
       const listEl = document.getElementById("expeditionResultsList");
       if (listEl) {
         listEl.innerHTML = rowsHtml;
+        listEl.querySelectorAll("[data-expo-toggle]").forEach((cb) => {
+          cb.addEventListener("change", () => {
+            const id = cb.getAttribute("data-expo-toggle");
+            window.__expeditionEnabledState[id] = cb.checked;
+            syncExpeditionSelectAllCheckbox();
+            updateExpeditionEstimator();
+            updatePrismModeCalculators();
+          });
+        });
       }
+      syncExpeditionSelectAllCheckbox();
+    }
+
+    if (selectAllExpoEl) {
+      selectAllExpoEl.addEventListener("change", () => {
+        const next = selectAllExpoEl.checked;
+        EXPEDITIONS.forEach((exp) => {
+          window.__expeditionEnabledState[exp.id] = next;
+        });
+        updateExpeditionEstimator();
+        updatePrismModeCalculators();
+      });
     }
 
     expeditionTimeInputEl.addEventListener("input", () => {
@@ -4102,6 +4449,98 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   // =====================================================================
+  // 12. FRIEND BOOST CONTROLS
+  // =====================================================================
+  function initFriendBoostControls() {
+    document.querySelectorAll("[data-curr-fb]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextVal = parseInt(btn.getAttribute("data-curr-fb"), 10) || 0;
+        state.currentFriendBoost = nextVal;
+        recalculateProfilesForNewFriendBoost(nextVal);
+        saveSettings();
+        renderAll();
+      });
+    });
+
+    const btnSet = document.getElementById("btnSetFriendBoostBase");
+    if (btnSet) {
+      btnSet.addEventListener("click", () => {
+        syncCurrentInputsToRpsProfile();
+        const cat = getRpsCategory(state.pack);
+        const bulkVal = (
+          document.getElementById("runeBulkInput").value || "1"
+        ).trim();
+        state.rpsProfiles[cat].baseBulk = bulkVal || "1";
+        state.rpsProfiles[cat].baseFb = state.currentFriendBoost;
+        saveSettings();
+        renderAll();
+        btnSet.textContent = "Set ✓";
+        setTimeout(() => {
+          btnSet.textContent = "Set";
+        }, 1200);
+      });
+    }
+
+    syncFriendBoostUI();
+  }
+
+  // =====================================================================
+  // 13. VERSION HISTORY MODAL
+  // =====================================================================
+  function initVersionHistoryModal() {
+    const btnOpen = document.getElementById("btnVersionHistory");
+    const modal = document.getElementById("versionHistoryModal");
+    const backdrop = document.getElementById("versionHistoryBackdrop");
+    const btnClose = document.getElementById("btnCloseVersionHistory");
+    const listEl = document.getElementById("versionHistoryList");
+    const footerLabel = document.getElementById("footerVersionLabel");
+    const modalPill = document.getElementById("versionHistoryCurrentPill");
+
+    const latest = VERSION_HISTORY[0];
+    if (latest) {
+      if (footerLabel) footerLabel.textContent = latest.version;
+      if (modalPill) modalPill.textContent = latest.version;
+    }
+
+    if (listEl) {
+      listEl.innerHTML = VERSION_HISTORY.map(
+        (entry, idx) => `
+          <div class="subpanel p-3 space-y-1.5 text-left">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-mono font-bold ${idx === 0 ? "text-amber-400" : "text-[#e5e7eb]"}">${entry.version}</span>
+                <span class="text-xs font-semibold text-[#f3f4f6] truncate">${entry.title}</span>
+              </div>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${idx === 0 ? "bg-amber-500/15 text-amber-400 border border-amber-500/40" : "bg-[#101114] text-[#9ca3af] border border-[#282b33]"}">${entry.tag}</span>
+            </div>
+            <ul class="list-disc list-inside space-y-1 text-[11px] text-[#9ca3af] leading-relaxed">
+              ${entry.changes.map((c) => `<li>${c}</li>`).join("")}
+            </ul>
+          </div>
+        `,
+      ).join("");
+    }
+
+    const openModal = () => {
+      if (!modal) return;
+      modal.classList.remove("hidden");
+    };
+    const closeModal = () => {
+      if (!modal) return;
+      modal.classList.add("hidden");
+    };
+
+    if (btnOpen) btnOpen.addEventListener("click", openModal);
+    if (btnClose) btnClose.addEventListener("click", closeModal);
+    if (backdrop) backdrop.addEventListener("click", closeModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) {
+        closeModal();
+      }
+    });
+  }
+
+  // =====================================================================
   // 11. COLLAPSIBLE PANELS (ARROW TOGGLE + LOCALSTORAGE PERSISTENCE)
   // =====================================================================
   function initCollapsiblePanels() {
@@ -4118,63 +4557,139 @@ window.addEventListener("DOMContentLoaded", () => {
       } catch (e) {}
     };
 
-    document
-      .querySelectorAll("section[data-collapsible-panel]")
-      .forEach((section) => {
-        const key = section.getAttribute("data-collapsible-panel");
-        const header = section.firstElementChild;
-        if (!key || !header) return;
+    document.querySelectorAll("[data-collapsible-panel]").forEach((section) => {
+      const key = section.getAttribute("data-collapsible-panel");
+      const header = section.firstElementChild;
+      if (!key || !header) return;
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "panel-collapse-btn";
-        btn.innerHTML =
-          '<svg class="panel-collapse-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5L10 7.5L15 12.5"/></svg>';
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "panel-collapse-btn";
+      btn.innerHTML =
+        '<svg class="panel-collapse-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5L10 7.5L15 12.5"/></svg>';
 
-        // Place toggle cleanly on the right side of the header alongside any existing right-side controls
-        const rightGroup = document.createElement("div");
-        rightGroup.className =
-          "flex items-center justify-center gap-2 shrink-0";
-        if (header.children.length >= 2) {
-          const lastChild = header.lastElementChild;
-          header.replaceChild(rightGroup, lastChild);
-          rightGroup.appendChild(lastChild);
-          rightGroup.appendChild(btn);
-        } else {
-          rightGroup.appendChild(btn);
-          header.appendChild(rightGroup);
-        }
+      // Place toggle cleanly on the right side of the header alongside any existing right-side controls
+      const rightGroup = document.createElement("div");
+      rightGroup.className = "flex items-center justify-center gap-2 shrink-0";
+      if (header.children.length >= 2) {
+        const lastChild = header.lastElementChild;
+        header.replaceChild(rightGroup, lastChild);
+        rightGroup.appendChild(lastChild);
+        rightGroup.appendChild(btn);
+      } else {
+        rightGroup.appendChild(btn);
+        header.appendChild(rightGroup);
+      }
 
-        const applyCollapsed = (collapsed) => {
-          section.classList.toggle("panel-collapsed", collapsed);
-          btn.setAttribute("aria-expanded", String(!collapsed));
-          btn.title = collapsed ? "Expand section" : "Collapse section";
-          btn.setAttribute(
-            "aria-label",
-            collapsed ? "Expand section" : "Collapse section",
-          );
-        };
+      const applyCollapsed = (collapsed) => {
+        section.classList.toggle("panel-collapsed", collapsed);
+        btn.setAttribute("aria-expanded", String(!collapsed));
+        btn.title = collapsed ? "Expand section" : "Collapse section";
+        btn.setAttribute(
+          "aria-label",
+          collapsed ? "Expand section" : "Collapse section",
+        );
+      };
 
-        applyCollapsed(Boolean(savedState[key]));
+      applyCollapsed(Boolean(savedState[key]));
 
-        const toggle = () => {
-          const next = !section.classList.contains("panel-collapsed");
-          applyCollapsed(next);
-          savedState[key] = next;
-          saveCollapsedState();
-        };
+      const toggle = () => {
+        const next = !section.classList.contains("panel-collapsed");
+        applyCollapsed(next);
+        savedState[key] = next;
+        saveCollapsedState();
+      };
 
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          toggle();
-        });
-
-        header.addEventListener("click", (e) => {
-          if (e.target.closest("button, input, select, a, label")) return;
-          toggle();
-        });
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggle();
       });
+
+      header.addEventListener("click", (e) => {
+        if (e.target.closest("button, input, select, a, label")) return;
+        toggle();
+      });
+    });
   }
 
   initCollapsiblePanels();
+
+  // =====================================================================
+  // 12. DARK / LIGHT THEME TOGGLE (PERSISTED IN LOCALSTORAGE)
+  // =====================================================================
+  function initThemeToggle() {
+    const THEME_KEY = "noob_rune_sim_theme";
+    const btn = document.getElementById("btnToggleTheme");
+    const sunIcon = document.getElementById("themeIconSun");
+    const moonIcon = document.getElementById("themeIconMoon");
+
+    const applyTheme = (mode) => {
+      const isLight = mode === "light";
+      document.documentElement.classList.toggle("light", isLight);
+      document.documentElement.classList.toggle("dark", !isLight);
+      if (sunIcon) sunIcon.classList.toggle("hidden", isLight);
+      if (moonIcon) moonIcon.classList.toggle("hidden", !isLight);
+      if (btn) {
+        btn.title = isLight ? "Switch to Dark Mode" : "Switch to Light Mode";
+        btn.setAttribute(
+          "aria-label",
+          isLight ? "Switch to Dark Mode" : "Switch to Light Mode",
+        );
+      }
+    };
+
+    let savedTheme = "dark";
+    try {
+      if (localStorage.getItem(THEME_KEY) === "light") savedTheme = "light";
+    } catch (e) {}
+    applyTheme(savedTheme);
+
+    if (btn) {
+      btn.addEventListener("click", () => {
+        const next = document.documentElement.classList.contains("light")
+          ? "dark"
+          : "light";
+        applyTheme(next);
+        try {
+          localStorage.setItem(THEME_KEY, next);
+        } catch (e) {}
+      });
+    }
+
+    // Light Mode Brightness Slider (50% - 100%, default 80%)
+    const BRIGHTNESS_KEY = "noob_rune_sim_light_brightness";
+    const slider = document.getElementById("lightBrightnessSlider");
+    const valLabel = document.getElementById("lightBrightnessValue");
+
+    const applyBrightness = (pct) => {
+      const clamped = Math.min(100, Math.max(30, parseInt(pct, 10) || 80));
+      document.documentElement.style.setProperty(
+        "--light-brightness",
+        (clamped / 100).toFixed(2),
+      );
+      if (slider) slider.value = String(clamped);
+      if (valLabel) valLabel.textContent = `${clamped}%`;
+    };
+
+    let savedBrightness = 80;
+    try {
+      const rawB = parseInt(localStorage.getItem(BRIGHTNESS_KEY), 10);
+      if (!isNaN(rawB) && rawB >= 30 && rawB <= 100) savedBrightness = rawB;
+    } catch (e) {}
+    applyBrightness(savedBrightness);
+
+    if (slider) {
+      slider.addEventListener("input", () => {
+        const pct = parseInt(slider.value, 10) || 80;
+        applyBrightness(pct);
+        try {
+          localStorage.setItem(BRIGHTNESS_KEY, String(pct));
+        } catch (e) {}
+      });
+    }
+  }
+
+  initThemeToggle();
+  initFriendBoostControls();
+  initVersionHistoryModal();
 });

@@ -619,3 +619,305 @@ section[data-collapsible-panel] > :first-child {
 .panel-collapsed > :not(:first-child) {
   display: none !important;
 }
+
+/* =========================================================================
+   RUNE NAME TEXT (CLEAN COLORS, BOLD, NO NEON GLOW)
+   ========================================================================= */
+.rune-name-text {
+  font-weight: 700;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+/* =========================================================================
+   FRIEND BOOST (FB) SELECTOR PILLS
+   ========================================================================= */
+.fb-pill {
+  padding: 0.2rem 0.15rem;
+  border-radius: 0.25rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  background-color: #101114;
+  border: 1px solid #282b33;
+  color: #9ca3af;
+  cursor: pointer;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.fb-pill:hover {
+  border-color: #434857;
+  color: #e5e7eb;
+}
+
+.fb-pill-active {
+  background-color: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #fbbf24;
+}
+
+html.light .fb-pill {
+  background-color: #ffffff;
+  border-color: #cfd6e1;
+  color: #374151;
+}
+
+html.light .fb-pill:hover {
+  background-color: #f3f5f8;
+  border-color: #9aa5b7;
+  color: #111827;
+}
+
+html.light .fb-pill-active {
+  background-color: rgba(217, 119, 6, 0.14);
+  border-color: #d97706;
+  color: #9a5105;
+}
+
+html.light .version-badge-btn {
+  background-color: #ffffff !important;
+  border-color: #cfd6e1 !important;
+  color: #374151 !important;
+}
+
+html.light .version-badge-btn:hover {
+  border-color: #d97706 !important;
+  color: #9a5105 !important;
+}
+
+/* =========================================================================
+   LIGHT MODE (100% = FULL BRIGHT WHITE; SLIDER SCALES 30% - 100%)
+   ========================================================================= */
+html.light {
+  --bg-base: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eef1f6;
+  --bg-input: #ffffff;
+  --border-subtle: #d4dae3;
+  --text-main: #111827;
+  --text-muted: #4b5563;
+  --text-dim: #6b7280;
+  --accent: #d97706;
+  --light-brightness: 0.8;
+}
+
+html.light body {
+  background-color: #f5f7fa;
+  background-color: color-mix(
+    in srgb,
+    #f5f7fa calc(var(--light-brightness, 0.8) * 100%),
+    #000000
+  );
+  color: var(--text-main);
+}
+
+html.light header,
+html.light footer,
+html.light .bg-\[\#15171c\] {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-\[\#101114\] {
+  background-color: #eef1f6 !important;
+}
+
+html.light .bg-\[\#14161a\] {
+  background-color: #f8f9fb !important;
+}
+
+html.light .bg-\[\#181a1f\] {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-\[\#1f2229\] {
+  background-color: #f1f3f7 !important;
+}
+
+html.light .bg-\[\#252830\] {
+  background-color: #e5e9f0 !important;
+}
+
+html.light .hover\:bg-\[\#1b1d24\]:hover,
+html.light .hover\:bg-\[\#1f2229\]:hover {
+  background-color: #edf0f5 !important;
+}
+
+html.light .border-\[\#282b33\],
+html.light .border-\[\#22252c\],
+html.light .border-\[\#323640\],
+html.light .divide-\[\#282b33\] > :not([hidden]) ~ :not([hidden]),
+html.light .divide-\[\#22252c\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: #d4dae3 !important;
+}
+
+html.light .text-\[\#f3f4f6\],
+html.light .text-\[\#e6e8ec\],
+html.light .text-white {
+  color: #111827 !important;
+}
+
+html.light .hover\:text-white:hover {
+  color: #030712 !important;
+}
+
+html.light .text-\[\#d1d5db\] {
+  color: #1f2937 !important;
+}
+
+html.light .text-\[\#9ca3af\] {
+  color: #4b5563 !important;
+}
+
+html.light .text-\[\#6b7280\] {
+  color: #6b7280 !important;
+}
+
+html.light .text-amber-400 {
+  color: #b45309 !important;
+}
+
+html.light .text-amber-300 {
+  color: #92400e !important;
+}
+
+html.light .text-amber-200,
+html.light .text-amber-200\/70 {
+  color: #78350f !important;
+}
+
+html.light .panel {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+html.light .field-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f7fa 100%);
+  border-color: #d4dae3;
+}
+
+html.light .field-card:hover {
+  border-color: #b5c0cf;
+}
+
+html.light .input-shell {
+  background-color: #ffffff;
+  border-color: #cbd2de;
+}
+
+html.light .input-wing {
+  background-color: #eef1f6;
+  color: #4b5563;
+}
+
+html.light .input-wing-left {
+  border-right-color: #d4dae3;
+}
+
+html.light .input-wing-right {
+  border-left-color: #d4dae3;
+  color: #b45309;
+}
+
+html.light .btn-primary {
+  background-color: #d97706;
+  color: #ffffff;
+  border-color: #b45309;
+}
+
+html.light .btn-primary:hover {
+  background-color: #b45309;
+}
+
+html.light .btn-secondary {
+  background-color: #eef1f6;
+  color: #111827;
+  border-color: #cbd2de;
+}
+
+html.light .btn-secondary:hover {
+  background-color: #e2e7f0;
+  border-color: #aeb9ca;
+}
+
+html.light .picker-pill {
+  background-color: #f8f9fb;
+  border-color: #d4dae3;
+  color: #4b5563;
+}
+
+html.light .picker-pill:hover {
+  background-color: #eef1f6;
+  border-color: #b5c0cf;
+  color: #111827;
+}
+
+html.light .picker-pill-active {
+  background-color: rgba(217, 119, 6, 0.14);
+  border-color: #d97706;
+  color: #9a5105;
+}
+
+html.light .noobinial-row {
+  background-color: rgba(217, 119, 6, 0.08);
+}
+
+html.light .noobinial-row:hover {
+  background-color: rgba(217, 119, 6, 0.14);
+}
+
+html.light .noobinial-text {
+  color: #92400e;
+}
+
+html.light .picker-sheet {
+  background-color: #ffffff;
+  border-color: #cbd2de;
+}
+
+html.light .picker-option-row {
+  background-color: #f5f7fa;
+  border-color: #d4dae3;
+}
+
+html.light .picker-option-row:hover {
+  background-color: #ebeff5;
+  border-color: #b5c0cf;
+}
+
+html.light .picker-option-row-active {
+  background-color: rgba(217, 119, 6, 0.12);
+  border-color: #d97706;
+}
+
+html.light .panel-collapse-btn {
+  background-color: #f1f3f7;
+  border-color: #cbd2de;
+  color: #4b5563;
+}
+
+html.light .panel-collapse-btn:hover {
+  background-color: #e5e9f0;
+  color: #b45309;
+}
+
+html.light .prism-glow {
+  color: #0284c7;
+  text-shadow: 0 0 8px rgba(2, 132, 199, 0.22);
+}
+
+/* =========================================================================
+   LIGHT MODE BRIGHTNESS SLIDER & PINNED FOOTER
+   ========================================================================= */
+html.light .light-brightness-bar {
+  display: flex !important;
+}
+
+html.light header,
+html.light main,
+html.light footer,
+html.light .picker-sheet {
+  filter: brightness(var(--light-brightness, 0.8));
+}
