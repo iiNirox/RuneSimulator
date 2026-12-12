@@ -820,6 +820,12 @@ const state = {
   isAutoOpening: false,
   forceLuckOne: false,
   sacrificeRune: "Chronos Core",
+  chanceCalcMode: "level", // "level" | "copies"
+  chanceCalcSubrune: null,
+  chanceCalcCurrentLevelValue: "0",
+  chanceCalcLevelValue: "",
+  chanceCalcCurrentCopiesValue: "0",
+  chanceCalcCopiesValue: "1",
   rpsProfiles: {
     "Normal RPS": { bulk: "1", luck: "1", speed: "0.05" },
     "Football RPS": { bulk: "1", luck: "1", speed: "0.05" },
@@ -1874,28 +1880,430 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
   `;
 }
 
-// Chance Calculator logic
-function updateChanceCalculator() {
-  const rps = parseBigGameNumber(
-    document.getElementById("chanceCalcRps").value,
-    0,
-  );
-  const odds = parseBigGameNumber(
-    document.getElementById("chanceCalcOdds").value,
-    0,
-  );
-  const result = document.getElementById("chanceCalcResult");
-  const details = document.getElementById("chanceCalcDetails");
+// =========================================================================
+// TARGET LEVEL & COPIES CALCULATOR (uses active Realm/Pack & category RPS)
+// =========================================================================
+function xceilRuneCopies(v) {
+  const adj = v - 1e-6;
+  const f = Math.floor(adj);
+  return f === adj ? f : f + 1;
+}
 
-  if (!rps.gt(0) || !odds.gt(0)) {
-    result.textContent = "Enter valid values";
-    details.textContent = "Both RPS and rune chance must be greater than zero.";
-    return;
+// Exact game formula (Runes.rarityCountForLevel)
+function getCopiesForRuneLevel(drop, level) {
+  const e = Number(drop && drop.levelScale);
+  const start =
+    drop && drop.startAt !== undefined && drop.startAt !== null
+      ? Number(drop.startAt)
+      : 1;
+  const lvl = Number(level);
+  if (!(lvl > 0) || !(e > 0)) return new BigNumber(0);
+
+  if (start <= 1) {
+    const L1 = Math.log10(lvl) / e;
+    return L1 > 15
+      ? BigNumber.fromLog10(L1)
+      : new BigNumber(xceilRuneCopies(Math.pow(lvl, 1 / e)));
+  }
+  if (lvl <= 1) return new BigNumber(1);
+  if (lvl <= 2) return new BigNumber(start);
+  const L2 = Math.log10(lvl - 1) / e + Math.log10(start);
+  return L2 > 15
+    ? BigNumber.fromLog10(L2)
+    : new BigNumber(xceilRuneCopies(Math.pow(lvl - 1, 1 / e) * start));
+}
+
+// Exact game formula (Runes.rarityLevelFromCount)
+function getRuneLevelFromCopies(drop, copiesBN) {
+  const c = BigNumber.from(copiesBN);
+  if (!c.gt(0)) return 0;
+  const e = Number(drop && drop.levelScale);
+  const maxLvl = Number(drop && drop.maxLevel) || Infinity;
+  if (!(e > 0)) return 0;
+  const start =
+    drop && drop.startAt !== undefined && drop.startAt !== null
+      ? Number(drop.startAt)
+      : 1;
+
+  let lvl;
+  if (start <= 1) {
+    const L = c.log10() * e;
+    lvl = L > 15 ? maxLvl : Math.floor(Math.pow(10, L) * (1 + 1e-12) + 1e-6);
+  } else if (c.lt(1)) {
+    lvl = 0;
+  } else if (c.lt(start)) {
+    lvl = 1;
+  } else {
+    const L = (c.log10() - Math.log10(start)) * e;
+    lvl =
+      L > 15 ? maxLvl : Math.floor(Math.pow(10, L) * (1 + 1e-12) + 1e-6) + 1;
+  }
+  return Math.min(lvl, maxLvl);
+}
+
+function getOrderedDropsForPack(packObj) {
+  if (!packObj || !Array.isArray(packObj.drops)) return [];
+  const basic = packObj.drops.filter((d) => d.type !== "NOOBINIAL");
+  const noob = packObj.drops.filter((d) => d.type === "NOOBINIAL");
+  return [...basic, ...noob];
+}
+
+function ensureValidChanceCalcSubrune(packObj) {
+  const drops = getOrderedDropsForPack(packObj);
+  if (drops.length === 0) {
+    state.chanceCalcSubrune = null;
+    return null;
+  }
+  let selected = drops.find((d) => d.name === state.chanceCalcSubrune);
+  if (!selected) {
+    selected = drops[0];
+    state.chanceCalcSubrune = selected.name;
+    if (state.chanceCalcMode === "level") {
+      state.chanceCalcCurrentLevelValue = "0";
+      state.chanceCalcLevelValue = String(selected.maxLevel || 1);
+      const currInp = document.getElementById("chanceCalcCurrentInput");
+      const targetInp = document.getElementById("chanceCalcTargetInput");
+      if (currInp) currInp.value = state.chanceCalcCurrentLevelValue;
+      if (targetInp) targetInp.value = state.chanceCalcLevelValue;
+    }
+  }
+  return selected;
+}
+
+function setChanceCalcMode(mode) {
+  const nextMode = mode === "copies" ? "copies" : "level";
+  const currInp = document.getElementById("chanceCalcCurrentInput");
+  const targetInp = document.getElementById("chanceCalcTargetInput");
+  if (state.chanceCalcMode === "level") {
+    if (currInp) state.chanceCalcCurrentLevelValue = currInp.value;
+    if (targetInp) state.chanceCalcLevelValue = targetInp.value;
+  } else {
+    if (currInp) state.chanceCalcCurrentCopiesValue = currInp.value;
+    if (targetInp) state.chanceCalcCopiesValue = targetInp.value;
+  }
+  state.chanceCalcMode = nextMode;
+
+  const packObj =
+    RUNE_DATABASE[state.realm] && RUNE_DATABASE[state.realm].packs[state.pack];
+  const drop = ensureValidChanceCalcSubrune(packObj);
+
+  if (nextMode === "level") {
+    if (currInp) currInp.value = state.chanceCalcCurrentLevelValue || "0";
+    if (targetInp) {
+      targetInp.value =
+        state.chanceCalcLevelValue || String((drop && drop.maxLevel) || 1);
+    }
+  } else {
+    if (currInp) currInp.value = state.chanceCalcCurrentCopiesValue || "0";
+    if (targetInp) targetInp.value = state.chanceCalcCopiesValue || "1";
+  }
+  updateChanceCalculator();
+}
+
+function selectChanceCalcSubrune(dropName) {
+  const packObj =
+    RUNE_DATABASE[state.realm] && RUNE_DATABASE[state.realm].packs[state.pack];
+  const drops = getOrderedDropsForPack(packObj);
+  const nextDrop = drops.find((d) => d.name === dropName);
+  if (!nextDrop) return;
+
+  const prevDrop = drops.find((d) => d.name === state.chanceCalcSubrune);
+  state.chanceCalcSubrune = nextDrop.name;
+
+  if (state.chanceCalcMode === "level") {
+    const currInp = document.getElementById("chanceCalcCurrentInput");
+    const targetInp = document.getElementById("chanceCalcTargetInput");
+    const curCurrVal = currInp ? parseInt(currInp.value, 10) : 0;
+    if (isNaN(curCurrVal) || curCurrVal < 0 || curCurrVal > nextDrop.maxLevel) {
+      state.chanceCalcCurrentLevelValue = "0";
+      if (currInp) currInp.value = "0";
+    }
+    const curTargetVal = targetInp ? parseInt(targetInp.value, 10) : NaN;
+    const prevMax = prevDrop ? prevDrop.maxLevel : null;
+    if (
+      isNaN(curTargetVal) ||
+      curTargetVal <= 0 ||
+      (prevMax && curTargetVal === prevMax) ||
+      curTargetVal > nextDrop.maxLevel
+    ) {
+      state.chanceCalcLevelValue = String(nextDrop.maxLevel || 1);
+      if (targetInp) targetInp.value = state.chanceCalcLevelValue;
+    }
   }
 
-  const seconds = odds.div(rps);
-  result.textContent = seconds.lt(0.5) ? "Instant" : formatEta(seconds);
-  details.textContent = `1/${formatGameNumber(odds)} chance at ${formatGameNumber(rps)} RPS`;
+  updateChanceCalculator();
+}
+
+function renderChanceCalcSubruneList(packObj, selectedDrop) {
+  const listEl = document.getElementById("chanceCalcSubruneList");
+  if (!listEl) return;
+  const drops = getOrderedDropsForPack(packObj);
+  listEl.innerHTML = "";
+  drops.forEach((drop) => {
+    const isActive = selectedDrop && drop.name === selectedDrop.name;
+    const isNoob = drop.type === "NOOBINIAL";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(isActive));
+    btn.className = isActive
+      ? "px-2.5 py-1 rounded text-[11px] font-semibold border transition cursor-pointer bg-amber-500/15 border-amber-500 shadow-[0_0_0_1px_rgba(245,158,11,0.25)]"
+      : isNoob
+        ? "px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer bg-amber-950/15 border-amber-500/30 hover:border-amber-400/60"
+        : "px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer bg-[#101114] border-[#282b33] hover:border-[#434857] hover:bg-[#1b1d24]";
+    const span = document.createElement("span");
+    span.textContent = drop.name;
+    span.setAttribute("style", getRuneColorStyle(drop));
+    btn.appendChild(span);
+    btn.title = `${drop.name} (1/${drop.odds} • Max Lvl ${drop.maxLevel})`;
+    btn.addEventListener("click", () => selectChanceCalcSubrune(drop.name));
+    listEl.appendChild(btn);
+  });
+}
+
+function formatCopiesExactOrGame(bn) {
+  return bn.lt(1000)
+    ? String(Math.round(bn.toNumber()))
+    : formatGameNumber(bn, 2);
+}
+
+function updateChanceCalculator() {
+  const packObj =
+    RUNE_DATABASE[state.realm] && RUNE_DATABASE[state.realm].packs[state.pack];
+  if (!packObj) return;
+
+  const drop = ensureValidChanceCalcSubrune(packObj);
+  renderChanceCalcSubruneList(packObj, drop);
+
+  const rpsCategory = getRpsCategory(state.pack);
+  const rpsBadgeEl = document.getElementById("chanceCalcRpsBadge");
+  if (rpsBadgeEl) rpsBadgeEl.textContent = rpsCategory;
+
+  const packLabelEl = document.getElementById("chanceCalcSubrunePackLabel");
+  if (packLabelEl) packLabelEl.textContent = `${state.pack} Rune`;
+
+  const isLevelMode = state.chanceCalcMode === "level";
+  const btnLevel = document.getElementById("btnChanceModeLevel");
+  const btnCopies = document.getElementById("btnChanceModeCopies");
+  if (btnLevel && btnCopies) {
+    btnLevel.setAttribute("aria-selected", String(isLevelMode));
+    btnCopies.setAttribute("aria-selected", String(!isLevelMode));
+    btnLevel.className = isLevelMode
+      ? "px-2.5 py-1 rounded text-[11px] font-medium transition btn-primary"
+      : "px-2.5 py-1 rounded text-[11px] font-medium transition text-[#9ca3af] hover:text-white";
+    btnCopies.className = !isLevelMode
+      ? "px-2.5 py-1 rounded text-[11px] font-medium transition btn-primary"
+      : "px-2.5 py-1 rounded text-[11px] font-medium transition text-[#9ca3af] hover:text-white";
+  }
+
+  const currentLabelEl = document.getElementById("chanceCalcCurrentLabel");
+  const currentWingEl = document.getElementById("chanceCalcCurrentWing");
+  const currentInputEl = document.getElementById("chanceCalcCurrentInput");
+  const targetLabelEl = document.getElementById("chanceCalcTargetLabel");
+  const targetWingEl = document.getElementById("chanceCalcTargetWing");
+  const targetInputEl = document.getElementById("chanceCalcTargetInput");
+  const maxBtnEl = document.getElementById("btnChanceCalcMax");
+  const titleEl = document.getElementById("chanceCalcTitle");
+  const resultEl = document.getElementById("chanceCalcResult");
+  const copiesSubEl = document.getElementById("chanceCalcCopiesSub");
+  const detailsEl = document.getElementById("chanceCalcDetails");
+
+  if (!drop || !targetInputEl || !currentInputEl) return;
+
+  const maxLvl = drop.maxLevel || 1;
+  if (isLevelMode) {
+    if (currentLabelEl)
+      currentLabelEl.textContent = `Current Level (0–${formatGameNumber(maxLvl, 0)})`;
+    if (currentWingEl) currentWingEl.textContent = "CURR";
+    currentInputEl.placeholder = `0–${maxLvl}`;
+    if (targetLabelEl)
+      targetLabelEl.textContent = `Target Level (1–${formatGameNumber(maxLvl, 0)})`;
+    if (targetWingEl) targetWingEl.textContent = "LVL";
+    targetInputEl.placeholder = `1–${maxLvl}`;
+    if (maxBtnEl) maxBtnEl.classList.remove("hidden");
+  } else {
+    if (currentLabelEl) currentLabelEl.textContent = "Current Copies";
+    if (currentWingEl) currentWingEl.textContent = "CURR";
+    currentInputEl.placeholder = "0, 10K, 500Qd";
+    if (targetLabelEl) targetLabelEl.textContent = "Target Copies";
+    if (targetWingEl) targetWingEl.textContent = "QTY";
+    targetInputEl.placeholder = "e.g. 100, 50K, 984Qd";
+    if (maxBtnEl) maxBtnEl.classList.add("hidden");
+  }
+
+  // Pull the respective RPS profile for the selected pack (Normal, Halloween, Prism, Thanksgiving, Football)
+  syncCurrentInputsToRpsProfile();
+  const profile = state.rpsProfiles[rpsCategory] || {
+    bulk: "1",
+    luck: "1",
+    speed: "0.05",
+  };
+  const bulk = BigNumber.max(1, parseBigGameNumber(profile.bulk, 1).floor());
+  const speed = Math.max(MIN_SPEED_SECONDS, parseFloat(profile.speed) || 0.05);
+  const rawLuck = BigNumber.max(1, parseBigGameNumber(profile.luck, 1));
+  const luck =
+    rpsCategory === "Normal RPS" && state.forceLuckOne
+      ? new BigNumber(1)
+      : rawLuck;
+  const activeRps = bulk.div(speed);
+
+  const dropInfo = computeRuneChance(drop, luck, packObj, bulk);
+  const runeChance = dropInfo.chance;
+  const detailsText = `1/${formatGameNumber(runeChance)} chance at ${formatGameNumber(activeRps)} ${rpsCategory}`;
+
+  const rawCurr = currentInputEl.value.trim();
+  const rawTarget = targetInputEl.value.trim();
+  let remainingCopies;
+  let titleSuffix = "";
+  let copiesSubText = "";
+
+  if (isLevelMode) {
+    state.chanceCalcCurrentLevelValue = rawCurr;
+    state.chanceCalcLevelValue = rawTarget;
+
+    const parsedCurr =
+      rawCurr === "" ? new BigNumber(0) : parseBigGameNumber(rawCurr, NaN);
+    const parsedTarget = parseBigGameNumber(rawTarget, NaN);
+    const currentLvl = parsedCurr.isFinite()
+      ? Math.floor(parsedCurr.toNumber())
+      : NaN;
+    const targetLvl = parsedTarget.isFinite()
+      ? Math.floor(parsedTarget.toNumber())
+      : NaN;
+
+    if (
+      !rawTarget ||
+      isNaN(currentLvl) ||
+      isNaN(targetLvl) ||
+      currentLvl < 0 ||
+      targetLvl < 1
+    ) {
+      if (titleEl) {
+        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+      }
+      resultEl.textContent = "Enter valid levels";
+      if (copiesSubEl)
+        copiesSubEl.textContent = `Current: 0–${formatGameNumber(maxLvl, 0)} • Target: 1–${formatGameNumber(maxLvl, 0)}`;
+      detailsEl.textContent = detailsText;
+      return;
+    }
+
+    if (currentLvl > maxLvl || targetLvl > maxLvl) {
+      if (titleEl) {
+        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+      }
+      resultEl.textContent = `Max level is ${formatGameNumber(maxLvl, 0)}`;
+      if (copiesSubEl)
+        copiesSubEl.textContent = `Enter levels up to ${formatGameNumber(maxLvl, 0)} (or click MAX)`;
+      detailsEl.textContent = detailsText;
+      return;
+    }
+
+    if (targetLvl < currentLvl) {
+      if (titleEl) {
+        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+      }
+      resultEl.textContent = "Travel back in time to achieve that";
+      if (copiesSubEl)
+        copiesSubEl.textContent = `Target level (${formatGameNumber(targetLvl, 0)}) is below current level (${formatGameNumber(currentLvl, 0)})`;
+      detailsEl.textContent = detailsText;
+      return;
+    }
+
+    titleSuffix = ` • Lvl ${formatGameNumber(currentLvl, 0)} → Lvl ${formatGameNumber(targetLvl, 0)}${targetLvl === maxLvl ? " (MAX)" : ""}`;
+
+    if (targetLvl === currentLvl) {
+      if (titleEl) {
+        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
+      }
+      resultEl.textContent = "0s (Already Reached)";
+      if (copiesSubEl)
+        copiesSubEl.textContent = `You are already at Level ${formatGameNumber(currentLvl, 0)}.`;
+      detailsEl.textContent = detailsText;
+      return;
+    }
+
+    const currCopies =
+      currentLvl > 0
+        ? getCopiesForRuneLevel(drop, currentLvl)
+        : new BigNumber(0);
+    const targetCopies = getCopiesForRuneLevel(drop, targetLvl);
+    remainingCopies = BigNumber.max(0, targetCopies.minus(currCopies));
+
+    const remFormatted = formatCopiesExactOrGame(remainingCopies);
+    copiesSubText =
+      currentLvl > 0
+        ? `Needs ${remFormatted} more ${remainingCopies.eq(1) ? "copy" : "copies"} (${formatCopiesExactOrGame(targetCopies)} total)`
+        : `Needs ${remFormatted} ${remainingCopies.eq(1) ? "copy" : "copies"}`;
+  } else {
+    state.chanceCalcCurrentCopiesValue = rawCurr;
+    state.chanceCalcCopiesValue = rawTarget;
+
+    const currCopies =
+      rawCurr === ""
+        ? new BigNumber(0)
+        : parseBigGameNumber(rawCurr, NaN).floor();
+    const targetCopies = parseBigGameNumber(rawTarget, 0).ceil();
+
+    if (
+      !rawTarget ||
+      currCopies.isNaN() ||
+      currCopies.lt(0) ||
+      !targetCopies.gt(0)
+    ) {
+      if (titleEl) {
+        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
+      }
+      resultEl.textContent = "Enter valid copy amounts";
+      if (copiesSubEl)
+        copiesSubEl.textContent = "Target copies must be greater than zero.";
+      detailsEl.textContent = detailsText;
+      return;
+    }
+
+    const currFormatted = formatCopiesExactOrGame(currCopies);
+    const targetFormatted = formatCopiesExactOrGame(targetCopies);
+    const reachedLvl = getRuneLevelFromCopies(drop, targetCopies);
+    titleSuffix = currCopies.gt(0)
+      ? ` • ${currFormatted} → ${targetFormatted} Copies`
+      : ` • ${targetFormatted} ${targetCopies.eq(1) ? "Copy" : "Copies"}`;
+
+    if (targetCopies.lte(currCopies)) {
+      if (titleEl) {
+        titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
+      }
+      resultEl.textContent = "0s (Already Reached)";
+      if (copiesSubEl)
+        copiesSubEl.textContent = `Already at ${currFormatted} copies (Level ${formatGameNumber(getRuneLevelFromCopies(drop, currCopies), 0)} / ${formatGameNumber(maxLvl, 0)})`;
+      detailsEl.textContent = detailsText;
+      return;
+    }
+
+    remainingCopies = targetCopies.minus(currCopies);
+    const remFormatted = formatCopiesExactOrGame(remainingCopies);
+    const lvlInfo = `Reaches Level ${formatGameNumber(reachedLvl, 0)} / ${formatGameNumber(maxLvl, 0)}${reachedLvl >= maxLvl ? " (MAX)" : ""}`;
+    copiesSubText = currCopies.gt(0)
+      ? `Needs ${remFormatted} more ${remainingCopies.eq(1) ? "copy" : "copies"} • ${lvlInfo}`
+      : lvlInfo;
+  }
+
+  const successesNeeded = getSuccessesNeeded(remainingCopies, packObj);
+  const expectedBatches = getExpectedBatchesForHits(
+    dropInfo.model,
+    successesNeeded,
+  );
+  const totalSeconds = expectedBatches.times(speed);
+  const primaryEta = totalSeconds.lt(0.5) ? "Instant" : formatEta(totalSeconds);
+
+  if (titleEl) {
+    titleEl.innerHTML = `<span style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
+  }
+  resultEl.textContent =
+    primaryEta === "Forever"
+      ? `Forever (${formatFullSacrificeTime(totalSeconds)})`
+      : primaryEta;
+  if (copiesSubEl) copiesSubEl.textContent = copiesSubText;
+  detailsEl.textContent = detailsText;
 }
 
 function populateSacrificeRuneDropdown() {
@@ -2325,6 +2733,7 @@ function renderAll() {
     .map((d) => renderRuneRow(d, luck, runesPerSec, packObj, bulk))
     .join("");
 
+  updateChanceCalculator();
   updateRuneSacrificeCalculator();
   saveSettings(); // Automatically save settings on state change/render
 }
@@ -2397,11 +2806,41 @@ window.addEventListener("DOMContentLoaded", () => {
     renderAll();
   }
 
-  ["chanceCalcRps", "chanceCalcOdds"].forEach((id) => {
-    document
-      .getElementById(id)
-      .addEventListener("input", updateChanceCalculator);
-  });
+  const chanceCurrentInput = document.getElementById("chanceCalcCurrentInput");
+  if (chanceCurrentInput) {
+    chanceCurrentInput.addEventListener("input", updateChanceCalculator);
+  }
+  const chanceTargetInput = document.getElementById("chanceCalcTargetInput");
+  if (chanceTargetInput) {
+    chanceTargetInput.addEventListener("input", updateChanceCalculator);
+  }
+  const btnChanceModeLevel = document.getElementById("btnChanceModeLevel");
+  if (btnChanceModeLevel) {
+    btnChanceModeLevel.addEventListener("click", () =>
+      setChanceCalcMode("level"),
+    );
+  }
+  const btnChanceModeCopies = document.getElementById("btnChanceModeCopies");
+  if (btnChanceModeCopies) {
+    btnChanceModeCopies.addEventListener("click", () =>
+      setChanceCalcMode("copies"),
+    );
+  }
+  const btnChanceCalcMax = document.getElementById("btnChanceCalcMax");
+  if (btnChanceCalcMax) {
+    btnChanceCalcMax.addEventListener("click", () => {
+      const packObj =
+        RUNE_DATABASE[state.realm] &&
+        RUNE_DATABASE[state.realm].packs[state.pack];
+      const drop = ensureValidChanceCalcSubrune(packObj);
+      if (!drop) return;
+      state.chanceCalcLevelValue = String(drop.maxLevel || 1);
+      if (chanceTargetInput) {
+        chanceTargetInput.value = state.chanceCalcLevelValue;
+      }
+      updateChanceCalculator();
+    });
+  }
   updateChanceCalculator();
 
   document.getElementById("realmSelect").addEventListener("change", (e) => {
@@ -3661,4 +4100,81 @@ window.addEventListener("DOMContentLoaded", () => {
 
     updateExpeditionEstimator();
   }
+
+  // =====================================================================
+  // 11. COLLAPSIBLE PANELS (ARROW TOGGLE + LOCALSTORAGE PERSISTENCE)
+  // =====================================================================
+  function initCollapsiblePanels() {
+    const STORAGE_KEY = "noob_rune_sim_collapsed_panels";
+    let savedState = {};
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) savedState = JSON.parse(raw) || {};
+    } catch (e) {}
+
+    const saveCollapsedState = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedState));
+      } catch (e) {}
+    };
+
+    document
+      .querySelectorAll("section[data-collapsible-panel]")
+      .forEach((section) => {
+        const key = section.getAttribute("data-collapsible-panel");
+        const header = section.firstElementChild;
+        if (!key || !header) return;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "panel-collapse-btn";
+        btn.innerHTML =
+          '<svg class="panel-collapse-arrow" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5L10 7.5L15 12.5"/></svg>';
+
+        // Place toggle cleanly on the right side of the header alongside any existing right-side controls
+        const rightGroup = document.createElement("div");
+        rightGroup.className =
+          "flex items-center justify-center gap-2 shrink-0";
+        if (header.children.length >= 2) {
+          const lastChild = header.lastElementChild;
+          header.replaceChild(rightGroup, lastChild);
+          rightGroup.appendChild(lastChild);
+          rightGroup.appendChild(btn);
+        } else {
+          rightGroup.appendChild(btn);
+          header.appendChild(rightGroup);
+        }
+
+        const applyCollapsed = (collapsed) => {
+          section.classList.toggle("panel-collapsed", collapsed);
+          btn.setAttribute("aria-expanded", String(!collapsed));
+          btn.title = collapsed ? "Expand section" : "Collapse section";
+          btn.setAttribute(
+            "aria-label",
+            collapsed ? "Expand section" : "Collapse section",
+          );
+        };
+
+        applyCollapsed(Boolean(savedState[key]));
+
+        const toggle = () => {
+          const next = !section.classList.contains("panel-collapsed");
+          applyCollapsed(next);
+          savedState[key] = next;
+          saveCollapsedState();
+        };
+
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggle();
+        });
+
+        header.addEventListener("click", (e) => {
+          if (e.target.closest("button, input, select, a, label")) return;
+          toggle();
+        });
+      });
+  }
+
+  initCollapsiblePanels();
 });
