@@ -806,8 +806,31 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.4.0",
+    version: "v7.5.1",
     tag: "Current",
+    title: "Box Scaling & Prism Income Size",
+    changes: [
+      "Fixed input fields shrinking when scaling boxes up (hides text-only left labels on zoomed boxes)",
+      "Added Prism Income size slider to Box Size scaler",
+    ],
+  },
+  {
+    version: "v7.5.0",
+    tag: "Weekend Boosts",
+    title: "Weekend Boosts, Prism Blue Totals & Simulator Cleanup",
+    changes: [
+      "Added Weekend Boost (1.5×, max 52h) to Passive Prism Income",
+      "Added Claimed in Weekend boost (1.5×) to Expeditions & Chests",
+      "Updated all Prism totals to light blue",
+      "Replaced Capsules Opened with Capsule Opens",
+      "Connected Set Rune Luck to 1 warning to 1.5× Noobinial rule",
+      "Cleaned up Rolling Simulator cards & single-line milestones",
+      "Renamed Target Level to Rune Target Level & removed extra RPS lines",
+    ],
+  },
+  {
+    version: "v7.4.0",
+    tag: "Scaler & FB",
     title: "Box Size Scaler, FB Slider & Rolling Milestones",
     changes: [
       "Added Box Size Scaler (10%–200%) next to Version History with flow-safe scaling and auto-save.",
@@ -1535,7 +1558,7 @@ function getRuneLuckRecommendation(
   const divisorAtUncapped = getTotalPoolWeight(packObj, uncappedLuck);
 
   let recommended = null;
-  if (hasNoobinial && divisorAtUncapped.gt(divisorAtOne.times(eps))) {
+  if (hasNoobinial && divisorAtUncapped.gte(divisorAtOne.times(1.5))) {
     recommended = "luck_one";
   } else {
     const uncappedImprovesBasic = packObj.drops.some(
@@ -2506,7 +2529,7 @@ function updateChanceCalculator() {
       resultEl.textContent = "Enter valid levels";
       if (copiesSubEl)
         copiesSubEl.textContent = `Current: 0–${formatGameNumber(maxLvl, 0)} • Target: 1–${formatGameNumber(maxLvl, 0)}`;
-      detailsEl.textContent = detailsText;
+      if (detailsEl) detailsEl.textContent = "";
       return;
     }
 
@@ -2517,7 +2540,7 @@ function updateChanceCalculator() {
       resultEl.textContent = `Max level is ${formatGameNumber(maxLvl, 0)}`;
       if (copiesSubEl)
         copiesSubEl.textContent = `Enter levels up to ${formatGameNumber(maxLvl, 0)} (or click MAX)`;
-      detailsEl.textContent = detailsText;
+      if (detailsEl) detailsEl.textContent = "";
       return;
     }
 
@@ -2528,7 +2551,7 @@ function updateChanceCalculator() {
       resultEl.textContent = "Travel back in time to achieve that";
       if (copiesSubEl)
         copiesSubEl.textContent = `Target level (${formatGameNumber(targetLvl, 0)}) is below current level (${formatGameNumber(currentLvl, 0)})`;
-      detailsEl.textContent = detailsText;
+      if (detailsEl) detailsEl.textContent = "";
       return;
     }
 
@@ -2541,7 +2564,7 @@ function updateChanceCalculator() {
       resultEl.textContent = "0s (Already Reached)";
       if (copiesSubEl)
         copiesSubEl.textContent = `You are already at Level ${formatGameNumber(currentLvl, 0)}.`;
-      detailsEl.textContent = detailsText;
+      if (detailsEl) detailsEl.textContent = "";
       return;
     }
 
@@ -2580,7 +2603,7 @@ function updateChanceCalculator() {
       resultEl.textContent = "Enter valid copy amounts";
       if (copiesSubEl)
         copiesSubEl.textContent = "Target copies must be greater than zero.";
-      detailsEl.textContent = detailsText;
+      if (detailsEl) detailsEl.textContent = "";
       return;
     }
 
@@ -2598,7 +2621,7 @@ function updateChanceCalculator() {
       resultEl.textContent = "0s (Already Reached)";
       if (copiesSubEl)
         copiesSubEl.textContent = `Already at ${currFormatted} copies (Level ${formatGameNumber(getRuneLevelFromCopies(drop, currCopies), 0)} / ${formatGameNumber(maxLvl, 0)})`;
-      detailsEl.textContent = detailsText;
+      if (detailsEl) detailsEl.textContent = "";
       return;
     }
 
@@ -2626,7 +2649,7 @@ function updateChanceCalculator() {
       ? `Forever (${formatFullSacrificeTime(totalSeconds)})`
       : primaryEta;
   if (copiesSubEl) copiesSubEl.textContent = copiesSubText;
-  detailsEl.textContent = detailsText;
+  if (detailsEl) detailsEl.textContent = "";
 }
 
 function populateSacrificeRuneDropdown() {
@@ -2871,7 +2894,7 @@ function updateRuneSacrificeCalculator() {
     etaTitleEl.textContent = "";
     etaResultEl.textContent = "Enter a valid level number";
     etaExactSubEl.textContent = "";
-    etaDetailsEl.textContent = "";
+    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -2881,7 +2904,7 @@ function updateRuneSacrificeCalculator() {
     etaTitleEl.textContent = "";
     etaResultEl.textContent = `Hold on, let me open Roblox Studio and code Lvl ${overLvl} into the game first (Max is Lvl ${maxAllowed})`;
     etaExactSubEl.textContent = "";
-    etaDetailsEl.textContent = "";
+    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -2890,7 +2913,7 @@ function updateRuneSacrificeCalculator() {
     etaTitleEl.textContent = "";
     etaResultEl.textContent = "Travel back in time to achieve that";
     etaExactSubEl.textContent = "";
-    etaDetailsEl.textContent = "";
+    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -2901,7 +2924,7 @@ function updateRuneSacrificeCalculator() {
     etaTitleEl.textContent = `Level ${currentLvl} → Level ${wantedLvl}`;
     etaResultEl.textContent = "0s (Already Reached)";
     etaExactSubEl.textContent = `You are already at Lvl ${currentLvl}.`;
-    etaDetailsEl.textContent = "";
+    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -2930,7 +2953,7 @@ function updateRuneSacrificeCalculator() {
       ? `Forever (${exactTimeText})`
       : primaryEtaText;
   etaExactSubEl.textContent = `Exact ETA: ${exactTimeText} • Needs ${formatGameNumber(cumulativeRunes)} ${entry.name} runes`;
-  etaDetailsEl.textContent = `${rangeDesc} • 1/${formatGameNumber(runeChance)} chance at ${formatGameNumber(activeRps)} ${sacRpsCategory}`;
+  if (etaDetailsEl) etaDetailsEl.textContent = "";
 }
 
 function syncFriendBoostUI() {
@@ -3029,21 +3052,14 @@ function renderAll() {
   document.getElementById("simTimeElapsed").textContent = formatEta(
     state.sim.timeElapsed,
   );
-  document.getElementById("simNoobinialsPulled").textContent = formatGameNumber(
-    state.sim.noobinialsPulled,
-    0,
-  );
-  const noobLuckNoteEl = document.getElementById("simNoobinialLuckNote");
-  if (noobLuckNoteEl) {
-    if (totalWeight.gt(1)) {
-      noobLuckNoteEl.textContent = `÷${formatGameNumber(totalWeight, 2)} (shared roll)`;
-      noobLuckNoteEl.classList.remove("hidden");
-    } else {
-      noobLuckNoteEl.classList.add("hidden");
-    }
+  const simNoobEl = document.getElementById("simNoobinialsPulled");
+  if (simNoobEl) {
+    simNoobEl.textContent = formatGameNumber(state.sim.noobinialsPulled, 0);
   }
-  document.getElementById("simRarestDrop").textContent =
-    state.sim.rarestDropName || "None yet";
+  const simRarestEl = document.getElementById("simRarestDrop");
+  if (simRarestEl) {
+    simRarestEl.textContent = state.sim.rarestDropName || "None yet";
+  }
 
   // Build cumulative rolled runes list across all rolls in the session
   const allRolledRunes = packObj.drops
@@ -3081,25 +3097,24 @@ function renderAll() {
         const showMilestones = rarest3Names.has(d.name);
         const firstM = state.sim.firstRoll && state.sim.firstRoll[d.name];
         const latestM = state.sim.latestRoll && state.sim.latestRoll[d.name];
-        const milestoneHtml =
-          showMilestones && (firstM || latestM)
-            ? `
-          <div class="w-full pt-1 mt-0.5 border-t border-[#282b33] space-y-0.5 text-[9px] font-mono text-[#9ca3af] leading-tight">
-            ${firstM ? `<div>First roll at ${formatGameNumber(firstM.rolls, 0)} | ${formatEta(firstM.time)}</div>` : ""}
-            ${latestM ? `<div>Latest roll at ${formatGameNumber(latestM.rolls, 0)} | ${formatEta(latestM.time)}</div>` : ""}
+        const hasMilestones = Boolean(showMilestones && (firstM || latestM));
+        const milestoneHtml = hasMilestones
+          ? `
+          <div class="w-full pt-1 mt-0.5 border-t border-[#282b33] space-y-0.5 text-[10px] font-mono text-[#9ca3af] leading-tight">
+            ${firstM ? `<div class="whitespace-nowrap truncate">First roll at ${formatGameNumber(firstM.rolls, 0)} | ${formatEta(firstM.time)}</div>` : ""}
+            ${latestM ? `<div class="whitespace-nowrap truncate">Latest roll at ${formatGameNumber(latestM.rolls, 0)} | ${formatEta(latestM.time)}</div>` : ""}
           </div>
         `
-            : "";
+          : "";
         return `
-        <div class="p-2 rounded border flex flex-col items-center justify-center text-center gap-0.5 ${
+        <div class="${hasMilestones ? "col-span-full px-2.5 py-1.5" : "px-1.5 py-1"} rounded border flex flex-col items-center justify-center text-center gap-0.5 ${
           isNoob
             ? "bg-amber-950/20 border-amber-500/40"
             : "bg-[#181a1f] border-[#282b33]"
         }">
-          <span class="rune-name-text text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(d.drop)}" title="${d.name}">${d.name}</span>
-          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#252830] text-[#d1d5db] text-center">+${formatGameNumber(d.count, 0)}</span>
-          <div class="text-[10px] font-mono text-[#6b7280] text-center">
-            1/${formatGameNumber(d.chance)} ${d.capped ? "[CAP]" : ""}
+          <div class="flex items-center justify-center gap-1.5 max-w-full">
+            <span class="rune-name-text text-base font-bold truncate text-center" style="${getRuneColorStyle(d.drop)}" title="${d.name}">${d.name}</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#252830] text-[#d1d5db] shrink-0">+${formatGameNumber(d.count, 0)}</span>
           </div>
           ${milestoneHtml}
         </div>
@@ -3547,33 +3562,54 @@ window.addEventListener("DOMContentLoaded", () => {
       totalOpenedEl.textContent = "∞";
     } else {
       const secondsLasted = reservePrism / netDrainPerSec;
-      const totalCapsules = Math.floor(
-        (secondsLasted / openInterval) * capsuleBulk,
-      );
+      const totalOpens = Math.floor(secondsLasted / openInterval);
       resultEl.textContent = formatPrismDuration(secondsLasted);
       subtextEl.textContent = `Net drain: ${formatGameNumber(netDrainPerSec)} Prism/s • Lasts ${formatGameNumber(secondsLasted)}s from ${formatGameNumber(reservePrism)} Reserve Prism`;
-      totalOpenedEl.textContent = formatGameNumber(totalCapsules, 0);
+      totalOpenedEl.textContent = formatGameNumber(totalOpens, 0);
     }
 
-    // Update Box 3: Prism Calculator
+    // Update Box 3: Passive Prism Income (with optional Weekend Boost up to 52h @ 1.5x)
+    const MAX_WEEKEND_SECONDS = 52 * 3600; // 2d 4h = 52h
     const rawTimeStr = document.getElementById("prismCalcTimeInput").value;
-    const totalSeconds = parsePrismTimeInput(rawTimeStr);
+    const normalSeconds = parsePrismTimeInput(rawTimeStr);
 
     document.getElementById("parsedPrismTimeLabel").textContent =
-      formatParsedTimeLabel(totalSeconds);
+      formatParsedTimeLabel(normalSeconds);
 
-    const totalCycles = totalSeconds / cycleLength;
-    const totalPrismGenerated = prismPerSec * totalSeconds;
-    const totalWithReserve = totalPrismGenerated + reservePrism;
+    const weekendCb = document.getElementById("prismWeekendBoostCheckbox");
+    const weekendWrap = document.getElementById("prismWeekendTimeWrap");
+    const weekendInput = document.getElementById("prismWeekendTimeInput");
+    const weekendParsedLbl = document.getElementById(
+      "parsedPrismWeekendTimeLabel",
+    );
+    const includeWeekend = Boolean(weekendCb && weekendCb.checked);
+
+    if (weekendWrap) weekendWrap.classList.toggle("hidden", !includeWeekend);
+
+    let weekendSeconds = 0;
+    if (includeWeekend && weekendInput) {
+      weekendSeconds = parsePrismTimeInput(weekendInput.value);
+      if (weekendSeconds > MAX_WEEKEND_SECONDS) {
+        weekendSeconds = MAX_WEEKEND_SECONDS;
+        weekendInput.value = "52h";
+      }
+      if (weekendParsedLbl) {
+        weekendParsedLbl.textContent = formatParsedTimeLabel(weekendSeconds);
+      }
+    }
+
+    const normalPrism = prismPerSec * normalSeconds;
+    const weekendPrism = includeWeekend
+      ? prismPerSec * 1.5 * weekendSeconds
+      : 0;
+    const totalPrismGenerated = normalPrism + weekendPrism;
 
     document.getElementById("prismCalcGeneratedResult").textContent =
       `${formatGameNumber(totalPrismGenerated)} Prism`;
     document.getElementById("prismCalcDetails").textContent =
-      `${formatGameNumber(totalCycles)} cycles over ${formatPrismDuration(totalSeconds)} (${formatGameNumber(prismPerCycle)} Prism / ${cycleLength}s cycle)`;
-    document.getElementById("prismCalcCyclesStat").textContent =
-      formatGameNumber(totalCycles);
-    document.getElementById("prismCalcTotalWithReserveStat").textContent =
-      formatGameNumber(totalWithReserve);
+      includeWeekend && weekendSeconds > 0
+        ? `${formatGameNumber(normalPrism)} Normal Prism + ${formatGameNumber(weekendPrism)} Weekend Prism`
+        : `${formatGameNumber(normalPrism)} Normal Prism`;
 
     try {
       localStorage.setItem(
@@ -3586,6 +3622,17 @@ window.addEventListener("DOMContentLoaded", () => {
           reservePrism: document.getElementById("reservePrismInput").value,
           hasGamepass: hasGamepass,
           calcTime: document.getElementById("prismCalcTimeInput").value,
+          includeWeekendBoost: Boolean(
+            document.getElementById("prismWeekendBoostCheckbox")?.checked,
+          ),
+          weekendBoostTime:
+            document.getElementById("prismWeekendTimeInput")?.value ?? "0s",
+          expoWeekendBoost: Boolean(
+            document.getElementById("expoWeekendBoostCheckbox")?.checked,
+          ),
+          chestWeekendBoost: Boolean(
+            document.getElementById("chestWeekendBoostCheckbox")?.checked,
+          ),
           expeditionTime: document.getElementById("expeditionTimeInput")
             ? document.getElementById("expeditionTimeInput").value
             : "30m",
@@ -3630,6 +3677,22 @@ window.addEventListener("DOMContentLoaded", () => {
           ps.calcTime,
         ).trim();
       }
+      if (ps.includeWeekendBoost !== undefined) {
+        const wCb = document.getElementById("prismWeekendBoostCheckbox");
+        if (wCb) wCb.checked = Boolean(ps.includeWeekendBoost);
+      }
+      if (ps.weekendBoostTime !== undefined) {
+        const wInp = document.getElementById("prismWeekendTimeInput");
+        if (wInp) wInp.value = ps.weekendBoostTime;
+      }
+      if (ps.expoWeekendBoost !== undefined) {
+        const eCb = document.getElementById("expoWeekendBoostCheckbox");
+        if (eCb) eCb.checked = Boolean(ps.expoWeekendBoost);
+      }
+      if (ps.chestWeekendBoost !== undefined) {
+        const cCb = document.getElementById("chestWeekendBoostCheckbox");
+        if (cCb) cCb.checked = Boolean(ps.chestWeekendBoost);
+      }
       if (
         ps.expeditionTime !== undefined &&
         document.getElementById("expeditionTimeInput")
@@ -3665,6 +3728,10 @@ window.addEventListener("DOMContentLoaded", () => {
   btnModeRune.addEventListener("click", () => switchAppMode("rune"));
   btnModePrism.addEventListener("click", () => switchAppMode("prism"));
 
+  const prismWkndCb = document.getElementById("prismWeekendBoostCheckbox");
+  if (prismWkndCb) {
+    prismWkndCb.addEventListener("change", updatePrismModeCalculators);
+  }
   [
     "prismPerCycleInput",
     "prismCycleLengthInput",
@@ -3672,6 +3739,7 @@ window.addEventListener("DOMContentLoaded", () => {
     "capsuleBulkInput",
     "reservePrismInput",
     "prismCalcTimeInput",
+    "prismWeekendTimeInput",
   ].forEach((id) => {
     document
       .getElementById(id)
@@ -4124,8 +4192,13 @@ window.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
+    const chestWeekendMult = document.getElementById(
+      "chestWeekendBoostCheckbox",
+    )?.checked
+      ? 1.5
+      : 1;
     const results = CHEST_ITEMS.map((item) => {
-      const mult = item.isDynamicPrism ? prismGain : 1;
+      const mult = item.isDynamicPrism ? prismGain * chestWeekendMult : 1;
 
       const t1Base = calcChestExpected(
         t1,
@@ -4248,13 +4321,21 @@ window.addEventListener("DOMContentLoaded", () => {
             </div>
           </div>
           <div class="text-center font-mono shrink-0 tabular-nums">
-            <div class="text-base font-semibold text-amber-400 text-center">${formatGameNumber(combinedExpectedAmt, 2)}</div>
+            <div class="text-base font-semibold ${item.isDynamicPrism ? "prism-glow" : "text-amber-400"} text-center">${formatGameNumber(combinedExpectedAmt, 2)}</div>
             <div class="text-[10px] text-[#6b7280] text-center">${detailsText}</div>
           </div>
         </div>
       `;
       })
       .join("");
+  }
+
+  const chestWkndCb = document.getElementById("chestWeekendBoostCheckbox");
+  if (chestWkndCb) {
+    chestWkndCb.addEventListener("change", () => {
+      updateChestRollsEstimator();
+      updatePrismModeCalculators();
+    });
   }
 
   [
@@ -4469,9 +4550,15 @@ window.addEventListener("DOMContentLoaded", () => {
       let totalExpectedPerMin = 0;
       let selectedCount = 0;
 
+      const expoWeekendMult = document.getElementById(
+        "expoWeekendBoostCheckbox",
+      )?.checked
+        ? 1.5
+        : 1;
+
       const rowsHtml = EXPEDITIONS.map((exp) => {
         const isEnabled = window.__expeditionEnabledState[exp.id] !== false;
-        const prismPerHit = currentGain * exp.multiplier;
+        const prismPerHit = currentGain * exp.multiplier * expoWeekendMult;
         const expectedPerMin = prismPerHit * (exp.chance / 100);
         const expectedPrism = totalRolls * expectedPerMin;
 
@@ -4522,7 +4609,7 @@ window.addEventListener("DOMContentLoaded", () => {
               ${rewardsRowHtml}
             </div>
             <div class="text-center font-mono shrink-0 tabular-nums">
-              <div class="text-base font-semibold text-amber-400 text-center">${formatGameNumber(expectedPrism, 2)}</div>
+              <div class="text-base font-semibold prism-glow text-center">${formatGameNumber(expectedPrism, 2)}</div>
             </div>
             <div class="flex items-center justify-center">
               <input
@@ -4567,6 +4654,14 @@ window.addEventListener("DOMContentLoaded", () => {
         });
       }
       syncExpeditionSelectAllCheckbox();
+    }
+
+    const expoWkndCb = document.getElementById("expoWeekendBoostCheckbox");
+    if (expoWkndCb) {
+      expoWkndCb.addEventListener("change", () => {
+        updateExpeditionEstimator();
+        updatePrismModeCalculators();
+      });
     }
 
     if (selectAllExpoEl) {
@@ -4695,7 +4790,7 @@ window.addEventListener("DOMContentLoaded", () => {
       },
       {
         id: "target-level",
-        label: "Target Level",
+        label: "Rune Target Level",
         selector: '[data-collapsible-panel="target-level"]',
       },
       {
@@ -4712,6 +4807,11 @@ window.addEventListener("DOMContentLoaded", () => {
         id: "rune-sacrifice",
         label: "Rune Sacrifice",
         selector: '[data-collapsible-panel="rune-sacrifice"]',
+      },
+      {
+        id: "prism-income",
+        label: "Prism Income (Prism)",
+        selector: '[data-box-size-id="prism-income"]',
       },
       {
         id: "capsule-opening",
@@ -4752,6 +4852,11 @@ window.addEventListener("DOMContentLoaded", () => {
       const el = document.querySelector(def.selector);
       if (el) {
         el.style.zoom = clamped === 100 ? "" : String(clamped / 100);
+        if (clamped > 100) {
+          el.setAttribute("data-box-zoomed", "true");
+        } else {
+          el.removeAttribute("data-box-zoomed");
+        }
       }
       savedSizes[def.id] = clamped;
     };

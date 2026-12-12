@@ -486,13 +486,13 @@ input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Bold & Glowy Prism Total Readout */
+/* Bold & Glowy Prism Total Readout (Light Blue matching Prism Icon) */
 .prism-glow {
   font-weight: 700;
-  color: #fbbf24;
+  color: #38bdf8;
   text-shadow:
-    0 0 10px rgba(251, 191, 36, 0.55),
-    0 0 20px rgba(245, 158, 11, 0.35);
+    0 0 10px rgba(56, 189, 248, 0.55),
+    0 0 20px rgba(14, 165, 233, 0.32);
 }
 
 /* Expedition Tier Colors & Gradients */
@@ -924,4 +924,24 @@ html.light main,
 html.light footer,
 html.light .picker-sheet {
   filter: brightness(var(--light-brightness, 0.8));
+}
+
+/* =========================================================================
+   ZOOMED BOX INPUT SCALING (HIDE TEXT-ONLY LEFT WINGS SO INPUTS EXPAND)
+   ========================================================================= */
+[data-box-zoomed="true"] .input-wing-left:not(:has(img)) {
+  display: none !important;
+}
+
+[data-box-zoomed="true"] .input-wing-right {
+  width: auto !important;
+  min-width: 2.25rem;
+  max-width: 42%;
+  padding: 0 0.35rem;
+}
+
+[data-box-zoomed="true"] .input-shell .field-input {
+  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
