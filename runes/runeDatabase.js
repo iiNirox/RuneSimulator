@@ -187,6 +187,7 @@ const RUNE_DATABASE = {
           { name: "Frozen Water", odds: "10OcQg", chance: 1e-176, type: "BASIC", maxLevel: 185, levelScale: 0.11, color: ["#aaffff", "#00aaff", "#aaffff"] },
           { name: "Winter Wonder", odds: "3Qdsg", chance: 3.3333333333333335e-194, type: "BASIC", maxLevel: 190, levelScale: 0.225, color: ["#00ff7f", "#00ffff", "#00ff7f"] },
           { name: "Frostwave", odds: "2qg", chance: 5e-122, type: "NOOBINIAL", maxLevel: 195, levelScale: 0.315, color: ["#00aaff", "#00ffff", "#00aaff", "#00ffff", "#00aaff"] },
+          { name: "Absolute Zero", odds: "5qg", chance: 2e-122, type: "NOOBINIAL", levelScale: 0.305, color: ["#e0f7ff", "#38bdf8", "#0284c7", "#38bdf8", "#e0f7ff"] },
         ],
       },
       "Lumber Jack": {
@@ -202,6 +203,7 @@ const RUNE_DATABASE = {
           { name: "Stump", odds: "17.5Qdsg", chance: 5.714285714285715e-195, type: "BASIC", maxLevel: 210, levelScale: 0.23, color: ["#8c643c", "#dcb482", "#8c643c"] },
           { name: "Deepwood", odds: "200Qdsg", chance: 5e-196, type: "BASIC", maxLevel: 215, levelScale: 0.234, color: ["#1e5028", "#3c2814", "#1e5028"] },
           { name: "Legends of the Woods", odds: "10qg", chance: 1e-122, type: "NOOBINIAL", maxLevel: 220, levelScale: 0.31, color: ["#ffdc64", "#78d250", "#1e8c3c", "#a0643c", "#ffdc64"] },
+          { name: "Ashes of a God", odds: "30qg", chance: 3.333333333333333e-123, type: "NOOBINIAL", levelScale: 0.3, color: ["#ffdd80", "#ff6b35", "#6b7280", "#ff6b35", "#ffdd80"] },
         ],
       },
     },
