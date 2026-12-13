@@ -806,8 +806,14 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.5.1",
+    version: "v7.6.0",
     tag: "Current",
+    title: "Christmas Event Runes",
+    changes: ["added Christmas event runes"],
+  },
+  {
+    version: "v7.5.1",
+    tag: "Box Scaling",
     title: "Box Scaling & Prism Income Size",
     changes: [
       "Fixed input fields shrinking when scaling boxes up (hides text-only left labels on zoomed boxes)",
@@ -950,6 +956,13 @@ const state = {
       baseBulk: null,
       baseFb: null,
     },
+    "Christmas RPS": {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+      baseBulk: null,
+      baseFb: null,
+    },
   },
   sim: {
     runesOpened: 0,
@@ -972,6 +985,9 @@ function getRpsCategory(packName) {
 
   if (packName === "Thanksgiving" || packName === "Turkey")
     return "Thanksgiving RPS";
+
+  if (packName === "Snow" || packName === "Jingle" || packName === "Gift")
+    return "Christmas RPS";
 
   if (
     packName === "Cosmic Prism" ||
@@ -1109,6 +1125,7 @@ function loadSettings() {
           "Halloween RPS",
           "Prism RPS",
           "Thanksgiving RPS",
+          "Christmas RPS",
         ].forEach((cat) => {
           if (settings.rpsProfiles[cat]) {
             const p = settings.rpsProfiles[cat];
@@ -2173,14 +2190,15 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
       : drop.maxLevel !== undefined && drop.maxLevel !== null
         ? String(drop.maxLevel)
         : "";
-  const maxLvlHtml = maxLvlText
-    ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">Max Lv. ${maxLvlText}</span>`
-    : "";
+  const maxLvlHtml =
+    !isNoob && maxLvlText
+      ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">Max Lv. ${maxLvlText}</span>`
+      : "";
 
   return `
     <div class="grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : "hover:bg-[#1b1d24]"} transition" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
-        <span class="rune-name-text text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
+        <span class="rune-name-text text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${!isNoob && maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
         ${maxLvlHtml}
       </div>
       <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${info.baseOddsText}">
@@ -2399,7 +2417,9 @@ function renderChanceCalcSubruneList(packObj, selectedDrop) {
     span.textContent = drop.name;
     span.setAttribute("style", getRuneColorStyle(drop));
     btn.appendChild(span);
-    btn.title = `${drop.name} (1/${drop.odds} • Max Lvl ${drop.maxLevel})`;
+    btn.title = isNoob
+      ? `${drop.name} (1/${drop.odds})`
+      : `${drop.name} (1/${drop.odds} • Max Lvl ${drop.maxLevel})`;
     btn.addEventListener("click", () => selectChanceCalcSubrune(drop.name));
     listEl.appendChild(btn);
   });

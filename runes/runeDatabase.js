@@ -626,6 +626,36 @@ const RUNE_DATABASE = {
           { name: "Gratitude", odds: "3.5Sx", chance: 2.857142857142857e-20, type: "NOOBINIAL", maxLevel: 30, levelScale: 0.44, color: ["#5555ff", "#aa5500", "#5555ff", "#aa5500", "#5555ff"] },
         ],
       },
+      Snow: {
+        drops: [
+          { name: "Flake", odds: "1.05", chance: 95, type: "BASIC", luck: false, maxLevel: 10, levelScale: 0.3, color: ["#e8f8ff", "#a5dcff"] },
+          { name: "Drift", odds: "12.5", chance: 8, type: "BASIC", luck: false, maxLevel: 10, levelScale: 0.296, color: ["#bae6fd", "#60a5fa"] },
+          { name: "Frost", odds: "100", chance: 1, type: "BASIC", luck: false, maxLevel: 12, levelScale: 0.292, color: ["#67e8f9", "#0284c7"] },
+          { name: "Avalanche", odds: "10k", chance: 0.01, type: "BASIC", maxLevel: 15, levelScale: 0.24, color: ["#93c5fd", "#2563eb", "#1d4ed8"] },
+          { name: "Polar Vortex", odds: "15Qd", chance: 6.6666666666666664e-15, type: "BASIC", maxLevel: 12000, levelScale: 0.32, color: ["#e0f2fe", "#38bdf8", "#818cf8", "#38bdf8", "#e0f2fe"] },
+        ],
+      },
+      Jingle: {
+        drops: [
+          { name: "Chime", odds: "1.11", chance: 90, type: "BASIC", luck: false, maxLevel: 10, levelScale: 0.2, color: ["#fef08a", "#eab308"] },
+          { name: "Carol", odds: "150k", chance: 0.0006666666666666666, type: "BASIC", maxLevel: 12, levelScale: 0.275, color: ["#fca5a5", "#ef4444"] },
+          { name: "Sleighbell", odds: "800k", chance: 0.000125, type: "BASIC", maxLevel: 15, levelScale: 0.272, color: ["#fde047", "#f97316"] },
+          { name: "Choir", odds: "3M", chance: 3.3333333333333335e-05, type: "BASIC", maxLevel: 14, levelScale: 0.27, color: ["#86efac", "#16a34a"] },
+          { name: "Harmony", odds: "50M", chance: 2e-06, type: "BASIC", maxLevel: 10, levelScale: 0.3, color: ["#f9a8d4", "#ec4899", "#fbbf24"] },
+          { name: "Mega Bell", odds: "225Qd", chance: 4.444444444444445e-16, type: "BASIC", maxLevel: 10000, levelScale: 0.31, color: ["#fef08a", "#f59e0b", "#ef4444", "#f59e0b", "#fef08a"] },
+        ],
+      },
+      Gift: {
+        drops: [
+          { name: "Ribbon", odds: "1.11", chance: 90, type: "BASIC", luck: false, maxLevel: 10, levelScale: 0.15, color: ["#f87171", "#dc2626"] },
+          { name: "Wrapping", odds: "1M", chance: 0.0001, type: "BASIC", maxLevel: 15, levelScale: 0.22, color: ["#4ade80", "#16a34a"] },
+          { name: "Stocking", odds: "50M", chance: 2e-06, type: "BASIC", maxLevel: 12, levelScale: 0.235, color: ["#fb7185", "#e11d48"] },
+          { name: "Present", odds: "50B", chance: 2e-09, type: "BASIC", maxLevel: 10, levelScale: 0.28, color: ["#38bdf8", "#2563eb"] },
+          { name: "Hamper", odds: "325B", chance: 3.076923076923077e-10, type: "BASIC", maxLevel: 25, levelScale: 0.2866, color: ["#fbbf24", "#d97706"] },
+          { name: "Santa's Sack", odds: "2T", chance: 5e-11, type: "BASIC", maxLevel: 50, levelScale: 0.2933, color: ["#ef4444", "#ffffff", "#ef4444"] },
+          { name: "Christmas Miracle", odds: "3.5Qn", chance: 2.8571428571428573e-17, type: "BASIC", maxLevel: 100, levelScale: 0.3, color: ["#ef4444", "#fde047", "#22c55e", "#38bdf8", "#ef4444"] },
+        ],
+      },
     },
   },
 };
