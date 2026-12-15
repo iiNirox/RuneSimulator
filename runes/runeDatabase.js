@@ -644,7 +644,7 @@ const RUNE_DATABASE = {
           { name: "Sleighbell", odds: "800k", chance: 0.000125, type: "BASIC", maxLevel: 15, levelScale: 0.272, color: ["#fde047", "#f97316"] },
           { name: "Choir", odds: "3M", chance: 3.3333333333333335e-05, type: "BASIC", maxLevel: 14, levelScale: 0.27, color: ["#86efac", "#16a34a"] },
           { name: "Harmony", odds: "50M", chance: 2e-06, type: "BASIC", maxLevel: 10, levelScale: 0.3, color: ["#f9a8d4", "#ec4899", "#fbbf24"] },
-          { name: "Mega Bell", odds: "225Qd", chance: 4.444444444444445e-16, type: "BASIC", levelScale: 0.31, color: ["#fef08a", "#f59e0b", "#ef4444", "#f59e0b", "#fef08a"] },
+          { name: "Mega Bell", odds: "225Qd", chance: 4.444444444444445e-16, type: "BASIC", maxLevel: 50, levelScale: 0.31, color: ["#fef08a", "#f59e0b", "#ef4444", "#f59e0b", "#fef08a"] },
         ],
       },
       Gift: {
@@ -655,7 +655,7 @@ const RUNE_DATABASE = {
           { name: "Present", odds: "50B", chance: 2e-09, type: "BASIC", maxLevel: 10, levelScale: 0.28, color: ["#38bdf8", "#2563eb"] },
           { name: "Hamper", odds: "325B", chance: 3.076923076923077e-10, type: "BASIC", maxLevel: 25, levelScale: 0.2866, color: ["#fbbf24", "#d97706"] },
           { name: "Santa's Sack", odds: "2T", chance: 5e-11, type: "BASIC", maxLevel: 50, levelScale: 0.2933, color: ["#ef4444", "#ffffff", "#ef4444"] },
-          { name: "Christmas Miracle", odds: "3.5Qn", chance: 2.8571428571428573e-17, type: "BASIC", levelScale: 0.3, color: ["#ef4444", "#fde047", "#22c55e", "#38bdf8", "#ef4444"] },
+          { name: "Christmas Miracle", odds: "3.5Qn", chance: 2.8571428571428573e-17, type: "BASIC", maxLevel: 50, levelScale: 0.3, color: ["#ef4444", "#fde047", "#22c55e", "#38bdf8", "#ef4444"] },
         ],
       },
     },
