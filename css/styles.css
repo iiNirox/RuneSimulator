@@ -688,11 +688,6 @@ html.light .version-badge-btn {
   color: #374151 !important;
 }
 
-html.light .version-badge-btn:hover {
-  border-color: #d97706 !important;
-  color: #9a5105 !important;
-}
-
 /* =========================================================================
    LIGHT MODE (100% = FULL BRIGHT WHITE; SLIDER SCALES 30% - 100%)
    ========================================================================= */

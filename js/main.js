@@ -806,8 +806,16 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.7.4",
+    version: "v7.7.5",
     tag: "Current",
+    title: "Static Version Badge",
+    changes: [
+      "Made footer version badge static and removed changelog popup",
+    ],
+  },
+  {
+    version: "v7.7.4",
+    tag: "Rune Viewer",
     title: "Rune Viewer Universal Bar-Width Fit",
     changes: ["Scaled 1-line stats to match level bar width for all runes"],
   },
@@ -5753,57 +5761,12 @@ window.addEventListener("DOMContentLoaded", () => {
   // =====================================================================
   // 13. VERSION HISTORY MODAL
   // =====================================================================
-  function initVersionHistoryModal() {
-    const btnOpen = document.getElementById("btnVersionHistory");
-    const modal = document.getElementById("versionHistoryModal");
-    const backdrop = document.getElementById("versionHistoryBackdrop");
-    const btnClose = document.getElementById("btnCloseVersionHistory");
-    const listEl = document.getElementById("versionHistoryList");
+  function initVersionLabel() {
     const footerLabel = document.getElementById("footerVersionLabel");
-    const modalPill = document.getElementById("versionHistoryCurrentPill");
-
     const latest = VERSION_HISTORY[0];
-    if (latest) {
-      if (footerLabel) footerLabel.textContent = latest.version;
-      if (modalPill) modalPill.textContent = latest.version;
+    if (latest && footerLabel) {
+      footerLabel.textContent = latest.version;
     }
-
-    if (listEl) {
-      listEl.innerHTML = VERSION_HISTORY.map(
-        (entry, idx) => `
-          <div class="subpanel p-3 space-y-1.5 text-left">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-xs font-mono font-bold ${idx === 0 ? "text-amber-400" : "text-[#e5e7eb]"}">${entry.version}</span>
-                <span class="text-xs font-semibold text-[#f3f4f6] truncate">${entry.title}</span>
-              </div>
-              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded shrink-0 ${idx === 0 ? "bg-amber-500/15 text-amber-400 border border-amber-500/40" : "bg-[#101114] text-[#9ca3af] border border-[#282b33]"}">${entry.tag}</span>
-            </div>
-            <ul class="list-disc list-inside space-y-1 text-[11px] text-[#9ca3af] leading-relaxed">
-              ${entry.changes.map((c) => `<li>${c}</li>`).join("")}
-            </ul>
-          </div>
-        `,
-      ).join("");
-    }
-
-    const openModal = () => {
-      if (!modal) return;
-      modal.classList.remove("hidden");
-    };
-    const closeModal = () => {
-      if (!modal) return;
-      modal.classList.add("hidden");
-    };
-
-    if (btnOpen) btnOpen.addEventListener("click", openModal);
-    if (btnClose) btnClose.addEventListener("click", closeModal);
-    if (backdrop) backdrop.addEventListener("click", closeModal);
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) {
-        closeModal();
-      }
-    });
   }
 
   // =====================================================================
@@ -5958,7 +5921,7 @@ window.addEventListener("DOMContentLoaded", () => {
   initThemeToggle();
   initFriendBoostControls();
   initBoxSizeScaler();
-  initVersionHistoryModal();
+  initVersionLabel();
   window.addEventListener("resize", () => {
     const cardEl = document.getElementById("chanceCalcRuneCard");
     if (state.viewRune && cardEl) fitRuneViewerCard(cardEl);
