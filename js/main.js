@@ -806,12 +806,19 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.7.5",
+    version: "v7.8.0",
     tag: "Current",
-    title: "Static Version Badge",
+    title: "Current Max Level Support",
     changes: [
-      "Made footer version badge static and removed changelog popup",
+      "Added currmax support for runes with unset or ??? maxLevel",
+      "Prevents uncapped stats from falsely showing [MAX] at player-reached caps",
     ],
+  },
+  {
+    version: "v7.7.5",
+    tag: "UI",
+    title: "Static Version Badge",
+    changes: ["Made footer version badge static and removed changelog popup"],
   },
   {
     version: "v7.7.4",
@@ -2240,15 +2247,28 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
         ? runesPerSec.div(info.expectedRolls).times(info.copiesPerSuccess)
         : new BigNumber(0);
 
+  const rawCurrMax =
+    drop.currmax != null
+      ? Number(drop.currmax)
+      : drop.currMax != null
+        ? Number(drop.currMax)
+        : NaN;
+  const hasCurrMax = Number.isFinite(rawCurrMax) && rawCurrMax > 0;
   const maxLvlText =
-    typeof drop.maxLevel === "number"
+    typeof drop.maxLevel === "number" && drop.maxLevel > 0
       ? formatGameNumber(drop.maxLevel, 0)
-      : drop.maxLevel !== undefined && drop.maxLevel !== null
-        ? String(drop.maxLevel)
+      : drop.maxLevel !== undefined &&
+          drop.maxLevel !== null &&
+          String(drop.maxLevel).trim() !== ""
+        ? String(drop.maxLevel).trim()
         : "???";
+  const maxLvlLabel =
+    maxLvlText === "???" && hasCurrMax
+      ? `Max Lv. ??? (Curr ${formatGameNumber(Math.floor(rawCurrMax), 0)})`
+      : `Max Lv. ${maxLvlText}`;
   const maxLvlHtml =
     (!isNoob || maxLvlText === "???") && maxLvlText
-      ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">Max Lv. ${maxLvlText}</span>`
+      ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">${maxLvlLabel}</span>`
       : "";
 
   return `
@@ -2647,9 +2667,16 @@ function ensureRuneStatsLoaded(packName, drop) {
  */
 function getEffectiveRuneMaxLevel(drop, statsInfo) {
   const info = statsInfo || getRuneStatsEntry(state.pack, drop);
-  const rawMax = drop && drop.maxLevel != null ? Number(drop.maxLevel) : NaN;
+  const isUnknownMax =
+    drop && typeof drop.maxLevel === "string" && drop.maxLevel.trim() === "???";
+  const rawMax =
+    !isUnknownMax && drop && drop.maxLevel != null
+      ? Number(drop.maxLevel)
+      : NaN;
   const isExplicitHidden =
-    Boolean(drop && drop.maxHidden) || Boolean(info && info.maxHidden);
+    isUnknownMax ||
+    Boolean(drop && drop.maxHidden) ||
+    Boolean(info && info.maxHidden);
   const hasExplicitMax =
     !isExplicitHidden && Number.isFinite(rawMax) && rawMax > 0;
 
@@ -2657,7 +2684,26 @@ function getEffectiveRuneMaxLevel(drop, statsInfo) {
     return {
       maxLevel: Math.floor(rawMax),
       isUnsetMax: false,
+      currMax: null,
       derivedFrom: null,
+    };
+  }
+
+  // If maxLevel is unset or "???", honor currmax (highest level reached by players)
+  // while keeping isUnsetMax: true so uncapped stats don't falsely show [MAX]
+  const rawCurrMax =
+    drop &&
+    (drop.currmax != null
+      ? Number(drop.currmax)
+      : drop.currMax != null
+        ? Number(drop.currMax)
+        : NaN);
+  if (Number.isFinite(rawCurrMax) && rawCurrMax > 0) {
+    return {
+      maxLevel: Math.floor(rawCurrMax),
+      isUnsetMax: true,
+      currMax: Math.floor(rawCurrMax),
+      derivedFrom: "currmax",
     };
   }
 
@@ -2682,6 +2728,7 @@ function getEffectiveRuneMaxLevel(drop, statsInfo) {
     return {
       maxLevel: lastCapLvl,
       isUnsetMax: true,
+      currMax: null,
       derivedFrom: lastCapCur,
     };
   }
@@ -2689,6 +2736,7 @@ function getEffectiveRuneMaxLevel(drop, statsInfo) {
   return {
     maxLevel: 1,
     isUnsetMax: true,
+    currMax: null,
     derivedFrom: null,
   };
 }
@@ -3044,9 +3092,11 @@ function loadSavedTargetInputsForDrop(drop) {
   state.chanceCalcLevelValue =
     saved.targetLvl !== undefined
       ? String(saved.targetLvl)
-      : effectiveMaxInfo.isUnsetMax
-        ? "1"
-        : String(effectiveMaxInfo.maxLevel);
+      : effectiveMaxInfo.currMax
+        ? String(effectiveMaxInfo.currMax)
+        : effectiveMaxInfo.isUnsetMax
+          ? "1"
+          : String(effectiveMaxInfo.maxLevel);
   state.chanceCalcCurrentCopiesValue =
     saved.currCopies !== undefined ? String(saved.currCopies) : "0";
   state.chanceCalcCopiesValue =
@@ -3118,7 +3168,11 @@ function setChanceCalcMode(mode) {
         : { maxLevel: 1, isUnsetMax: false };
       targetInp.value =
         state.chanceCalcLevelValue ||
-        (mInfo.isUnsetMax ? "1" : String(mInfo.maxLevel));
+        (mInfo.currMax
+          ? String(mInfo.currMax)
+          : mInfo.isUnsetMax
+            ? "1"
+            : String(mInfo.maxLevel));
     }
   } else {
     if (currInp) currInp.value = state.chanceCalcCurrentCopiesValue || "0";
@@ -3167,7 +3221,9 @@ function renderChanceCalcSubruneList(packObj, selectedDrop) {
     btn.title =
       isNoob && !tipMax.isUnsetMax
         ? `${drop.name} (1/${drop.odds})`
-        : `${drop.name} (1/${drop.odds} • Max Lvl ${tipMax.isUnsetMax ? "???" : tipMax.maxLevel})`;
+        : tipMax.currMax
+          ? `${drop.name} (1/${drop.odds} • Curr Max Lvl ${tipMax.currMax} / ???)`
+          : `${drop.name} (1/${drop.odds} • Max Lvl ${tipMax.isUnsetMax ? "???" : tipMax.maxLevel})`;
     btn.addEventListener("click", () => selectChanceCalcSubrune(drop.name));
     listEl.appendChild(btn);
   });
@@ -3224,9 +3280,11 @@ function updateChanceCalculator() {
 
   const effectiveMaxInfo = getEffectiveRuneMaxLevel(drop);
   const maxLvl = effectiveMaxInfo.maxLevel || 1;
-  const maxLvlDisplay = effectiveMaxInfo.isUnsetMax
-    ? "???"
-    : formatGameNumber(maxLvl, 0);
+  const maxLvlDisplay = effectiveMaxInfo.currMax
+    ? `${formatGameNumber(effectiveMaxInfo.currMax, 0)} / ???`
+    : effectiveMaxInfo.isUnsetMax
+      ? "???"
+      : formatGameNumber(maxLvl, 0);
   if (isLevelMode) {
     if (currentLabelEl)
       currentLabelEl.textContent = `Current Level (0–${maxLvlDisplay})`;
