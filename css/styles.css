@@ -1158,19 +1158,33 @@ html.light .view-rune-toggle-row:hover {
   list-style: none;
   margin: auto 0;
   padding: calc(2px * var(--rv-fit)) 0;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: calc(var(--rv-gap) * var(--rv-fit));
   width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .rune-viewer-boost {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
   font-size: calc(var(--rv-boost-base) * var(--rv-fit));
   font-weight: 700;
-  line-height: 1.12;
+  line-height: 1.14;
   color: #ffffff;
-  -webkit-text-stroke: 0.2em var(--rv-ink);
+  -webkit-text-stroke: 0.18em var(--rv-ink);
   paint-order: stroke fill;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+
+.rune-viewer-boost-line {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .rune-viewer-max-tag {

@@ -806,8 +806,22 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.7.2",
+    version: "v7.7.4",
     tag: "Current",
+    title: "Rune Viewer Universal Bar-Width Fit",
+    changes: ["Scaled 1-line stats to match level bar width for all runes"],
+  },
+  {
+    version: "v7.7.3",
+    tag: "Rune Viewer",
+    title: "Rune Viewer 1-Line Auto-Fit",
+    changes: [
+      "Auto-scaled each Rune Viewer stat to 1 line matching level bar width",
+    ],
+  },
+  {
+    version: "v7.7.2",
+    tag: "Rune Viewer",
     title: "Rune Viewer Stat Colors",
     changes: [
       "Fixed Rune Viewer stat text stroke",
@@ -2804,14 +2818,76 @@ function formatRuneViewerBoost(boost, level) {
 function fitRuneViewerCard(cardEl) {
   if (!cardEl) return;
   const innerEl = cardEl.querySelector(".rune-viewer-inner");
+  const boostsEl = cardEl.querySelector(".rune-viewer-boosts");
+  const barEl = cardEl.querySelector(".rune-viewer-bar");
   if (!innerEl) return;
+
   cardEl.style.setProperty("--rv-fit", "1");
   const maxH = cardEl.clientHeight;
   if (!maxH) return;
+
+  const items = boostsEl
+    ? Array.from(boostsEl.querySelectorAll(".rune-viewer-boost"))
+    : [];
+
+  if (items.length > 0 && boostsEl) {
+    // Match the exact horizontal width of the level bar
+    const barW = barEl ? barEl.clientWidth : innerEl.clientWidth - 22;
+    const targetW = Math.max(80, barW - 4);
+
+    // Compute vertical budget available for the stat list below the level bar
+    const innerStyle = window.getComputedStyle(innerEl);
+    const padTop = parseFloat(innerStyle.paddingTop) || 12;
+    const padBot = parseFloat(innerStyle.paddingBottom) || 12;
+    const boostsRect = boostsEl.getBoundingClientRect();
+    const innerRect = innerEl.getBoundingClientRect();
+    const usedAbove = Math.max(0, boostsRect.top - innerRect.top);
+    const availH = Math.max(60, maxH - usedAbove - padBot - 2);
+
+    const gapPx = items.length >= 7 ? 2 : items.length >= 5 ? 3 : 4.5;
+    cardEl.style.setProperty("--rv-gap", `${gapPx}px`);
+
+    const perRowH =
+      (availH - gapPx * Math.max(0, items.length - 1)) / items.length;
+    const maxFontByH = Math.min(44, Math.max(9.5, perRowH / 1.18));
+    const refSize = 24;
+
+    // Fit each stat line individually to 1 line as wide as the level bar (up to maxFontByH)
+    items.forEach((li) => {
+      const lineEl = li.querySelector(".rune-viewer-boost-line") || li;
+      li.style.fontSize = `${refSize}px`;
+      const measuredW =
+        lineEl.scrollWidth || lineEl.getBoundingClientRect().width;
+      let nextSize = maxFontByH;
+      if (measuredW > 0) {
+        nextSize = Math.min(maxFontByH, refSize * (targetW / measuredW));
+      }
+      nextSize = Math.max(8.5, Math.floor(nextSize * 10) / 10);
+      li.style.fontSize = `${nextSize}px`;
+
+      // Fine-tune if text-stroke or font hinting still nudges past bar width
+      const afterW = lineEl.scrollWidth || lineEl.getBoundingClientRect().width;
+      if (afterW > targetW && nextSize > 8.5) {
+        const adjusted = Math.max(
+          8.5,
+          Math.floor(nextSize * (targetW / afterW) * 10) / 10,
+        );
+        li.style.fontSize = `${adjusted}px`;
+      }
+    });
+  }
+
+  // Final vertical guard in case header + stats still overflow card height
   let fit = 1;
-  while (innerEl.scrollHeight > maxH && fit > 0.52) {
-    fit = Math.round((fit - 0.05) * 100) / 100;
+  while (innerEl.scrollHeight > maxH && fit > 0.65) {
+    fit = Math.round((fit - 0.03) * 100) / 100;
     cardEl.style.setProperty("--rv-fit", String(fit));
+    items.forEach((li) => {
+      const cur = parseFloat(li.style.fontSize);
+      if (cur > 8.5) {
+        li.style.fontSize = `${Math.max(8.5, Math.round(cur * 0.96 * 10) / 10)}px`;
+      }
+    });
   }
 }
 
@@ -2884,33 +2960,11 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
   const curColorMap =
     (statsInfo && statsInfo.colors && statsInfo.colors.cur) || {};
 
-  // Scale base boost typography and spacing based on stat count
+  // Scale card vertical padding and gap gently based on stat count; fitRuneViewerCard sizes each 1-line stat to match the level bar
   const nStats = boosts.length;
-  let boostBase = "0.88rem";
-  let boostGap = "4px";
-  let padY = "14px";
-  if (nStats <= 2) {
-    boostBase = "1.02rem";
-    boostGap = "6px";
-    padY = "16px";
-  } else if (nStats <= 4) {
-    boostBase = "0.9rem";
-    boostGap = "4.5px";
-    padY = "14px";
-  } else if (nStats <= 6) {
-    boostBase = "0.78rem";
-    boostGap = "3px";
-    padY = "11px";
-  } else if (nStats <= 8) {
-    boostBase = "0.68rem";
-    boostGap = "2px";
-    padY = "9px";
-  } else {
-    boostBase = "0.6rem";
-    boostGap = "1.5px";
-    padY = "8px";
-  }
-  cardEl.style.setProperty("--rv-boost-base", boostBase);
+  const boostGap = nStats >= 7 ? "2px" : nStats >= 5 ? "3px" : "4.5px";
+  const padY = nStats >= 7 ? "9px" : nStats >= 5 ? "11px" : "14px";
+  cardEl.style.setProperty("--rv-boost-base", "1rem");
   cardEl.style.setProperty("--rv-gap", boostGap);
   cardEl.style.setProperty("--rv-pad-y", padY);
 
@@ -2931,7 +2985,7 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
             stopStr,
           );
           const maxTag = done ? '<i class="rune-viewer-max-tag">[MAX]</i>' : "";
-          return `<li class="rune-viewer-boost">${escapeHtmlText(formatted.text)} ${curSpan}${maxTag}</li>`;
+          return `<li class="rune-viewer-boost"><span class="rune-viewer-boost-line">${escapeHtmlText(formatted.text)} ${curSpan}${maxTag}</span></li>`;
         })
         .join("");
     } else {
@@ -5905,4 +5959,8 @@ window.addEventListener("DOMContentLoaded", () => {
   initFriendBoostControls();
   initBoxSizeScaler();
   initVersionHistoryModal();
+  window.addEventListener("resize", () => {
+    const cardEl = document.getElementById("chanceCalcRuneCard");
+    if (state.viewRune && cardEl) fitRuneViewerCard(cardEl);
+  });
 });
