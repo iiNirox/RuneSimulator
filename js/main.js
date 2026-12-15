@@ -806,8 +806,37 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.6.0",
+    version: "v7.7.2",
     tag: "Current",
+    title: "Rune Viewer Stat Colors",
+    changes: [
+      "Fixed Rune Viewer stat text stroke",
+      "Synced all 97 stat colors with game palette",
+    ],
+  },
+  {
+    version: "v7.7.1",
+    tag: "Rune Viewer",
+    title: "Rune Viewer Scaling & Hidden Max",
+    changes: [
+      "Auto-scaled Rune Viewer text to fit all stats cleanly inside the card",
+      "Hidden unset max-level caps and replaced unset max levels with ???",
+    ],
+  },
+  {
+    version: "v7.7.0",
+    tag: "Rune Viewer",
+    title: "Rune Viewer",
+    changes: [
+      "Added View Rune toggle & longitudinal rune card in Rune Target Level",
+      "Shows selected rune stats & [MAX] caps at the target level",
+      "Added unset max-level rule (caps at last of Rune Bulk, Rune Luck, or Prism)",
+      "Added external Rune Stats endpoint hook to keep raw stat data out of the repo",
+    ],
+  },
+  {
+    version: "v7.6.0",
+    tag: "Christmas",
     title: "Christmas Event Runes",
     changes: ["added Christmas event runes"],
   },
@@ -911,6 +940,7 @@ const state = {
   sacrificeRune: "Chronos Core",
   chanceCalcMode: "level", // "level" | "copies"
   chanceCalcSubrune: null,
+  viewRune: false,
   chanceCalcCurrentLevelValue: "0",
   chanceCalcLevelValue: "",
   chanceCalcCurrentCopiesValue: "0",
@@ -1053,6 +1083,7 @@ function saveSettings() {
       sacrificeLevelsByRune: state.sacrificeLevelsByRune,
       chanceCalcMode: state.chanceCalcMode,
       chanceCalcSubrune: state.chanceCalcSubrune,
+      viewRune: state.viewRune,
       selectedSubruneByPack: state.selectedSubruneByPack,
       targetLevelByRune: state.targetLevelByRune,
     };
@@ -1105,6 +1136,9 @@ function loadSettings() {
       }
       if (typeof settings.chanceCalcSubrune === "string") {
         state.chanceCalcSubrune = settings.chanceCalcSubrune;
+      }
+      if (typeof settings.viewRune === "boolean") {
+        state.viewRune = settings.viewRune;
       }
       if (
         settings.selectedSubruneByPack &&
@@ -2189,9 +2223,9 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
       ? formatGameNumber(drop.maxLevel, 0)
       : drop.maxLevel !== undefined && drop.maxLevel !== null
         ? String(drop.maxLevel)
-        : "";
+        : "???";
   const maxLvlHtml =
-    !isNoob && maxLvlText
+    (!isNoob || maxLvlText === "???") && maxLvlText
       ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">Max Lv. ${maxLvlText}</span>`
       : "";
 
@@ -2261,7 +2295,8 @@ function getRuneLevelFromCopies(drop, copiesBN) {
   const c = BigNumber.from(copiesBN);
   if (!c.gt(0)) return 0;
   const e = Number(drop && drop.levelScale);
-  const maxLvl = Number(drop && drop.maxLevel) || Infinity;
+  const effectiveMax = getEffectiveRuneMaxLevel(drop);
+  const maxLvl = effectiveMax.maxLevel || Infinity;
   if (!(e > 0)) return 0;
   const start =
     drop && drop.startAt !== undefined && drop.startAt !== null
@@ -2284,6 +2319,648 @@ function getRuneLevelFromCopies(drop, copiesBN) {
   return Math.min(lvl, maxLvl);
 }
 
+// =========================================================================
+// RUNE VIEWER — EXTERNAL STATS HOOK & UNSET MAX-LEVEL RULE
+// =========================================================================
+// Keep raw rune stat/boost data OUT of the public GitHub repository.
+// Point `endpoint` to your own private/proxied API (e.g. a Cloudflare Worker
+// or serverless function) that returns either:
+//   1) Full dataset: { runes: { [pack]: { rarities: { [name]: { boosts, maxLevel?, maxHidden? } } } }, colors?: { cur?: {...} } }
+//   2) Per-rune response (when perRuneQuery: true): { boosts: [[cur, op, perLevel, cap?], ...], maxLevel?, maxHidden?, colors?: { cur?: {...} } }
+const RUNE_STATS_CONFIG = {
+  endpoint: "https://rune-stats-api.niroxed.workers.dev/",
+  perRuneQuery: true,
+};
+
+const runeStatsRuntime = {
+  data: null,
+  perRuneCache: {},
+  status: "idle", // "idle" | "loading" | "ready" | "unconfigured" | "error"
+  inFlightFull: null,
+  inFlightKeys: {},
+};
+
+const UNSET_MAX_PRIORITY_CURRENCIES = new Set([
+  "runebulk",
+  "runeluck",
+  "prism",
+]);
+
+const DEFAULT_CURRENCY_COLORS = {
+  air: "a7d9f6,d0fbff",
+  aliencash: "0078f4,0034dc",
+  alienxp: "00ff7f,aaff7f",
+  ash: "7b97a6,476475",
+  authority: "4e40b7,5d4bca",
+  bacon: "cb503d,ecae7b",
+  blackholes: "2400d5,a020f0",
+  blaze: "00acff,006594",
+  bones: "f3dfce,c6a78d",
+  bread: "ff9f5e,ff5c39",
+  bubbles: "96dbff,37b9ff",
+  burden: "a8a296,58544e",
+  candycorn: "ff5500,fec92b,ff5500",
+  cash: "00ff00,00aa00",
+  chariotnoobpower: "ffff00,0189f7",
+  chariotstrength: "55557f,ff0000",
+  chips: "dfe1e4,929298",
+  christmasrunebulk: "ffaa00,ad7300",
+  christmasruneluck: "00ff00,00aa00",
+  coin: "ff9000,ff540b",
+  colosseumdamage: "ff4242,ff0051",
+  colosseumhp: "aaff7f,00ff7f",
+  coral: "f75b9f,d34da6",
+  darkmagic: "6d17c5,a853ff",
+  dojoscrolls: "d5b69b,d67070",
+  dojoxpgain: "78c8ff,285adc",
+  egg: "ffdfb5,eabc89",
+  eyeballs: "31a4e4,2c88bd",
+  feathers: "f6b778,ff603d",
+  fire: "ff0a37,9c0624",
+  footballrunebulk: "ffaa00,ad7300",
+  footballruneluck: "00ff00,00aa00",
+  gem: "ff01ff,ab00be",
+  ghost: "37b9ff,96dbff",
+  gifts: "ff557f,ffaa00",
+  glory: "980afb,b104f8",
+  goals: "ffffff,b4e5ff",
+  hackpoints: "00e320,00620e",
+  halloweenrunebulk: "492312,ffaa00",
+  halloweenruneluck: "492312,55ff00",
+  halloweenrunespeed: "492312,00ffff",
+  ice: "dbcfff,a5c8ff",
+  itemgeneratoramount: "0000ff@0.000,55007f@0.250,aa5500@0.750,ffffff@1.000",
+  jingles: "ffff7f,ffaa00",
+  knowledge: "e5a4a3,bf5c66",
+  meat: "ff4846,ff2f2b",
+  milk: "adcfff,0ec1ff",
+  minioncapsuleluck: "00ff00,00aa00",
+  minioncapsuleopen: "ffaa00,ad7300",
+  momentum: "1fd0fc,0189f7",
+  moon: "478793,155261",
+  oil: "4b4b4b,7e7e7e",
+  onidamage: "ff3c3c,960028",
+  oof: "fee226,febd1a",
+  oresstats: "aa00ff,7500af",
+  pearl: "ffb5ff,f88af8",
+  pickaxedamage: "ff0000,aa0000",
+  pies: "bf6e46,eba869",
+  planets: "d42c55,ffe14d",
+  planks: "a75017,6c2503",
+  prism: "9beeff,22caf9",
+  prismrunebulk: "ffaa00,ad7300",
+  prismruneluck: "00ff00,00aa00",
+  prismrunespeed: "00ffff,00aaff",
+  pumpkin: "f28000,e55605",
+  pumpkinxp: "f28000,00aa7f",
+  radiance: "fac320,f3e107",
+  rebirth: "ff8ca9,e23a84",
+  runebulk: "ffaa00,ad7300",
+  runeluck: "00ff00,00aa00",
+  runespeed: "00ffff,00aaff",
+  sakurapetals: "e562e5,992a99",
+  sand: "f7c657,db9e34",
+  seapoints: "10acf9,cfd48b",
+  shoveldamage: "ff0000,aa0000",
+  snow: "ffffff,aaffff",
+  souls: "245de3,368cff",
+  spacepoints: "bf22ff,7016ff",
+  spellbulk: "00ff00@0.000,ac7300@0.607,763b00@1.000",
+  spellluck: "00ff00@0.000,005500@0.600,004c00@1.000",
+  spells: "10d504,16af11",
+  spiritorbs: "6ffdc4,00c474",
+  spookyoof: "e9f2f9,acdaee",
+  starlight: "fb831d,f99e06",
+  stars: "ffe70d,ff5000",
+  sweets: "cd7eff,bf5aff",
+  sworddamage: "ff0000,aa0000",
+  thanksgivingrunebulk: "492312,ffaa00",
+  thanksgivingruneluck: "492312,55ff00",
+  thanksgivingrunespeed: "492312,00ffff",
+  thunder: "ff3830,ff5500",
+  tierbulk: "ffaa00,ad7300",
+  tierluck: "00ff00,00aa00",
+  toriiseals: "f25040,ba2025",
+  trashcash: "b178f7,873ce3",
+  turkeydamage: "ff0000,aa0000",
+  turkeyoof: "bb7949,a96c3d",
+  water: "00ffff,00aaff",
+  wheat: "dd9248,fbd283",
+  wood: "b85637,cf834f",
+  yang: "cacaca,ffffff",
+  yin: "363636,555555",
+};
+
+function normalizeLookupKey(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/[‘’']/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function getActiveRuneStatsEndpoint() {
+  if (RUNE_STATS_CONFIG.endpoint && RUNE_STATS_CONFIG.endpoint.trim()) {
+    return RUNE_STATS_CONFIG.endpoint.trim();
+  }
+  try {
+    const override = localStorage.getItem("noob_rune_sim_stats_endpoint");
+    if (override && override.trim()) return override.trim();
+  } catch (e) {}
+  return "";
+}
+
+function getBoostCapLevel(boost) {
+  if (!Array.isArray(boost)) return null;
+  const per = Number(boost[2]);
+  const cap = boost[3] != null ? Number(boost[3]) : null;
+  if (!(per > 0) || !(cap > 0) || !isFinite(cap)) return null;
+  return Math.max(1, Math.ceil(cap / per - 1e-9));
+}
+
+function findInRuneStatsDataset(dataset, packName, dropName) {
+  if (!dataset || !dataset.runes || typeof dataset.runes !== "object") {
+    return null;
+  }
+  const packAliases = {
+    awakened: "awakend",
+    awakend: "awakened",
+    colosseum: "colloseum",
+    colloseum: "colosseum",
+    atlantis: "altantis",
+  };
+  const dropAliases = {
+    expliot: "exploit",
+    exploit: "expliot",
+  };
+
+  const targetPackNorm = normalizeLookupKey(packName);
+  const targetDropNorm = normalizeLookupKey(dropName);
+
+  let packEntry = dataset.runes[packName] || null;
+  if (!packEntry) {
+    const altPack = packAliases[targetPackNorm];
+    for (const [k, v] of Object.entries(dataset.runes)) {
+      const kn = normalizeLookupKey(k);
+      if (kn === targetPackNorm || (altPack && kn === altPack)) {
+        packEntry = v;
+        break;
+      }
+    }
+  }
+  if (!packEntry || !packEntry.rarities) return null;
+
+  let rarityEntry = packEntry.rarities[dropName] || null;
+  if (!rarityEntry) {
+    const altDrop = dropAliases[targetDropNorm];
+    for (const [k, v] of Object.entries(packEntry.rarities)) {
+      const kn = normalizeLookupKey(k);
+      if (kn === targetDropNorm || (altDrop && kn === altDrop)) {
+        rarityEntry = v;
+        break;
+      }
+    }
+  }
+  if (!rarityEntry) return null;
+  return {
+    boosts: Array.isArray(rarityEntry.boosts) ? rarityEntry.boosts : [],
+    maxLevel: rarityEntry.maxLevel,
+    maxHidden: Boolean(rarityEntry.maxHidden),
+    colors: dataset.colors || null,
+  };
+}
+
+function getRuneStatsEntry(packName, drop) {
+  if (!drop) return null;
+  if (Array.isArray(drop.boosts)) {
+    return {
+      boosts: drop.boosts,
+      maxLevel: drop.maxLevel,
+      maxHidden: Boolean(drop.maxHidden),
+      colors: null,
+    };
+  }
+  const cacheKey = `${packName}::${drop.name}`;
+  if (runeStatsRuntime.perRuneCache[cacheKey]) {
+    return runeStatsRuntime.perRuneCache[cacheKey];
+  }
+  const dataset =
+    runeStatsRuntime.data ||
+    (typeof window !== "undefined" && window.RUNE_STATS_DATA) ||
+    null;
+  if (dataset) {
+    return findInRuneStatsDataset(dataset, packName, drop.name);
+  }
+  return null;
+}
+
+function ensureRuneStatsLoaded(packName, drop) {
+  if (!drop) return;
+  if (getRuneStatsEntry(packName, drop)) {
+    runeStatsRuntime.status = "ready";
+    return;
+  }
+  const endpoint = getActiveRuneStatsEndpoint();
+  if (!endpoint) {
+    runeStatsRuntime.status = "unconfigured";
+    return;
+  }
+
+  if (RUNE_STATS_CONFIG.perRuneQuery) {
+    const cacheKey = `${packName}::${drop.name}`;
+    if (runeStatsRuntime.inFlightKeys[cacheKey]) return;
+    runeStatsRuntime.status = "loading";
+    const sep = endpoint.includes("?") ? "&" : "?";
+    const url = `${endpoint}${sep}pack=${encodeURIComponent(packName)}&rune=${encodeURIComponent(drop.name)}`;
+    runeStatsRuntime.inFlightKeys[cacheKey] = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((json) => {
+        runeStatsRuntime.perRuneCache[cacheKey] = {
+          boosts: Array.isArray(json && json.boosts) ? json.boosts : [],
+          maxLevel: json && json.maxLevel,
+          maxHidden: Boolean(json && json.maxHidden),
+          colors: (json && json.colors) || null,
+        };
+        runeStatsRuntime.status = "ready";
+        updateChanceCalculator();
+      })
+      .catch(() => {
+        runeStatsRuntime.status = "error";
+        updateChanceCalculator();
+      })
+      .finally(() => {
+        delete runeStatsRuntime.inFlightKeys[cacheKey];
+      });
+    return;
+  }
+
+  if (runeStatsRuntime.inFlightFull || runeStatsRuntime.data) return;
+  runeStatsRuntime.status = "loading";
+  runeStatsRuntime.inFlightFull = fetch(endpoint)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    })
+    .then((json) => {
+      runeStatsRuntime.data = json;
+      runeStatsRuntime.status = "ready";
+      updateChanceCalculator();
+    })
+    .catch(() => {
+      runeStatsRuntime.status = "error";
+      updateChanceCalculator();
+    })
+    .finally(() => {
+      runeStatsRuntime.inFlightFull = null;
+    });
+}
+
+/**
+ * Rule for all current and future runes:
+ * If a rune's maxLevel has NOT been set (null/undefined/<=0 or maxHidden),
+ * only allow/show levels from 1 up to whichever stat maxes LAST among
+ * "Rune Bulk", "Rune Luck", or "Prism".
+ */
+function getEffectiveRuneMaxLevel(drop, statsInfo) {
+  const info = statsInfo || getRuneStatsEntry(state.pack, drop);
+  const rawMax = drop && drop.maxLevel != null ? Number(drop.maxLevel) : NaN;
+  const isExplicitHidden =
+    Boolean(drop && drop.maxHidden) || Boolean(info && info.maxHidden);
+  const hasExplicitMax =
+    !isExplicitHidden && Number.isFinite(rawMax) && rawMax > 0;
+
+  if (hasExplicitMax) {
+    return {
+      maxLevel: Math.floor(rawMax),
+      isUnsetMax: false,
+      derivedFrom: null,
+    };
+  }
+
+  const boosts =
+    (info && Array.isArray(info.boosts) && info.boosts) ||
+    (drop && Array.isArray(drop.boosts) && drop.boosts) ||
+    [];
+
+  let lastCapLvl = 0;
+  let lastCapCur = null;
+  boosts.forEach((b) => {
+    const normCur = normalizeLookupKey(b && b[0]);
+    if (!UNSET_MAX_PRIORITY_CURRENCIES.has(normCur)) return;
+    const capLvl = getBoostCapLevel(b);
+    if (capLvl != null && capLvl > lastCapLvl) {
+      lastCapLvl = capLvl;
+      lastCapCur = b[0];
+    }
+  });
+
+  if (lastCapLvl > 0) {
+    return {
+      maxLevel: lastCapLvl,
+      isUnsetMax: true,
+      derivedFrom: lastCapCur,
+    };
+  }
+
+  return {
+    maxLevel: 1,
+    isUnsetMax: true,
+    derivedFrom: null,
+  };
+}
+
+function formatRuneCurrencyLabel(curKey) {
+  let k = String(curKey || "");
+  if (k === "PickaxeDamage") return "Ore Damage";
+  if (k === "DojoXPGain") return "Training XP";
+  if (k === "T2TrialChest") return "T2 Trial Chest";
+  k = k
+    .replace(/^PrismRune/, "P.Rune")
+    .replace(/^HalloweenRune/, "H.Rune")
+    .replace(/^ThanksgivingRune/, "T.Rune")
+    .replace(/^ChristmasRune/, "C.Rune");
+  k = k
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/^Football /, "F. ")
+    .replace(/Halloween ([A-Z])/g, "H.$1");
+  return k;
+}
+
+function escapeHtmlText(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function parseHexStopsToGradient(stopStr, scale = 1) {
+  const parts = String(stopStr || "ffffff").split(",");
+  const n = parts.length;
+  const stops = parts.map((p, i) => {
+    const [hexRaw, atRaw] = p.trim().split("@");
+    const hex = hexRaw.replace(/^#/, "");
+    const v = parseInt(hex, 16);
+    const r = Number.isNaN(v) ? 255 : (v >> 16) & 255;
+    const g = Number.isNaN(v) ? 255 : (v >> 8) & 255;
+    const b = Number.isNaN(v) ? 255 : v & 255;
+    const at = atRaw != null ? Number(atRaw) : n > 1 ? i / (n - 1) : 0;
+    return { rgb: [r, g, b], at };
+  });
+  if (stops.length === 1) stops.push({ rgb: stops[0].rgb, at: 1 });
+  const grad =
+    "linear-gradient(180deg," +
+    stops
+      .map(
+        (s) =>
+          `rgb(${s.rgb.map((c) => Math.round(c * scale)).join(",")}) ${Math.round(s.at * 1000) / 10}%`,
+      )
+      .join(",") +
+    ")";
+  const sum = [0, 0, 0];
+  stops.forEach((s) => s.rgb.forEach((c, idx) => (sum[idx] += c)));
+  const outline = `rgb(${sum.map((c) => Math.round((c / stops.length) * (80 / 255))).join(",")})`;
+  return { grad, outline };
+}
+
+function buildRuneViewerGtext(text, stopStr, extraClass = "") {
+  const { grad, outline } = parseHexStopsToGradient(stopStr, 1);
+  const safe = escapeHtmlText(text);
+  return `<span class="rv-gtext${extraClass ? " " + extraClass : ""}" data-t="${safe}" style="--rv-g:${grad};--rv-go:${outline}"><span>${safe}</span></span>`;
+}
+
+function buildRuneCardBgGradient(drop) {
+  const CARD_TINT = 79 / 255; // Matches the game's #4f4f4f card image tint
+  const custom = drop && drop.color;
+  if (Array.isArray(custom) && custom.length >= 1) {
+    const stops = custom.map((entry, idx) => {
+      const parts = String(entry).trim().split(/\s+/);
+      const hex = parts[0].replace(/^#/, "");
+      const pct =
+        parts[1] ||
+        (custom.length > 1
+          ? `${Math.round((idx / (custom.length - 1)) * 1000) / 10}%`
+          : "0%");
+      const v = parseInt(hex, 16);
+      const r = Number.isNaN(v)
+        ? 79
+        : Math.round(((v >> 16) & 255) * CARD_TINT);
+      const g = Number.isNaN(v) ? 79 : Math.round(((v >> 8) & 255) * CARD_TINT);
+      const b = Number.isNaN(v) ? 79 : Math.round((v & 255) * CARD_TINT);
+      return `rgb(${r},${g},${b}) ${pct}`;
+    });
+    if (stops.length === 1) {
+      const rgbOnly = stops[0].split(" ")[0];
+      return `linear-gradient(180deg, ${rgbOnly} 0%, ${rgbOnly} 100%)`;
+    }
+    return `linear-gradient(180deg, ${stops.join(", ")})`;
+  }
+  return "linear-gradient(180deg, #4f4f4f, #343434)";
+}
+
+function formatRuneViewerBoost(boost, level) {
+  const cur = boost[0];
+  const op = boost[1];
+  const per = Number(boost[2]);
+  const cap = boost[3] != null ? Number(boost[3]) : null;
+  const lvl = Math.max(1, Math.floor(Number(level) || 1));
+
+  let rawVal = lvl * per;
+  const capped = cap != null && isFinite(cap) && rawVal >= cap;
+  if (capped) rawVal = cap;
+
+  let text;
+  if (op === "x") {
+    const mult = 1 + rawVal;
+    if (rawVal > 0 && rawVal < 0.01 && isFinite(rawVal)) {
+      const d = Math.min(Math.max(Math.ceil(-Math.log10(rawVal)) + 1, 2), 4);
+      text = "x" + mult.toFixed(d).replace(/0+$/, "").replace(/\.$/, "");
+    } else if (mult < 1000) {
+      text = "x" + mult.toFixed(2).replace(/\.?0+$/, "");
+    } else {
+      text = "x" + formatGameNumber(new BigNumber(mult), 2);
+    }
+  } else if (op === "+") {
+    if (rawVal > 0 && rawVal < 0.01 && isFinite(rawVal)) {
+      const d = Math.min(Math.max(Math.ceil(-Math.log10(rawVal)) + 1, 2), 4);
+      text = "+" + rawVal.toFixed(d).replace(/0+$/, "").replace(/\.$/, "");
+    } else if (rawVal < 1000) {
+      text = "+" + rawVal.toFixed(2).replace(/\.?0+$/, "");
+    } else {
+      text = "+" + formatGameNumber(new BigNumber(rawVal), 2);
+    }
+  } else {
+    text =
+      rawVal < 1000
+        ? rawVal.toFixed(2).replace(/\.?0+$/, "")
+        : formatGameNumber(new BigNumber(rawVal), 2);
+  }
+
+  return { cur, op, text, capped };
+}
+
+function fitRuneViewerCard(cardEl) {
+  if (!cardEl) return;
+  const innerEl = cardEl.querySelector(".rune-viewer-inner");
+  if (!innerEl) return;
+  cardEl.style.setProperty("--rv-fit", "1");
+  const maxH = cardEl.clientHeight;
+  if (!maxH) return;
+  let fit = 1;
+  while (innerEl.scrollHeight > maxH && fit > 0.52) {
+    fit = Math.round((fit - 0.05) * 100) / 100;
+    cardEl.style.setProperty("--rv-fit", String(fit));
+  }
+}
+
+function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
+  const outputRow = document.getElementById("chanceCalcOutputRow");
+  const viewerWrap = document.getElementById("chanceCalcRuneViewerWrap");
+  const cardEl = document.getElementById("chanceCalcRuneCard");
+  const nameEl = document.getElementById("runeViewerName");
+  const tierEl = document.getElementById("runeViewerTier");
+  const oddsEl = document.getElementById("runeViewerOdds");
+  const lvlTextEl = document.getElementById("runeViewerLvlText");
+  const barFillEl = document.getElementById("runeViewerBarFill");
+  const barTextEl = document.getElementById("runeViewerBarText");
+  const boostsEl = document.getElementById("runeViewerBoosts");
+  const statusEl = document.getElementById("runeViewerStatus");
+
+  if (!outputRow || !viewerWrap || !cardEl) return;
+
+  if (!state.viewRune || !drop) {
+    outputRow.classList.remove("has-rune-viewer");
+    viewerWrap.classList.add("hidden");
+    return;
+  }
+
+  outputRow.classList.add("has-rune-viewer");
+  viewerWrap.classList.remove("hidden");
+
+  ensureRuneStatsLoaded(state.pack, drop);
+  const statsInfo = getRuneStatsEntry(state.pack, drop);
+  const maxInfo = effectiveMaxInfo || getEffectiveRuneMaxLevel(drop, statsInfo);
+  const maxLvl = maxInfo.maxLevel || 1;
+  const lvl = Math.max(
+    1,
+    Math.min(maxLvl, Math.floor(Number(displayLevel) || 1)),
+  );
+
+  cardEl.style.setProperty("--rv-bg", buildRuneCardBgGradient(drop));
+
+  if (nameEl) nameEl.textContent = drop.name;
+
+  const isNoob = drop.type === "NOOBINIAL";
+  if (tierEl) {
+    tierEl.innerHTML = buildRuneViewerGtext(
+      isNoob ? "Noobinial" : "Basic",
+      isNoob ? "ffff00,ffaa00,ffff00" : "ffffff,adadad",
+    );
+  }
+
+  if (oddsEl) {
+    oddsEl.innerHTML = buildRuneViewerGtext(`1/${drop.odds}`, "aaff00,aaff7f");
+  }
+
+  if (lvlTextEl) {
+    lvlTextEl.textContent = `LVL ${lvl.toLocaleString("en-US")}`;
+  }
+  if (barTextEl) {
+    barTextEl.textContent = maxInfo.isUnsetMax
+      ? `${lvl.toLocaleString("en-US")} / ???`
+      : lvl >= maxLvl
+        ? "MAX"
+        : `${lvl.toLocaleString("en-US")} / ${maxLvl.toLocaleString("en-US")}`;
+  }
+  if (barFillEl) {
+    const fillRatio = maxInfo.isUnsetMax ? 0 : Math.min(1, lvl / maxLvl);
+    barFillEl.style.setProperty("--rv-fill", String(fillRatio));
+  }
+
+  const boosts =
+    statsInfo && Array.isArray(statsInfo.boosts) ? statsInfo.boosts : [];
+  const curColorMap =
+    (statsInfo && statsInfo.colors && statsInfo.colors.cur) || {};
+
+  // Scale base boost typography and spacing based on stat count
+  const nStats = boosts.length;
+  let boostBase = "0.88rem";
+  let boostGap = "4px";
+  let padY = "14px";
+  if (nStats <= 2) {
+    boostBase = "1.02rem";
+    boostGap = "6px";
+    padY = "16px";
+  } else if (nStats <= 4) {
+    boostBase = "0.9rem";
+    boostGap = "4.5px";
+    padY = "14px";
+  } else if (nStats <= 6) {
+    boostBase = "0.78rem";
+    boostGap = "3px";
+    padY = "11px";
+  } else if (nStats <= 8) {
+    boostBase = "0.68rem";
+    boostGap = "2px";
+    padY = "9px";
+  } else {
+    boostBase = "0.6rem";
+    boostGap = "1.5px";
+    padY = "8px";
+  }
+  cardEl.style.setProperty("--rv-boost-base", boostBase);
+  cardEl.style.setProperty("--rv-gap", boostGap);
+  cardEl.style.setProperty("--rv-pad-y", padY);
+
+  if (boostsEl) {
+    if (boosts.length > 0) {
+      boostsEl.innerHTML = boosts
+        .map((b) => {
+          const formatted = formatRuneViewerBoost(b, lvl);
+          const done =
+            formatted.capped || (!maxInfo.isUnsetMax && lvl >= maxLvl);
+          const normCur = normalizeLookupKey(formatted.cur);
+          const stopStr =
+            curColorMap[formatted.cur] ||
+            DEFAULT_CURRENCY_COLORS[normCur] ||
+            "ffffff,d1d5db";
+          const curSpan = buildRuneViewerGtext(
+            formatRuneCurrencyLabel(formatted.cur),
+            stopStr,
+          );
+          const maxTag = done ? '<i class="rune-viewer-max-tag">[MAX]</i>' : "";
+          return `<li class="rune-viewer-boost">${escapeHtmlText(formatted.text)} ${curSpan}${maxTag}</li>`;
+        })
+        .join("");
+    } else {
+      boostsEl.innerHTML = "";
+    }
+  }
+
+  if (statusEl) {
+    if (boosts.length === 0) {
+      if (runeStatsRuntime.status === "loading") {
+        statusEl.textContent = "Loading rune stats…";
+      } else if (runeStatsRuntime.status === "error") {
+        statusEl.textContent = "Unable to load external rune stats.";
+      } else if (runeStatsRuntime.status === "unconfigured") {
+        statusEl.textContent =
+          "Stats hidden from repo — set RUNE_STATS_CONFIG.endpoint to load.";
+      } else {
+        statusEl.textContent = "No stat data available for this rune.";
+      }
+      statusEl.classList.remove("hidden");
+    } else {
+      statusEl.textContent = "";
+      statusEl.classList.add("hidden");
+    }
+  }
+
+  fitRuneViewerCard(cardEl);
+}
+
 function getOrderedDropsForPack(packObj) {
   if (!packObj || !Array.isArray(packObj.drops)) return [];
   const basic = packObj.drops.filter((d) => d.type !== "NOOBINIAL");
@@ -2301,10 +2978,13 @@ function loadSavedTargetInputsForDrop(drop) {
   const saved = state.targetLevelByRune[key] || {};
   state.chanceCalcCurrentLevelValue =
     saved.currLvl !== undefined ? String(saved.currLvl) : "0";
+  const effectiveMaxInfo = getEffectiveRuneMaxLevel(drop);
   state.chanceCalcLevelValue =
     saved.targetLvl !== undefined
       ? String(saved.targetLvl)
-      : String(drop.maxLevel || 1);
+      : effectiveMaxInfo.isUnsetMax
+        ? "1"
+        : String(effectiveMaxInfo.maxLevel);
   state.chanceCalcCurrentCopiesValue =
     saved.currCopies !== undefined ? String(saved.currCopies) : "0";
   state.chanceCalcCopiesValue =
@@ -2371,8 +3051,12 @@ function setChanceCalcMode(mode) {
   if (nextMode === "level") {
     if (currInp) currInp.value = state.chanceCalcCurrentLevelValue || "0";
     if (targetInp) {
+      const mInfo = drop
+        ? getEffectiveRuneMaxLevel(drop)
+        : { maxLevel: 1, isUnsetMax: false };
       targetInp.value =
-        state.chanceCalcLevelValue || String((drop && drop.maxLevel) || 1);
+        state.chanceCalcLevelValue ||
+        (mInfo.isUnsetMax ? "1" : String(mInfo.maxLevel));
     }
   } else {
     if (currInp) currInp.value = state.chanceCalcCurrentCopiesValue || "0";
@@ -2417,9 +3101,11 @@ function renderChanceCalcSubruneList(packObj, selectedDrop) {
     span.textContent = drop.name;
     span.setAttribute("style", getRuneColorStyle(drop));
     btn.appendChild(span);
-    btn.title = isNoob
-      ? `${drop.name} (1/${drop.odds})`
-      : `${drop.name} (1/${drop.odds} • Max Lvl ${drop.maxLevel})`;
+    const tipMax = getEffectiveRuneMaxLevel(drop);
+    btn.title =
+      isNoob && !tipMax.isUnsetMax
+        ? `${drop.name} (1/${drop.odds})`
+        : `${drop.name} (1/${drop.odds} • Max Lvl ${tipMax.isUnsetMax ? "???" : tipMax.maxLevel})`;
     btn.addEventListener("click", () => selectChanceCalcSubrune(drop.name));
     listEl.appendChild(btn);
   });
@@ -2474,16 +3160,20 @@ function updateChanceCalculator() {
 
   if (!drop || !targetInputEl || !currentInputEl) return;
 
-  const maxLvl = drop.maxLevel || 1;
+  const effectiveMaxInfo = getEffectiveRuneMaxLevel(drop);
+  const maxLvl = effectiveMaxInfo.maxLevel || 1;
+  const maxLvlDisplay = effectiveMaxInfo.isUnsetMax
+    ? "???"
+    : formatGameNumber(maxLvl, 0);
   if (isLevelMode) {
     if (currentLabelEl)
-      currentLabelEl.textContent = `Current Level (0–${formatGameNumber(maxLvl, 0)})`;
+      currentLabelEl.textContent = `Current Level (0–${maxLvlDisplay})`;
     if (currentWingEl) currentWingEl.textContent = "CURR";
-    currentInputEl.placeholder = `0–${maxLvl}`;
+    currentInputEl.placeholder = `0–${maxLvlDisplay}`;
     if (targetLabelEl)
-      targetLabelEl.textContent = `Target Level (1–${formatGameNumber(maxLvl, 0)})`;
+      targetLabelEl.textContent = `Target Level (1–${maxLvlDisplay})`;
     if (targetWingEl) targetWingEl.textContent = "LVL";
-    targetInputEl.placeholder = `1–${maxLvl}`;
+    targetInputEl.placeholder = `1–${maxLvlDisplay}`;
     if (maxBtnEl) maxBtnEl.classList.remove("hidden");
   } else {
     if (currentLabelEl) currentLabelEl.textContent = "Current Copies";
@@ -2520,6 +3210,7 @@ function updateChanceCalculator() {
   let remainingCopies;
   let titleSuffix = "";
   let copiesSubText = "";
+  let viewerDisplayLevel = 1;
 
   if (isLevelMode) {
     state.chanceCalcCurrentLevelValue = rawCurr;
@@ -2548,8 +3239,9 @@ function updateChanceCalculator() {
       }
       resultEl.textContent = "Enter valid levels";
       if (copiesSubEl)
-        copiesSubEl.textContent = `Current: 0–${formatGameNumber(maxLvl, 0)} • Target: 1–${formatGameNumber(maxLvl, 0)}`;
+        copiesSubEl.textContent = `Current: 0–${maxLvlDisplay} • Target: 1–${maxLvlDisplay}`;
       if (detailsEl) detailsEl.textContent = "";
+      renderChanceCalcRuneViewer(drop, 1, effectiveMaxInfo);
       return;
     }
 
@@ -2557,10 +3249,13 @@ function updateChanceCalculator() {
       if (titleEl) {
         titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span>`;
       }
-      resultEl.textContent = `Max level is ${formatGameNumber(maxLvl, 0)}`;
+      resultEl.textContent = `Max level is ${maxLvlDisplay}`;
       if (copiesSubEl)
-        copiesSubEl.textContent = `Enter levels up to ${formatGameNumber(maxLvl, 0)} (or click MAX)`;
+        copiesSubEl.textContent = effectiveMaxInfo.isUnsetMax
+          ? `Max level is ???`
+          : `Enter levels up to ${maxLvlDisplay} (or click MAX)`;
       if (detailsEl) detailsEl.textContent = "";
+      renderChanceCalcRuneViewer(drop, maxLvl, effectiveMaxInfo);
       return;
     }
 
@@ -2572,10 +3267,12 @@ function updateChanceCalculator() {
       if (copiesSubEl)
         copiesSubEl.textContent = `Target level (${formatGameNumber(targetLvl, 0)}) is below current level (${formatGameNumber(currentLvl, 0)})`;
       if (detailsEl) detailsEl.textContent = "";
+      renderChanceCalcRuneViewer(drop, targetLvl, effectiveMaxInfo);
       return;
     }
 
-    titleSuffix = ` • Lvl ${formatGameNumber(currentLvl, 0)} → Lvl ${formatGameNumber(targetLvl, 0)}${targetLvl === maxLvl ? " (MAX)" : ""}`;
+    viewerDisplayLevel = targetLvl;
+    titleSuffix = ` • Lvl ${formatGameNumber(currentLvl, 0)} → Lvl ${formatGameNumber(targetLvl, 0)}${!effectiveMaxInfo.isUnsetMax && targetLvl === maxLvl ? " (MAX)" : ""}`;
 
     if (targetLvl === currentLvl) {
       if (titleEl) {
@@ -2585,6 +3282,7 @@ function updateChanceCalculator() {
       if (copiesSubEl)
         copiesSubEl.textContent = `You are already at Level ${formatGameNumber(currentLvl, 0)}.`;
       if (detailsEl) detailsEl.textContent = "";
+      renderChanceCalcRuneViewer(drop, targetLvl, effectiveMaxInfo);
       return;
     }
 
@@ -2624,12 +3322,14 @@ function updateChanceCalculator() {
       if (copiesSubEl)
         copiesSubEl.textContent = "Target copies must be greater than zero.";
       if (detailsEl) detailsEl.textContent = "";
+      renderChanceCalcRuneViewer(drop, 1, effectiveMaxInfo);
       return;
     }
 
     const currFormatted = formatCopiesExactOrGame(currCopies);
     const targetFormatted = formatCopiesExactOrGame(targetCopies);
     const reachedLvl = getRuneLevelFromCopies(drop, targetCopies);
+    viewerDisplayLevel = Math.max(1, reachedLvl);
     titleSuffix = currCopies.gt(0)
       ? ` • ${currFormatted} → ${targetFormatted} Copies`
       : ` • ${targetFormatted} ${targetCopies.eq(1) ? "Copy" : "Copies"}`;
@@ -2639,15 +3339,21 @@ function updateChanceCalculator() {
         titleEl.innerHTML = `<span class="rune-name-text text-base font-bold" style="${getRuneColorStyle(drop)}">${drop.name}</span><span class="text-[#9ca3af] font-normal">${titleSuffix}</span>`;
       }
       resultEl.textContent = "0s (Already Reached)";
+      const currReached = getRuneLevelFromCopies(drop, currCopies);
       if (copiesSubEl)
-        copiesSubEl.textContent = `Already at ${currFormatted} copies (Level ${formatGameNumber(getRuneLevelFromCopies(drop, currCopies), 0)} / ${formatGameNumber(maxLvl, 0)})`;
+        copiesSubEl.textContent = `Already at ${currFormatted} copies (Level ${formatGameNumber(currReached, 0)} / ${maxLvlDisplay})`;
       if (detailsEl) detailsEl.textContent = "";
+      renderChanceCalcRuneViewer(
+        drop,
+        Math.max(1, currReached),
+        effectiveMaxInfo,
+      );
       return;
     }
 
     remainingCopies = targetCopies.minus(currCopies);
     const remFormatted = formatCopiesExactOrGame(remainingCopies);
-    const lvlInfo = `Reaches Level ${formatGameNumber(reachedLvl, 0)} / ${formatGameNumber(maxLvl, 0)}${reachedLvl >= maxLvl ? " (MAX)" : ""}`;
+    const lvlInfo = `Reaches Level ${formatGameNumber(reachedLvl, 0)} / ${maxLvlDisplay}${!effectiveMaxInfo.isUnsetMax && reachedLvl >= maxLvl ? " (MAX)" : ""}`;
     copiesSubText = currCopies.gt(0)
       ? `Needs ${remFormatted} more ${remainingCopies.eq(1) ? "copy" : "copies"} • ${lvlInfo}`
       : lvlInfo;
@@ -2670,6 +3376,7 @@ function updateChanceCalculator() {
       : primaryEta;
   if (copiesSubEl) copiesSubEl.textContent = copiesSubText;
   if (detailsEl) detailsEl.textContent = "";
+  renderChanceCalcRuneViewer(drop, viewerDisplayLevel, effectiveMaxInfo);
 }
 
 function populateSacrificeRuneDropdown() {
@@ -3281,10 +3988,21 @@ window.addEventListener("DOMContentLoaded", () => {
         RUNE_DATABASE[state.realm].packs[state.pack];
       const drop = ensureValidChanceCalcSubrune(packObj);
       if (!drop) return;
-      state.chanceCalcLevelValue = String(drop.maxLevel || 1);
+      state.chanceCalcLevelValue = String(
+        getEffectiveRuneMaxLevel(drop).maxLevel,
+      );
       if (chanceTargetInput) {
         chanceTargetInput.value = state.chanceCalcLevelValue;
       }
+      updateChanceCalculator();
+    });
+  }
+  const viewRuneToggle = document.getElementById("chanceCalcViewRuneToggle");
+  if (viewRuneToggle) {
+    viewRuneToggle.checked = Boolean(state.viewRune);
+    viewRuneToggle.addEventListener("change", () => {
+      state.viewRune = Boolean(viewRuneToggle.checked);
+      saveSettings();
       updateChanceCalculator();
     });
   }

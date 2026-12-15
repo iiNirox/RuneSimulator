@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -529,6 +529,19 @@
               ></div>
             </div>
 
+            <!-- View Rune Toggle -->
+            <label
+              for="chanceCalcViewRuneToggle"
+              class="view-rune-toggle-row flex items-center justify-center gap-2 px-2.5 py-1.5 rounded bg-[#101114] border border-[#282b33] hover:border-[#3d4250] cursor-pointer select-none transition"
+            >
+              <input
+                id="chanceCalcViewRuneToggle"
+                type="checkbox"
+                class="view-rune-checkbox"
+              />
+              <span class="text-xs font-medium text-[#e6e8ec]">View Rune</span>
+            </label>
+
             <!-- Current & Target Level / Copies Inputs -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div class="field-card">
@@ -586,26 +599,70 @@
               </div>
             </div>
 
-            <!-- Output Readout -->
-            <div
-              class="subpanel p-3 flex flex-col items-center justify-center gap-1 text-center"
-            >
+            <!-- Output Readout & Optional Rune Viewer -->
+            <div id="chanceCalcOutputRow" class="chance-output-row">
               <div
-                id="chanceCalcTitle"
-                class="text-xs font-semibold text-[#e6e8ec] text-center"
+                id="chanceCalcOutputBox"
+                class="subpanel p-3 flex flex-col items-center justify-center gap-1 text-center"
               >
-                Rookie • Lvl 0 → Lvl 500
+                <div
+                  id="chanceCalcTitle"
+                  class="text-xs font-semibold text-[#e6e8ec] text-center"
+                >
+                  Rookie • Lvl 0 → Lvl 500
+                </div>
+                <div
+                  id="chanceCalcResult"
+                  class="text-sm sm:text-base font-mono font-semibold text-amber-400 tabular-nums text-center"
+                >
+                  —
+                </div>
+                <div
+                  id="chanceCalcCopiesSub"
+                  class="text-[11px] text-[#d1d5db] font-mono text-center"
+                ></div>
               </div>
-              <div
-                id="chanceCalcResult"
-                class="text-sm sm:text-base font-mono font-semibold text-amber-400 tabular-nums text-center"
-              >
-                —
+
+              <!-- Longitudinal Rectangle Rune Viewer (right half when "View Rune" is enabled) -->
+              <div id="chanceCalcRuneViewerWrap" class="hidden">
+                <div
+                  id="chanceCalcRuneCard"
+                  class="rune-viewer-card"
+                  aria-live="polite"
+                >
+                  <div class="rune-viewer-shape" aria-hidden="true"></div>
+                  <div class="rune-viewer-face" aria-hidden="true"></div>
+                  <div class="rune-viewer-inner">
+                    <div id="runeViewerName" class="rune-viewer-name">—</div>
+                    <div id="runeViewerTier" class="rune-viewer-tier"></div>
+                    <div id="runeViewerOdds" class="rune-viewer-odds"></div>
+
+                    <div class="rune-viewer-lvl-block">
+                      <div id="runeViewerLvlText" class="rune-viewer-lvl-text">
+                        LVL 1
+                      </div>
+                      <div class="rune-viewer-bar">
+                        <div
+                          id="runeViewerBarFill"
+                          class="rune-viewer-bar-fill"
+                        ></div>
+                        <div
+                          id="runeViewerBarText"
+                          class="rune-viewer-bar-text"
+                        >
+                          1 / 1
+                        </div>
+                      </div>
+                    </div>
+
+                    <ul id="runeViewerBoosts" class="rune-viewer-boosts"></ul>
+                    <div
+                      id="runeViewerStatus"
+                      class="rune-viewer-status hidden"
+                    ></div>
+                  </div>
+                </div>
               </div>
-              <div
-                id="chanceCalcCopiesSub"
-                class="text-[11px] text-[#d1d5db] font-mono text-center"
-              ></div>
             </div>
           </section>
 
@@ -1841,7 +1898,7 @@
               <circle cx="12" cy="12" r="9" />
               <polyline points="12 7 12 12 15.5 14" />
             </svg>
-            <span id="footerVersionLabel">v7.6.0</span>
+            <span id="footerVersionLabel">v7.7.2</span>
           </button>
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"
@@ -1954,7 +2011,7 @@
             <span
               id="versionHistoryCurrentPill"
               class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/40"
-              >v7.6.0</span
+              >v7.7.2</span
             >
           </div>
           <button
