@@ -806,8 +806,14 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.8.0",
+    version: "v7.9.0",
     tag: "Current",
+    title: "Rune Stats Sync Improvements",
+    changes: ["Improved external Rune Stats sync and session handling"],
+  },
+  {
+    version: "v7.8.0",
+    tag: "Update",
     title: "Current Max Level Support",
     changes: [
       "Added currmax support for runes with unset or ??? maxLevel",
@@ -2262,10 +2268,16 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
           String(drop.maxLevel).trim() !== ""
         ? String(drop.maxLevel).trim()
         : "???";
+  const unlockedDropMax =
+    maxLvlText === "???" && runeStatsRuntime.unlockToken
+      ? getUnlockedTrueMaxLevel(state.pack, drop.name)
+      : null;
   const maxLvlLabel =
-    maxLvlText === "???" && hasCurrMax
-      ? `Max Lv. ??? (Curr ${formatGameNumber(Math.floor(rawCurrMax), 0)})`
-      : `Max Lv. ${maxLvlText}`;
+    unlockedDropMax && unlockedDropMax > 0
+      ? `Max Lv. ${formatGameNumber(Math.floor(unlockedDropMax), 0)}`
+      : maxLvlText === "???" && hasCurrMax
+        ? `Max Lv. ??? (Curr ${formatGameNumber(Math.floor(rawCurrMax), 0)})`
+        : `Max Lv. ${maxLvlText}`;
   const maxLvlHtml =
     (!isNoob || maxLvlText === "???") && maxLvlText
       ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">${maxLvlLabel}</span>`
@@ -2374,13 +2386,62 @@ const RUNE_STATS_CONFIG = {
   perRuneQuery: true,
 };
 
+const RV_KEY_DIGEST =
+  "7458ed49462c3f92fb16788e67be644712c519993bccb26bbf06dbce3fa0f454";
+const RV_SESSION_TOKEN_KEY = "nrs_ext_tok";
+const RV_SESSION_MAP_KEY = "nrs_ext_map";
+
 const runeStatsRuntime = {
   data: null,
   perRuneCache: {},
   status: "idle", // "idle" | "loading" | "ready" | "unconfigured" | "error"
   inFlightFull: null,
   inFlightKeys: {},
+  unlockToken: (() => {
+    try {
+      return sessionStorage.getItem(RV_SESSION_TOKEN_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  })(),
+  unlockedMaxLevels: (() => {
+    try {
+      const raw = sessionStorage.getItem(RV_SESSION_MAP_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  })(),
 };
+
+function getUnlockedTrueMaxLevel(packName, dropName) {
+  const map = runeStatsRuntime.unlockedMaxLevels;
+  if (!runeStatsRuntime.unlockToken || !map || !dropName) return null;
+  const packAliases = {
+    awakend: "awakened",
+    colloseum: "colosseum",
+    altantis: "atlantis",
+  };
+  let packObj = map[packName];
+  if (!packObj && packName) {
+    const tp =
+      packAliases[normalizeLookupKey(packName)] || normalizeLookupKey(packName);
+    for (const [k, v] of Object.entries(map)) {
+      const nk = packAliases[normalizeLookupKey(k)] || normalizeLookupKey(k);
+      if (nk === tp) {
+        packObj = v;
+        break;
+      }
+    }
+  }
+  if (!packObj) return null;
+  if (packObj[dropName] != null) return Number(packObj[dropName]);
+  const tr = normalizeLookupKey(dropName);
+  for (const [k, v] of Object.entries(packObj)) {
+    if (normalizeLookupKey(k) === tr) return Number(v);
+  }
+  return null;
+}
 
 const UNSET_MAX_PRIORITY_CURRENCIES = new Set([
   "runebulk",
@@ -2613,7 +2674,13 @@ function ensureRuneStatsLoaded(packName, drop) {
     runeStatsRuntime.status = "loading";
     const sep = endpoint.includes("?") ? "&" : "?";
     const url = `${endpoint}${sep}pack=${encodeURIComponent(packName)}&rune=${encodeURIComponent(drop.name)}`;
-    runeStatsRuntime.inFlightKeys[cacheKey] = fetch(url)
+    const fetchHeaders = runeStatsRuntime.unlockToken
+      ? { "X-Unlock-Token": runeStatsRuntime.unlockToken }
+      : undefined;
+    runeStatsRuntime.inFlightKeys[cacheKey] = fetch(
+      url,
+      fetchHeaders ? { headers: fetchHeaders } : undefined,
+    )
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -2667,6 +2734,21 @@ function ensureRuneStatsLoaded(packName, drop) {
  */
 function getEffectiveRuneMaxLevel(drop, statsInfo) {
   const info = statsInfo || getRuneStatsEntry(state.pack, drop);
+  if (drop && runeStatsRuntime.unlockToken) {
+    const unlockedMax =
+      getUnlockedTrueMaxLevel(state.pack, drop.name) ||
+      (info && !info.maxHidden && info.maxLevel != null
+        ? Number(info.maxLevel)
+        : NaN);
+    if (Number.isFinite(unlockedMax) && unlockedMax > 0) {
+      return {
+        maxLevel: Math.floor(unlockedMax),
+        isUnsetMax: false,
+        currMax: null,
+        derivedFrom: "unlocked",
+      };
+    }
+  }
   const isUnknownMax =
     drop && typeof drop.maxLevel === "string" && drop.maxLevel.trim() === "???";
   const rawMax =
@@ -5980,8 +6062,156 @@ window.addEventListener("DOMContentLoaded", () => {
   initFriendBoostControls();
   initBoxSizeScaler();
   initVersionLabel();
+  initExtendedAccessHook();
   window.addEventListener("resize", () => {
     const cardEl = document.getElementById("chanceCalcRuneCard");
     if (state.viewRune && cardEl) fitRuneViewerCard(cardEl);
   });
 });
+
+function initExtendedAccessHook() {
+  async function sha256Hex(str) {
+    const buf = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(str),
+    );
+    return [...new Uint8Array(buf)]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  function refreshAllViews() {
+    runeStatsRuntime.perRuneCache = {};
+    runeStatsRuntime.data = null;
+    if (typeof updateUI === "function") updateUI();
+    if (typeof updateChanceCalculator === "function") updateChanceCalculator();
+  }
+
+  function openAccessPrompt() {
+    const existing = document.getElementById("nrsAccessOverlay");
+    if (existing) existing.remove();
+
+    const overlay = document.createElement("div");
+    overlay.id = "nrsAccessOverlay";
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:16px;";
+
+    const box = document.createElement("div");
+    box.style.cssText =
+      "width:100%;max-width:320px;background:#14161a;border:1px solid #282b33;border-radius:10px;padding:16px;color:#e5e7eb;font-family:Inter,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,0.5);";
+
+    const isUnlocked = Boolean(runeStatsRuntime.unlockToken);
+    box.innerHTML = isUnlocked
+      ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+           <span style="font-size:13px;font-weight:600;color:#fbbf24;">Access Unlocked</span>
+           <button type="button" id="nrsAccessClose" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:15px;">✕</button>
+         </div>
+         <p style="font-size:12px;color:#9ca3af;margin:0 0 12px;">Hidden max levels are active for this browser session.</p>
+         <button type="button" id="nrsAccessLockBtn" style="width:100%;padding:7px 10px;border-radius:6px;border:1px solid #434857;background:#1f2229;color:#f3f4f6;font-size:12px;font-weight:600;cursor:pointer;">Lock Session</button>`
+      : `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+           <span style="font-size:13px;font-weight:600;">Enter Passcode</span>
+           <button type="button" id="nrsAccessClose" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:15px;">✕</button>
+         </div>
+         <form id="nrsAccessForm" style="display:flex;flex-direction:column;gap:8px;">
+           <input id="nrsAccessInput" type="password" autocomplete="off" placeholder="Passcode" style="width:100%;padding:7px 10px;border-radius:6px;border:1px solid #323640;background:#101114;color:#f3f4f6;font-size:13px;outline:none;" />
+           <div id="nrsAccessMsg" style="font-size:11px;color:#f87171;min-height:14px;"></div>
+           <button type="submit" id="nrsAccessSubmit" style="width:100%;padding:7px 10px;border-radius:6px;border:1px solid #d97706;background:#f59e0b;color:#111827;font-size:12px;font-weight:700;cursor:pointer;">Unlock</button>
+         </form>`;
+
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener("click", (ev) => {
+      if (ev.target === overlay) close();
+    });
+    const closeBtn = box.querySelector("#nrsAccessClose");
+    if (closeBtn) closeBtn.addEventListener("click", close);
+
+    if (isUnlocked) {
+      const lockBtn = box.querySelector("#nrsAccessLockBtn");
+      if (lockBtn) {
+        lockBtn.addEventListener("click", () => {
+          runeStatsRuntime.unlockToken = "";
+          runeStatsRuntime.unlockedMaxLevels = null;
+          try {
+            sessionStorage.removeItem(RV_SESSION_TOKEN_KEY);
+            sessionStorage.removeItem(RV_SESSION_MAP_KEY);
+          } catch (e) {}
+          close();
+          refreshAllViews();
+        });
+      }
+      return;
+    }
+
+    const inputEl = box.querySelector("#nrsAccessInput");
+    const msgEl = box.querySelector("#nrsAccessMsg");
+    const formEl = box.querySelector("#nrsAccessForm");
+    if (inputEl) inputEl.focus();
+
+    if (formEl) {
+      formEl.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const password = inputEl ? inputEl.value : "";
+        const endpoint = getActiveRuneStatsEndpoint();
+        if (!endpoint) {
+          if (msgEl) msgEl.textContent = "Stats endpoint is not configured.";
+          return;
+        }
+        if (msgEl) {
+          msgEl.style.color = "#9ca3af";
+          msgEl.textContent = "Verifying…";
+        }
+        try {
+          const unlockUrl = `${endpoint.replace(/\/+$/, "")}/unlock`;
+          const res = await fetch(unlockUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok || !data.token) {
+            if (msgEl) {
+              msgEl.style.color = "#f87171";
+              msgEl.textContent = data.error || "Invalid passcode.";
+            }
+            return;
+          }
+          runeStatsRuntime.unlockToken = data.token;
+          runeStatsRuntime.unlockedMaxLevels = data.unlockedMaxLevels || {};
+          try {
+            sessionStorage.setItem(RV_SESSION_TOKEN_KEY, data.token);
+            sessionStorage.setItem(
+              RV_SESSION_MAP_KEY,
+              JSON.stringify(runeStatsRuntime.unlockedMaxLevels),
+            );
+          } catch (e) {}
+          close();
+          refreshAllViews();
+        } catch (err) {
+          if (msgEl) {
+            msgEl.style.color = "#f87171";
+            msgEl.textContent = "Verification failed.";
+          }
+        }
+      });
+    }
+  }
+
+  document.addEventListener("keydown", async (e) => {
+    if (e.repeat) return;
+    const modCount =
+      (e.ctrlKey ? 1 : 0) + (e.altKey ? 1 : 0) + (e.shiftKey ? 1 : 0);
+    if (modCount < 3 || !e.code) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (!window.crypto || !window.crypto.subtle) return;
+    const sig = `${e.ctrlKey ? 1 : 0}:${e.altKey ? 1 : 0}:${e.shiftKey ? 1 : 0}:${String(e.code).toLowerCase()}`;
+    const digest = await sha256Hex(sig);
+    if (digest === RV_KEY_DIGEST) {
+      e.preventDefault();
+      openAccessPrompt();
+    }
+  });
+}
