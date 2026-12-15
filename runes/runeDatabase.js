@@ -634,7 +634,7 @@ const RUNE_DATABASE = {
           { name: "Drift", odds: "12.5", chance: 8, type: "BASIC", luck: false, maxLevel: 10, levelScale: 0.296, color: ["#bae6fd", "#60a5fa"] },
           { name: "Frost", odds: "100", chance: 1, type: "BASIC", luck: false, maxLevel: 12, levelScale: 0.292, color: ["#67e8f9", "#0284c7"] },
           { name: "Avalanche", odds: "10k", chance: 0.01, type: "BASIC", maxLevel: 15, levelScale: 0.24, color: ["#93c5fd", "#2563eb", "#1d4ed8"] },
-          { name: "Polar Vortex", odds: "15Qd", chance: 6.6666666666666664e-15, type: "BASIC", levelScale: 0.32, color: ["#e0f2fe", "#38bdf8", "#818cf8", "#38bdf8", "#e0f2fe"] },
+          { name: "Polar Vortex", odds: "15Qd", chance: 6.6666666666666664e-15, maxLevel: 50, type: "BASIC", levelScale: 0.32, color: ["#e0f2fe", "#38bdf8", "#818cf8", "#38bdf8", "#e0f2fe"] },
         ],
       },
       Jingle: {
