@@ -806,8 +806,14 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.9.0",
+    version: "v7.9.1",
     tag: "Current",
+    title: "Header Status Indicator",
+    changes: ["Added session status bar and quick mode toggle in header"],
+  },
+  {
+    version: "v7.9.0",
+    tag: "Update",
     title: "Rune Stats Sync Improvements",
     changes: ["Improved external Rune Stats sync and session handling"],
   },
@@ -6087,6 +6093,55 @@ function initExtendedAccessHook() {
     if (typeof updateChanceCalculator === "function") updateChanceCalculator();
   }
 
+  function lockSession() {
+    runeStatsRuntime.unlockToken = "";
+    runeStatsRuntime.unlockedMaxLevels = null;
+    try {
+      sessionStorage.removeItem(RV_SESSION_TOKEN_KEY);
+      sessionStorage.removeItem(RV_SESSION_MAP_KEY);
+    } catch (e) {}
+    syncHeaderBanner();
+    refreshAllViews();
+  }
+
+  function syncHeaderBanner() {
+    const existing = document.getElementById("nrsHeaderModeBar");
+    if (!runeStatsRuntime.unlockToken) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+
+    const headerInner = document.querySelector("header > div");
+    if (!headerInner) return;
+
+    const bar = document.createElement("div");
+    bar.id = "nrsHeaderModeBar";
+    bar.style.cssText =
+      "display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border-radius:8px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.65);color:#fbbf24;font-size:12px;font-weight:700;letter-spacing:0.01em;";
+
+    const msg = document.createElement("span");
+    msg.textContent = "you are in admin mode!!";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Normal Mode";
+    btn.style.cssText =
+      "padding:2px 8px;border-radius:6px;border:1px solid rgba(245,158,11,0.75);background:#f59e0b;color:#111827;font-size:11px;font-weight:700;cursor:pointer;";
+    btn.addEventListener("click", lockSession);
+
+    bar.appendChild(msg);
+    bar.appendChild(btn);
+
+    if (headerInner.children.length >= 2) {
+      headerInner.insertBefore(bar, headerInner.lastElementChild);
+    } else {
+      headerInner.appendChild(bar);
+    }
+  }
+
+  syncHeaderBanner();
+
   function openAccessPrompt() {
     const existing = document.getElementById("nrsAccessOverlay");
     if (existing) existing.remove();
@@ -6132,14 +6187,8 @@ function initExtendedAccessHook() {
       const lockBtn = box.querySelector("#nrsAccessLockBtn");
       if (lockBtn) {
         lockBtn.addEventListener("click", () => {
-          runeStatsRuntime.unlockToken = "";
-          runeStatsRuntime.unlockedMaxLevels = null;
-          try {
-            sessionStorage.removeItem(RV_SESSION_TOKEN_KEY);
-            sessionStorage.removeItem(RV_SESSION_MAP_KEY);
-          } catch (e) {}
           close();
-          refreshAllViews();
+          lockSession();
         });
       }
       return;
@@ -6188,6 +6237,7 @@ function initExtendedAccessHook() {
             );
           } catch (e) {}
           close();
+          syncHeaderBanner();
           refreshAllViews();
         } catch (err) {
           if (msgEl) {
