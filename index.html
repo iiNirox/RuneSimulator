@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NI Rune &amp; Prism Simulator</title>
+    <title>Index v794</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -259,9 +259,13 @@
           </div>
 
           <!-- Player Stats -->
-          <div class="panel p-2.5 space-y-2" data-box-size-id="player-stats">
+          <div
+            class="panel p-2.5 space-y-2"
+            data-box-size-id="player-stats"
+            data-collapsible-panel="player-stats"
+          >
             <div
-              class="border-b border-[#282b33] pb-1.5 flex items-center justify-center text-center"
+              class="border-b border-[#282b33] pb-1.5 flex items-center justify-between gap-2"
             >
               <h2 class="text-xs font-semibold text-[#d1d5db]">Player Stats</h2>
             </div>
@@ -1336,7 +1340,7 @@
                 <div class="input-shell">
                   <span class="input-wing input-wing-left">
                     <img
-                      src="https://i.imgur.com/kU8AKzO.png"
+                      src="https://images4.imgbox.com/51/f4/jhlMn9pM_o.png"
                       alt="T1 Trial Chest"
                       class="w-5 h-5 object-contain"
                     />
@@ -1361,7 +1365,7 @@
                 <div class="input-shell">
                   <span class="input-wing input-wing-left">
                     <img
-                      src="https://i.imgur.com/kn9tEpd.png"
+                      src="https://images4.imgbox.com/41/82/rSm3eVaG_o.png"
                       alt="T2 Trial Chest"
                       class="w-5 h-5 object-contain"
                     />
@@ -1386,7 +1390,7 @@
                 <div class="input-shell">
                   <span class="input-wing input-wing-left">
                     <img
-                      src="https://i.imgur.com/CTlIlwc.png"
+                      src="https://images4.imgbox.com/07/b4/Tiu4RJub_o.png"
                       alt="T3 Trial Chest"
                       class="w-5 h-5 object-contain"
                     />
@@ -1411,7 +1415,7 @@
                 <div class="input-shell">
                   <span class="input-wing input-wing-left">
                     <img
-                      src="https://i.imgur.com/FmyXXzY.png"
+                      src="https://images4.imgbox.com/1a/27/dkuORXIR_o.png"
                       alt="Normal Chest"
                       class="w-5 h-5 object-contain"
                     />
@@ -1436,7 +1440,7 @@
                 <div class="input-shell">
                   <span class="input-wing input-wing-left">
                     <img
-                      src="https://i.imgur.com/Q8k5wT3.png"
+                      src="https://images4.imgbox.com/7d/0c/GCIVP7s5_o.png"
                       alt="Golden Chest"
                       class="w-5 h-5 object-contain"
                     />
@@ -1461,7 +1465,7 @@
                 <div class="input-shell">
                   <span class="input-wing input-wing-left">
                     <img
-                      src="https://i.imgur.com/vf1z1eP.png"
+                      src="https://images4.imgbox.com/55/db/Nmiu92z4_o.png"
                       alt="Diamond Chest"
                       class="w-5 h-5 object-contain"
                     />
@@ -1882,7 +1886,7 @@
           <span
             id="footerVersionLabel"
             class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] text-[11px] font-mono text-[#d1d5db] select-none"
-            >v7.9.1</span
+            >v7.9.4</span
           >
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"
@@ -1970,6 +1974,43 @@
           </button>
         </div>
         <div id="boxSizeList" class="picker-options-list space-y-1.5 p-3"></div>
+      </div>
+    </div>
+
+    <!-- Panel Help Guide Modal -->
+    <div
+      id="panelHelpModal"
+      class="picker-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="panelHelpTitle"
+    >
+      <div id="panelHelpBackdrop" class="picker-backdrop"></div>
+      <div class="picker-sheet help-guide-sheet">
+        <div class="picker-handle sm:hidden" aria-hidden="true"></div>
+        <div class="picker-header">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="help-modal-badge" aria-hidden="true">?</span>
+            <h3
+              id="panelHelpTitle"
+              class="text-sm font-semibold text-[#f3f4f6] truncate"
+            >
+              Guide
+            </h3>
+          </div>
+          <button
+            id="btnClosePanelHelp"
+            type="button"
+            aria-label="Close guide"
+            class="picker-close-btn"
+          >
+            ✕
+          </button>
+        </div>
+        <div
+          id="panelHelpBody"
+          class="picker-options-list space-y-3 p-3.5 text-left"
+        ></div>
       </div>
     </div>
 

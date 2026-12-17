@@ -1,3 +1,4 @@
+document.title = "NI Rune & Prism Simulator";
 // =========================================================================
 // 1. BIG NUMBER ENGINE & ROBLOX MATH PREFIXES
 // =========================================================================
@@ -806,8 +807,18 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.9.1",
+    version: "v7.9.4",
     tag: "Current",
+    title: "Help Guides, Copies Bar & Imgbox Icons",
+    changes: [
+      "Changed Rune Viewer bar to show copies needed for next level",
+      "Added ? help guides with step-by-step screenshots on 5 panels",
+      "Migrated all 29 Imgur icons to imgbox",
+    ],
+  },
+  {
+    version: "v7.9.1",
+    tag: "Update",
     title: "Header Status Indicator",
     changes: ["Added session status bar and quick mode toggle in header"],
   },
@@ -3087,15 +3098,23 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
   if (lvlTextEl) {
     lvlTextEl.textContent = `LVL ${lvl.toLocaleString("en-US")}`;
   }
+  const isAtMaxLvl = lvl >= maxLvl;
+  const copiesToNextBN = !isAtMaxLvl
+    ? getCopiesForRuneLevel(drop, lvl + 1).minus(
+        getCopiesForRuneLevel(drop, lvl),
+      )
+    : new BigNumber(0);
   if (barTextEl) {
-    barTextEl.textContent = maxInfo.isUnsetMax
-      ? `${lvl.toLocaleString("en-US")} / ???`
-      : lvl >= maxLvl
-        ? "MAX"
-        : `${lvl.toLocaleString("en-US")} / ${maxLvl.toLocaleString("en-US")}`;
+    if (isAtMaxLvl) {
+      barTextEl.textContent = maxInfo.isUnsetMax ? "0/???" : "MAX";
+    } else {
+      barTextEl.textContent = copiesToNextBN.gt(0)
+        ? `0/${formatCopiesExactOrGame(copiesToNextBN)}`
+        : "0/???";
+    }
   }
   if (barFillEl) {
-    const fillRatio = maxInfo.isUnsetMax ? 0 : Math.min(1, lvl / maxLvl);
+    const fillRatio = isAtMaxLvl && !maxInfo.isUnsetMax ? 1 : 0;
     barFillEl.style.setProperty("--rv-fill", String(fillRatio));
   }
 
@@ -4709,7 +4728,7 @@ window.addEventListener("DOMContentLoaded", () => {
   // =====================================================================
   // 9. CHEST ROLLS LOGIC
   // =====================================================================
-  const PRISM_ICON_URL = "https://i.imgur.com/E9u8GSG.png";
+  const PRISM_ICON_URL = "https://images4.imgbox.com/02/4b/lcKSFFNg_o.png";
 
   const CHEST_ITEMS = [
     {
@@ -4744,7 +4763,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "enchant_shards",
       name: "Enchant Shards",
       category: "Enchant Shards",
-      icon: "https://i.imgur.com/5ziBi1k.png",
+      icon: "https://images4.imgbox.com/58/5e/EnTV0J0G_o.png",
       t1Chance: 12,
       t1Amount: 20,
       t1Extra: [{ chance: 1.75, amount: 135 }],
@@ -4769,7 +4788,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "dice",
       name: "Dice",
       category: "Items",
-      icon: "https://i.imgur.com/BghPnKM.png",
+      icon: "https://images4.imgbox.com/0e/8e/bPGqpuLq_o.png",
       t1Chance: 57.75,
       t1Amount: 15,
       t2Chance: 51.25,
@@ -4787,7 +4806,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "golden_dice",
       name: "Golden Dice",
       category: "Items",
-      icon: "https://i.imgur.com/3v5U29p.png",
+      icon: "https://images4.imgbox.com/4c/70/2PGAKBMA_o.png",
       t1Chance: 0.5,
       t1Amount: 1,
       t2Chance: 0.75,
@@ -4805,7 +4824,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "tickets",
       name: "Tickets",
       category: "Items",
-      icon: "https://i.imgur.com/149sN2E.png",
+      icon: "https://images4.imgbox.com/63/f2/Arb1omfg_o.png",
       t1Chance: 0.25,
       t1Amount: 1,
       t2Chance: 0.4,
@@ -4829,7 +4848,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "ancient_fragments",
       name: "Ancient Fragments",
       category: "Items",
-      icon: "https://i.imgur.com/OXVGDaG.png",
+      icon: "https://images4.imgbox.com/9e/5c/Y2CHrxP6_o.png",
       t1Chance: 0.4,
       t1Amount: 1,
       t2Chance: 0.6,
@@ -4847,7 +4866,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "chi",
       name: "Chi",
       category: "Items",
-      icon: "https://i.imgur.com/wfbPVMg.png",
+      icon: "https://images4.imgbox.com/66/33/hWNug0zD_o.png",
       t1Chance: 0,
       t1Amount: 0,
       t2Chance: 0,
@@ -4865,7 +4884,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "card_token",
       name: "Card Token",
       category: "Items",
-      icon: "https://i.imgur.com/8GtCb1g.png",
+      icon: "https://images4.imgbox.com/b5/36/tZWNZsMm_o.png",
       t1Chance: 0,
       t1Amount: 0,
       t2Chance: 0,
@@ -4884,7 +4903,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "extreme_trial_key",
       name: "Extreme Trial Key",
       category: "Items",
-      icon: "https://i.imgur.com/AZu4Fyh.png",
+      icon: "https://images4.imgbox.com/b9/6f/Uet87VUI_o.png",
       t1Chance: 0,
       t1Amount: 0,
       t2Chance: 0,
@@ -4902,7 +4921,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "iron_scythe",
       name: "Iron Scythe",
       category: "T1 Weapon",
-      icon: "https://i.imgur.com/WORUWtr.png",
+      icon: "https://images4.imgbox.com/42/ff/KuBg8eZh_o.png",
       t1Chance: 4,
       t1Amount: 1,
       t2Chance: 0,
@@ -4920,7 +4939,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "gold_scythe",
       name: "Gold Scythe",
       category: "T1 Weapon",
-      icon: "https://i.imgur.com/MHzEcF2.png",
+      icon: "https://images4.imgbox.com/a4/3e/QvbC82tw_o.png",
       t1Chance: 2,
       t1Amount: 1,
       t2Chance: 0,
@@ -4938,7 +4957,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "titanium_scythe",
       name: "Titanium Scythe",
       category: "T1 Weapon",
-      icon: "https://i.imgur.com/IEcfsRb.png",
+      icon: "https://images4.imgbox.com/d8/4c/3og5Jw8P_o.png",
       t1Chance: 0.5,
       t1Amount: 1,
       t2Chance: 0,
@@ -4956,7 +4975,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "emerald_sword",
       name: "Emerald Sword",
       category: "T2 Weapon",
-      icon: "https://i.imgur.com/FAW8jCE.png",
+      icon: "https://images4.imgbox.com/f6/f8/kUtgx3B6_o.png",
       t1Chance: 0,
       t1Amount: 0,
       t2Chance: 5,
@@ -4974,7 +4993,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "titanium_spear",
       name: "Titanium Spear",
       category: "T2 Weapon",
-      icon: "https://i.imgur.com/OsesTb6.png",
+      icon: "https://images4.imgbox.com/b1/2b/9iTE8fR6_o.png",
       t1Chance: 0,
       t1Amount: 0,
       t2Chance: 2,
@@ -4992,7 +5011,7 @@ window.addEventListener("DOMContentLoaded", () => {
       id: "titanium_hammer",
       name: "Titanium Hammer",
       category: "T2 Weapon",
-      icon: "https://i.imgur.com/z5ValAz.png",
+      icon: "https://images4.imgbox.com/46/1a/JZBQq40G_o.png",
       t1Chance: 0,
       t1Amount: 0,
       t2Chance: 1,
@@ -5317,19 +5336,19 @@ window.addEventListener("DOMContentLoaded", () => {
   // 10. EXPEDITION PRISM ESTIMATION LOGIC (1 Roll / Minute)
   // =====================================================================
   const EXPEDITION_REWARD_ICONS = {
-    EnchantToken: "https://i.imgur.com/5ziBi1k.png",
-    "2x Rune Bulk": "https://i.imgur.com/GwkQGCr.png",
-    "2x Rune Speed": "https://i.imgur.com/Nkm88dR.png",
-    "2x Rune Luck": "https://i.imgur.com/fdvT4AP.png",
-    "2x Capsule Luck": "https://i.imgur.com/7maG3MS.png",
-    "2x Drops Luck": "https://i.imgur.com/7gltcjX.png",
-    "2x Expedition Luck": "https://i.imgur.com/DJtBqoD.png",
-    CardToken: "https://i.imgur.com/8GtCb1g.png",
-    "2x Mastery XP": "https://i.imgur.com/Mb2qhzJ.png",
-    ExtremeTrialKey: "https://i.imgur.com/AZu4Fyh.png",
-    Chi: "https://i.imgur.com/wfbPVMg.png",
-    Nectar: "https://i.imgur.com/nIeLRXL.png",
-    BlessingStones: "",
+    EnchantToken: "https://images4.imgbox.com/58/5e/EnTV0J0G_o.png",
+    "2x Rune Bulk": "https://images4.imgbox.com/ff/ee/nmNntds5_o.png",
+    "2x Rune Speed": "https://images4.imgbox.com/cd/ee/l1TDEdbu_o.png",
+    "2x Rune Luck": "https://images4.imgbox.com/4d/f6/YduB1zuZ_o.png",
+    "2x Capsule Luck": "https://images4.imgbox.com/29/4e/YSyvGOWI_o.png",
+    "2x Drops Luck": "https://images4.imgbox.com/40/c9/z2Ts3Rco_o.png",
+    "2x Expedition Luck": "https://images4.imgbox.com/d2/d6/Lwtkam2m_o.png",
+    CardToken: "https://images4.imgbox.com/b5/36/tZWNZsMm_o.png",
+    "2x Mastery XP": "https://images4.imgbox.com/87/dd/VKZjxPP0_o.png",
+    ExtremeTrialKey: "https://images4.imgbox.com/b9/6f/Uet87VUI_o.png",
+    Chi: "https://images4.imgbox.com/66/33/hWNug0zD_o.png",
+    Nectar: "https://images4.imgbox.com/66/8b/Xp5704yI_o.png",
+    BlessingStones: "https://images4.imgbox.com/d1/2e/YgJVacHn_o.png",
   };
 
   const EXPEDITIONS = [
@@ -5918,6 +5937,133 @@ window.addEventListener("DOMContentLoaded", () => {
   // =====================================================================
   // 11. COLLAPSIBLE PANELS (ARROW TOGGLE + LOCALSTORAGE PERSISTENCE)
   // =====================================================================
+  // =====================================================================
+  // 11B. PANEL HELP (?) GUIDES MODAL
+  // =====================================================================
+  const PANEL_HELP_GUIDES = {
+    "player-stats": {
+      title: "Player Stats — Friend Boost (FB)",
+      steps: [
+        {
+          text: "Enter your current in-game <strong>Normal Rune Bulk</strong> and <strong>Rune Speed</strong>, then slide <strong>Current Friend Boost</strong> to match your current in-game Friend Boost %.",
+          img: "https://images4.imgbox.com/0e/3d/HakbmFPN_o.png",
+          alt: "Player Stats with Bulk, Speed, and Current Friend Boost slider set",
+        },
+        {
+          text: "Click <strong>Set</strong> to lock your current Bulk and Friend Boost as your baseline (it will show <strong>Set ✓</strong> along with your Raw RPS and FB Boosted RPS).",
+          img: "https://images4.imgbox.com/5b/79/Wrohs8fe_o.png",
+          alt: "Friend Boost baseline locked with Set checkmark",
+        },
+        {
+          text: "Slide <strong>Current Friend Boost</strong> to any other percentage (for example, <strong>25%</strong>) to see your <strong>FB Boosted RPS</strong> rescale automatically.",
+          img: "https://images4.imgbox.com/62/e8/3OMQYIPn_o.png",
+          alt: "Friend Boost slider moved to 25% showing updated FB Boosted RPS",
+        },
+      ],
+    },
+    "target-level": {
+      title: "Rune Target Level — Level & Copies Modes",
+      steps: [
+        {
+          text: "Pick a rune and stay on <strong>Level</strong> mode to enter your <strong>Current Level</strong> and <strong>Target Level</strong> (or press <strong>MAX</strong> to fill the cap).",
+          img: "https://images4.imgbox.com/34/eb/7qgl7KsK_o.png",
+          alt: "Rune Target Level panel in Level mode",
+        },
+        {
+          text: "Switch to <strong>Copies</strong> mode to calculate directly by copy counts instead of levels (supports shorthand like <code>10K</code>, <code>500M</code>, or <code>2.5Qd</code>).",
+          img: "https://images4.imgbox.com/6e/af/9GTJrgo3_o.png",
+          alt: "Rune Target Level panel in Copies mode",
+        },
+        {
+          text: "Tick <strong>View Rune</strong> to preview the rune card on the right with its stats at your target level and the <strong>0 / next-level copies</strong> bar.",
+          img: "https://images4.imgbox.com/23/66/nPvpQedN_o.png",
+          alt: "Rune Target Level panel with View Rune enabled showing Rookie stats and copies bar",
+        },
+      ],
+    },
+    "chest-estimator": {
+      title: "Chest Estimator",
+      steps: [
+        {
+          text: "Enter how many of each chest type you plan to open, tick <strong>Claimed in Weekend boost</strong> if opening during a weekend event, and press <strong>Open</strong>.",
+          img: "https://images4.imgbox.com/85/af/oWxBHPRk_o.png",
+          alt: "Chest Estimator inputs with Weekend Boost checked",
+        },
+        {
+          text: "Check the <strong>Reward / Expected Total</strong> breakdown below to see your expected Prisms, Enchant Shards, Dice, and other drops across all entered chests.",
+          img: "https://images4.imgbox.com/b6/1c/wKfadNml_o.png",
+          alt: "Chest Estimator expected rewards breakdown",
+        },
+      ],
+    },
+    "rune-sacrifice": {
+      title: "Rune Sacrifice",
+      steps: [
+        {
+          text: "Click the <strong>Sacrifice Rune</strong> selector to choose your rune, enter your <strong>Current Level</strong> and <strong>Wanted Level</strong>, and read the estimated farming time and copies needed below.",
+          img: "https://images4.imgbox.com/79/72/fR30qMYy_o.png",
+          alt: "Rune Sacrifice panel with rune selector, levels, and ETA output",
+        },
+      ],
+    },
+    "passive-prism-income": {
+      title: "Passive Prism Income",
+      steps: [
+        {
+          text: "Enter your farming <strong>Time Duration</strong> (or click a preset), optionally tick <strong>Include Weekend Boost</strong> and set your <strong>Weekend Boost Time</strong> (up to 52h), and read your total <strong>Prism Generated</strong> below.",
+          img: "https://images4.imgbox.com/96/dd/kn2hI4YF_o.png",
+          alt: "Passive Prism Income panel with Time Duration, Weekend Boost, and generated Prism output",
+        },
+      ],
+    },
+  };
+
+  function openPanelHelpModal(key) {
+    const guide = PANEL_HELP_GUIDES[key];
+    const modal = document.getElementById("panelHelpModal");
+    const titleEl = document.getElementById("panelHelpTitle");
+    const bodyEl = document.getElementById("panelHelpBody");
+    if (!guide || !modal || !bodyEl) return;
+
+    if (titleEl) titleEl.textContent = guide.title;
+    const stepsHtml = guide.steps
+      .map(
+        (step, idx) => `
+          <li class="help-step-item">
+            <div class="help-step-header">
+              <span class="help-step-num">${idx + 1}</span>
+              <span class="help-step-text">${step.text}</span>
+            </div>
+            ${
+              step.img
+                ? `<div class="help-step-img-wrap"><img class="help-step-img" src="${step.img}" alt="${step.alt || ""}" loading="lazy" /></div>`
+                : ""
+            }
+          </li>
+        `,
+      )
+      .join("");
+    bodyEl.innerHTML = `<ol class="help-steps-list">${stepsHtml}</ol>`;
+    modal.classList.remove("hidden");
+  }
+
+  function initPanelHelpModal() {
+    const modal = document.getElementById("panelHelpModal");
+    const backdrop = document.getElementById("panelHelpBackdrop");
+    const btnClose = document.getElementById("btnClosePanelHelp");
+    const close = () => {
+      if (modal) modal.classList.add("hidden");
+    };
+    if (btnClose) btnClose.addEventListener("click", close);
+    if (backdrop) backdrop.addEventListener("click", close);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) {
+        close();
+      }
+    });
+  }
+  initPanelHelpModal();
+
   function initCollapsiblePanels() {
     const STORAGE_KEY = "noob_rune_sim_collapsed_panels";
     let savedState = {};
@@ -5946,12 +6092,32 @@ window.addEventListener("DOMContentLoaded", () => {
       // Place toggle cleanly on the right side of the header alongside any existing right-side controls
       const rightGroup = document.createElement("div");
       rightGroup.className = "flex items-center justify-center gap-2 shrink-0";
+      let helpBtn = null;
+      if (PANEL_HELP_GUIDES[key]) {
+        helpBtn = document.createElement("button");
+        helpBtn.type = "button";
+        helpBtn.className = "panel-help-btn";
+        helpBtn.title = `How to use ${PANEL_HELP_GUIDES[key].title}`;
+        helpBtn.setAttribute(
+          "aria-label",
+          `How to use ${PANEL_HELP_GUIDES[key].title}`,
+        );
+        helpBtn.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+        helpBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openPanelHelpModal(key);
+        });
+      }
+
       if (header.children.length >= 2) {
         const lastChild = header.lastElementChild;
         header.replaceChild(rightGroup, lastChild);
         rightGroup.appendChild(lastChild);
+        if (helpBtn) rightGroup.appendChild(helpBtn);
         rightGroup.appendChild(btn);
       } else {
+        if (helpBtn) rightGroup.appendChild(helpBtn);
         rightGroup.appendChild(btn);
         header.appendChild(rightGroup);
       }
