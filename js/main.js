@@ -754,14 +754,15 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.11.0",
+    version: "v7.10.43",
     tag: "Current",
-    title: "Uniform Icons, Factory Toggles & Tree Mark All",
+    title: "Per-Box Size Popovers, Header Brightness & Uniform Icons",
     changes: [
+      "Moved box sizing to per-box header icons with floating slider popovers",
+      "Moved Light Mode brightness slider from footer to header",
       "Added T2 & T3 generation toggles to Factory Calculator",
       "Added Mark All button to Prism UI Upgrade Tree",
-      "Replaced all Expedition reward icons with uniform Textures.zip icons",
-      "Added matching game icons to all Rune & Prism panel titles",
+      "Replaced Expedition reward icons & added matching icons to all panel titles",
     ],
   },
   {
@@ -5803,92 +5804,169 @@ window.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    const btnOpen = document.getElementById("btnBoxSizeModal");
-    const modal = document.getElementById("boxSizeModal");
-    const backdrop = document.getElementById("boxSizeBackdrop");
-    const btnClose = document.getElementById("btnCloseBoxSizeModal");
-    const btnResetAll = document.getElementById("btnResetAllBoxSizes");
-    const listEl = document.getElementById("boxSizeList");
+    // Create single shared floating slider popover (fixed on body so box zoom never distorts it)
+    const popover = document.createElement("div");
+    popover.id = "boxSizePopover";
+    popover.className = "box-size-popover hidden";
+    popover.setAttribute("role", "dialog");
+    popover.setAttribute("aria-label", "Resize box");
+    popover.innerHTML = `
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <span id="boxSizePopoverTitle" class="text-[11px] font-semibold text-[#e5e7eb] truncate"></span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="boxSizePopoverVal" class="text-[11px] font-mono font-semibold text-amber-400 w-9 text-right tabular-nums">100%</span>
+          <button id="boxSizePopoverReset" type="button" class="px-1.5 py-0.5 rounded text-[10px] font-mono btn-secondary cursor-pointer" title="Reset to 100%">100%</button>
+        </div>
+      </div>
+      <input
+        id="boxSizePopoverSlider"
+        type="range"
+        min="10"
+        max="200"
+        step="5"
+        value="100"
+        class="w-full accent-amber-500 cursor-pointer"
+      />
+    `;
+    document.body.appendChild(popover);
 
-    const renderList = () => {
-      if (!listEl) return;
-      listEl.innerHTML = BOX_DEFS.map((def) => {
-        const pct = savedSizes[def.id] != null ? savedSizes[def.id] : 100;
-        return `
-          <div class="subpanel p-2.5 flex flex-col gap-1.5" style="flex-shrink: 0;">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-semibold text-[#e5e7eb]">${def.label}</span>
-              <div class="flex items-center gap-1.5">
-                <span data-box-size-val="${def.id}" class="text-[11px] font-mono font-semibold text-amber-400 w-10 text-right tabular-nums">${pct}%</span>
-                <button type="button" data-box-size-reset="${def.id}" class="px-1.5 py-0.5 rounded text-[10px] font-mono btn-secondary cursor-pointer" title="Reset to 100%">100%</button>
-              </div>
-            </div>
-            <input
-              type="range"
-              min="10"
-              max="200"
-              step="5"
-              value="${pct}"
-              data-box-size-slider="${def.id}"
-              class="w-full accent-amber-500 cursor-pointer"
-            />
-          </div>
-        `;
-      }).join("");
+    const popTitle = popover.querySelector("#boxSizePopoverTitle");
+    const popVal = popover.querySelector("#boxSizePopoverVal");
+    const popReset = popover.querySelector("#boxSizePopoverReset");
+    const popSlider = popover.querySelector("#boxSizePopoverSlider");
 
-      listEl.querySelectorAll("[data-box-size-slider]").forEach((slider) => {
-        slider.addEventListener("input", () => {
-          const id = slider.getAttribute("data-box-size-slider");
-          const def = BOX_DEFS.find((d) => d.id === id);
-          if (!def) return;
-          const pct = parseInt(slider.value, 10) || 100;
-          applyBoxSize(def, pct);
-          const lbl = listEl.querySelector(`[data-box-size-val="${id}"]`);
-          if (lbl) lbl.textContent = `${pct}%`;
-          saveSizes();
-        });
-      });
+    let activeDef = null;
+    let activeBtn = null;
+    const btnById = new Map();
 
-      listEl.querySelectorAll("[data-box-size-reset]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const id = btn.getAttribute("data-box-size-reset");
-          const def = BOX_DEFS.find((d) => d.id === id);
-          if (!def) return;
-          applyBoxSize(def, 100);
-          const slider = listEl.querySelector(`[data-box-size-slider="${id}"]`);
-          if (slider) slider.value = "100";
-          const lbl = listEl.querySelector(`[data-box-size-val="${id}"]`);
-          if (lbl) lbl.textContent = "100%";
-          saveSizes();
-        });
-      });
+    const syncBtnIndicator = (id) => {
+      const btn = btnById.get(id);
+      if (!btn) return;
+      const pct = savedSizes[id] != null ? savedSizes[id] : 100;
+      btn.classList.toggle("is-scaled", pct !== 100);
+      btn.title = `Resize (${pct}%)`;
     };
 
-    renderList();
-
-    const openModal = () => {
-      if (!modal) return;
-      renderList();
-      modal.classList.remove("hidden");
-    };
-    const closeModal = () => {
-      if (!modal) return;
-      modal.classList.add("hidden");
+    const closePopover = () => {
+      popover.classList.add("hidden");
+      if (activeBtn) activeBtn.classList.remove("is-open");
+      activeDef = null;
+      activeBtn = null;
     };
 
-    if (btnOpen) btnOpen.addEventListener("click", openModal);
-    if (btnClose) btnClose.addEventListener("click", closeModal);
-    if (backdrop) backdrop.addEventListener("click", closeModal);
-    if (btnResetAll) {
-      btnResetAll.addEventListener("click", () => {
-        BOX_DEFS.forEach((def) => applyBoxSize(def, 100));
+    const positionPopoverAbove = (btn) => {
+      const rect = btn.getBoundingClientRect();
+      const pw = popover.offsetWidth || 220;
+      const ph = popover.offsetHeight || 74;
+      let left = rect.left + rect.width / 2 - pw / 2;
+      left = Math.max(8, Math.min(window.innerWidth - pw - 8, left));
+      let top = rect.top - ph - 8;
+      if (top < 8) {
+        top = Math.min(window.innerHeight - ph - 8, rect.bottom + 8);
+      }
+      popover.style.left = `${Math.round(left)}px`;
+      popover.style.top = `${Math.round(top)}px`;
+    };
+
+    const openPopoverFor = (def, btn) => {
+      if (
+        activeDef &&
+        activeDef.id === def.id &&
+        !popover.classList.contains("hidden")
+      ) {
+        closePopover();
+        return;
+      }
+      if (activeBtn) activeBtn.classList.remove("is-open");
+      activeDef = def;
+      activeBtn = btn;
+      btn.classList.add("is-open");
+
+      const pct = savedSizes[def.id] != null ? savedSizes[def.id] : 100;
+      if (popTitle)
+        popTitle.textContent = def.label.replace(/\s*\((?:Prism|Other)\)$/, "");
+      if (popVal) popVal.textContent = `${pct}%`;
+      if (popSlider) popSlider.value = String(pct);
+
+      popover.classList.remove("hidden");
+      positionPopoverAbove(btn);
+    };
+
+    if (popSlider) {
+      popSlider.addEventListener("input", () => {
+        if (!activeDef) return;
+        const pct = parseInt(popSlider.value, 10) || 100;
+        applyBoxSize(activeDef, pct);
+        if (popVal) popVal.textContent = `${pct}%`;
+        syncBtnIndicator(activeDef.id);
         saveSizes();
-        renderList();
       });
     }
+
+    if (popReset) {
+      popReset.addEventListener("click", () => {
+        if (!activeDef) return;
+        applyBoxSize(activeDef, 100);
+        if (popSlider) popSlider.value = "100";
+        if (popVal) popVal.textContent = "100%";
+        syncBtnIndicator(activeDef.id);
+        saveSizes();
+      });
+    }
+
+    // Inject a compact size icon button into each box's header bar
+    BOX_DEFS.forEach((def) => {
+      const panel = document.querySelector(def.selector);
+      if (!panel) return;
+      const header = panel.firstElementChild;
+      if (!header) return;
+
+      const sizeBtn = document.createElement("button");
+      sizeBtn.type = "button";
+      sizeBtn.className = "panel-size-btn";
+      sizeBtn.setAttribute("aria-label", `Resize ${def.label}`);
+      sizeBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
+      sizeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openPopoverFor(def, sizeBtn);
+      });
+
+      const collapseBtn = header.querySelector(".panel-collapse-btn");
+      if (collapseBtn && collapseBtn.parentElement) {
+        collapseBtn.parentElement.insertBefore(sizeBtn, collapseBtn);
+      } else if (header.classList.contains("justify-center")) {
+        header.style.position = "relative";
+        sizeBtn.style.position = "absolute";
+        sizeBtn.style.right = "0";
+        sizeBtn.style.top = "50%";
+        sizeBtn.style.transform = "translateY(-50%)";
+        header.appendChild(sizeBtn);
+      } else {
+        header.appendChild(sizeBtn);
+      }
+
+      btnById.set(def.id, sizeBtn);
+      syncBtnIndicator(def.id);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (popover.classList.contains("hidden")) return;
+      if (popover.contains(e.target)) return;
+      if (e.target.closest && e.target.closest(".panel-size-btn")) return;
+      closePopover();
+    });
+
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) {
-        closeModal();
+      if (e.key === "Escape" && !popover.classList.contains("hidden")) {
+        closePopover();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (!popover.classList.contains("hidden") && activeBtn) {
+        positionPopoverAbove(activeBtn);
       }
     });
   }
