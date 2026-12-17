@@ -1347,100 +1347,190 @@ function getRuneLevelFromCopies(drop, copiesBN) {
   return Math.min(lvl, maxLvl);
 }
 
-// =========================================================================
-// RUNE VIEWER — LOCAL STATS LOOKUP & UNSET MAX-LEVEL RULE
-// =========================================================================
-// Rune boost stats are loaded from local runes/runeStatsDatabase.js (window.RUNE_STATS_DATA).
-// Max levels are controlled exclusively in runes/runeDatabase.js.
+const RUNE_STATS_API = {
+  endpoint: "https://rune-stats-api.niroxed.workers.dev",
+  turnstileSiteKey: "0x4AAAAAAG01qc7yotFQ3x54",
+};
 
-const UNSET_MAX_PRIORITY_CURRENCIES = new Set([
-  "runebulk",
-  "runeluck",
-  "prism",
-]);
+const rvStatCache = new Map(); // "pack::rune::level" -> { boosts, colors, unsetCapLevel }
+const rvUnsetCapCache = new Map(); // "pack::rune" -> number
+let rvSessionToken = null;
+let rvSessionExp = 0;
+let rvSessionPromise = null;
+let rvTurnstileWidgetId = null;
+let rvTurnstileResolve = null;
+let rvTurnstileReject = null;
+let rvActiveRequestId = 0;
+let rvFetchDebounceTimer = null;
 
-function getBoostCapLevel(boost) {
-  if (!Array.isArray(boost)) return null;
-  const per = Number(boost[2]);
-  const cap = boost[3] != null ? Number(boost[3]) : null;
-  if (!(per > 0) || !(cap > 0) || !isFinite(cap)) return null;
-  return Math.max(1, Math.ceil(cap / per - 1e-9));
+function isTurnstileConfigured() {
+  return (
+    Boolean(RUNE_STATS_API.endpoint) &&
+    Boolean(RUNE_STATS_API.turnstileSiteKey) &&
+    RUNE_STATS_API.turnstileSiteKey !== "PASTE_YOUR_TURNSTILE_SITE_KEY_HERE"
+  );
 }
 
-function findInRuneStatsDataset(dataset, packName, dropName) {
-  if (!dataset || !dataset.runes || typeof dataset.runes !== "object") {
-    return null;
-  }
-  const packAliases = {
-    awakened: "awakend",
-    awakend: "awakened",
-    colosseum: "colloseum",
-    colloseum: "colosseum",
-    atlantis: "altantis",
-  };
-  const dropAliases = {
-    expliot: "exploit",
-    exploit: "expliot",
-  };
-
-  const targetPackNorm = normalizeLookupKey(packName);
-  const targetDropNorm = normalizeLookupKey(dropName);
-
-  let packEntry = dataset.runes[packName] || null;
-  if (!packEntry) {
-    const altPack = packAliases[targetPackNorm];
-    for (const [k, v] of Object.entries(dataset.runes)) {
-      const kn = normalizeLookupKey(k);
-      if (kn === targetPackNorm || (altPack && kn === altPack)) {
-        packEntry = v;
-        break;
-      }
+function waitForTurnstileReady(timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    if (window.turnstile && typeof window.turnstile.render === "function") {
+      resolve(window.turnstile);
+      return;
     }
-  }
-  if (!packEntry || !packEntry.rarities) return null;
-
-  let rarityEntry = packEntry.rarities[dropName] || null;
-  if (!rarityEntry) {
-    const altDrop = dropAliases[targetDropNorm];
-    for (const [k, v] of Object.entries(packEntry.rarities)) {
-      const kn = normalizeLookupKey(k);
-      if (kn === targetDropNorm || (altDrop && kn === altDrop)) {
-        rarityEntry = v;
-        break;
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (window.turnstile && typeof window.turnstile.render === "function") {
+        clearInterval(timer);
+        resolve(window.turnstile);
+      } else if (Date.now() - start >= timeoutMs) {
+        clearInterval(timer);
+        reject(new Error("Turnstile script timed out"));
       }
-    }
-  }
-  if (!rarityEntry) return null;
-  return {
-    boosts: Array.isArray(rarityEntry.boosts) ? rarityEntry.boosts : [],
-    colors: dataset.colors || null,
-  };
+    }, 100);
+  });
 }
 
-function getRuneStatsEntry(packName, drop) {
-  if (!drop) return null;
-  if (Array.isArray(drop.boosts)) {
-    return {
-      boosts: drop.boosts,
-      colors: null,
-    };
+async function getTurnstileToken() {
+  const ts = await waitForTurnstileReady();
+  let mount = document.getElementById("rvTurnstileMount");
+  if (!mount) {
+    mount = document.createElement("div");
+    mount.id = "rvTurnstileMount";
+    mount.style.cssText =
+      "position:fixed;bottom:0;right:0;opacity:0;pointer-events:none;z-index:-1;";
+    document.body.appendChild(mount);
   }
-  const dataset =
-    (typeof window !== "undefined" && window.RUNE_STATS_DATA) || null;
-  if (dataset) {
-    return findInRuneStatsDataset(dataset, packName, drop.name);
+
+  return new Promise((resolve, reject) => {
+    rvTurnstileResolve = resolve;
+    rvTurnstileReject = reject;
+
+    if (rvTurnstileWidgetId == null) {
+      rvTurnstileWidgetId = ts.render(mount, {
+        sitekey: RUNE_STATS_API.turnstileSiteKey,
+        execution: "execute",
+        appearance: "interaction-only",
+        callback: (token) => {
+          const r = rvTurnstileResolve;
+          rvTurnstileResolve = null;
+          rvTurnstileReject = null;
+          if (r) r(token);
+        },
+        "error-callback": () => {
+          const rej = rvTurnstileReject;
+          rvTurnstileResolve = null;
+          rvTurnstileReject = null;
+          if (rej) rej(new Error("Turnstile verification failed"));
+        },
+        "expired-callback": () => {
+          const rej = rvTurnstileReject;
+          rvTurnstileResolve = null;
+          rvTurnstileReject = null;
+          if (rej) rej(new Error("Turnstile token expired"));
+        },
+      });
+    } else {
+      ts.reset(rvTurnstileWidgetId);
+    }
+
+    ts.execute(rvTurnstileWidgetId);
+  });
+}
+
+async function ensureRuneStatsSession(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && rvSessionToken && now < rvSessionExp - 30_000) {
+    return rvSessionToken;
   }
-  return null;
+  if (rvSessionPromise) return rvSessionPromise;
+
+  rvSessionPromise = (async () => {
+    try {
+      const turnstileToken = await getTurnstileToken();
+      const base = RUNE_STATS_API.endpoint.replace(/\/+$/, "");
+      const res = await fetch(`${base}/session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ turnstileToken }),
+      });
+      if (!res.ok) {
+        throw new Error(`Session error (${res.status})`);
+      }
+      const data = await res.json();
+      if (!data || !data.token) {
+        throw new Error("Invalid session response");
+      }
+      rvSessionToken = data.token;
+      rvSessionExp = Date.now() + (Number(data.expiresIn) || 900) * 1000;
+      return rvSessionToken;
+    } finally {
+      rvSessionPromise = null;
+    }
+  })();
+
+  return rvSessionPromise;
+}
+
+async function fetchCalculatedRuneStats(packName, dropName, level) {
+  const lvl = Math.max(1, Math.floor(Number(level) || 1));
+  const cacheKey = `${packName}::${dropName}::${lvl}`;
+  if (rvStatCache.has(cacheKey)) {
+    return rvStatCache.get(cacheKey);
+  }
+
+  const base = RUNE_STATS_API.endpoint.replace(/\/+$/, "");
+  let token = await ensureRuneStatsSession(false);
+
+  const doPost = async (tok) =>
+    fetch(`${base}/stat`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Sim-Session": tok,
+      },
+      body: JSON.stringify({ pack: packName, rune: dropName, level: lvl }),
+    });
+
+  let res = await doPost(token);
+  if (res.status === 401) {
+    token = await ensureRuneStatsSession(true);
+    res = await doPost(token);
+  }
+
+  if (res.status === 429) {
+    throw new Error("Too many requests — slow down a moment.");
+  }
+  if (!res.ok) {
+    throw new Error(`Stats request failed (${res.status})`);
+  }
+
+  const data = await res.json();
+  const result = {
+    boosts: Array.isArray(data && data.boosts) ? data.boosts : [],
+    colors: (data && data.colors) || {},
+    unsetCapLevel:
+      data &&
+      Number.isFinite(Number(data.unsetCapLevel)) &&
+      Number(data.unsetCapLevel) > 0
+        ? Math.floor(Number(data.unsetCapLevel))
+        : null,
+  };
+
+  rvStatCache.set(cacheKey, result);
+  if (result.unsetCapLevel != null) {
+    rvUnsetCapCache.set(`${packName}::${dropName}`, result.unsetCapLevel);
+  }
+  return result;
 }
 
 /**
  * Rule for all current and future runes:
- * If a rune's maxLevel has NOT been set (null/undefined/<=0 or maxHidden),
- * only allow/show levels from 1 up to whichever stat maxes LAST among
- * "Rune Bulk", "Rune Luck", or "Prism".
+ * Max levels are controlled exclusively in runes/runeDatabase.js.
+ * If a rune's maxLevel is unset or "???", honor currmax if provided,
+ * otherwise fall back to the Worker-computed unsetCapLevel (highest cap
+ * among Rune Bulk / Rune Luck / Prism) once loaded, or 1.
  */
-function getEffectiveRuneMaxLevel(drop, statsInfo) {
-  const info = statsInfo || getRuneStatsEntry(state.pack, drop);
+function getEffectiveRuneMaxLevel(drop) {
   const isUnknownMax =
     drop && typeof drop.maxLevel === "string" && drop.maxLevel.trim() === "???";
   const rawMax =
@@ -1460,8 +1550,6 @@ function getEffectiveRuneMaxLevel(drop, statsInfo) {
     };
   }
 
-  // If maxLevel is unset or "???", honor currmax (highest level reached by players)
-  // while keeping isUnsetMax: true so uncapped stats don't falsely show [MAX]
   const rawCurrMax =
     drop &&
     (drop.currmax != null
@@ -1478,29 +1566,15 @@ function getEffectiveRuneMaxLevel(drop, statsInfo) {
     };
   }
 
-  const boosts =
-    (info && Array.isArray(info.boosts) && info.boosts) ||
-    (drop && Array.isArray(drop.boosts) && drop.boosts) ||
-    [];
-
-  let lastCapLvl = 0;
-  let lastCapCur = null;
-  boosts.forEach((b) => {
-    const normCur = normalizeLookupKey(b && b[0]);
-    if (!UNSET_MAX_PRIORITY_CURRENCIES.has(normCur)) return;
-    const capLvl = getBoostCapLevel(b);
-    if (capLvl != null && capLvl > lastCapLvl) {
-      lastCapLvl = capLvl;
-      lastCapCur = b[0];
-    }
-  });
-
-  if (lastCapLvl > 0) {
+  const cachedCap = drop
+    ? rvUnsetCapCache.get(`${state.pack}::${drop.name}`)
+    : null;
+  if (cachedCap && cachedCap > 0) {
     return {
-      maxLevel: lastCapLvl,
+      maxLevel: cachedCap,
       isUnsetMax: true,
       currMax: null,
-      derivedFrom: lastCapCur,
+      derivedFrom: "serverCap",
     };
   }
 
@@ -1547,47 +1621,6 @@ function buildRuneCardBgGradient(drop) {
   return "linear-gradient(180deg, #4f4f4f, #343434)";
 }
 
-function formatRuneViewerBoost(boost, level) {
-  const cur = boost[0];
-  const op = boost[1];
-  const per = Number(boost[2]);
-  const cap = boost[3] != null ? Number(boost[3]) : null;
-  const lvl = Math.max(1, Math.floor(Number(level) || 1));
-
-  let rawVal = lvl * per;
-  const capped = cap != null && isFinite(cap) && rawVal >= cap;
-  if (capped) rawVal = cap;
-
-  let text;
-  if (op === "x") {
-    const mult = 1 + rawVal;
-    if (rawVal > 0 && rawVal < 0.01 && isFinite(rawVal)) {
-      const d = Math.min(Math.max(Math.ceil(-Math.log10(rawVal)) + 1, 2), 4);
-      text = "x" + mult.toFixed(d).replace(/0+$/, "").replace(/\.$/, "");
-    } else if (mult < 1000) {
-      text = "x" + mult.toFixed(2).replace(/\.?0+$/, "");
-    } else {
-      text = "x" + formatGameNumber(new BigNumber(mult), 2);
-    }
-  } else if (op === "+") {
-    if (rawVal > 0 && rawVal < 0.01 && isFinite(rawVal)) {
-      const d = Math.min(Math.max(Math.ceil(-Math.log10(rawVal)) + 1, 2), 4);
-      text = "+" + rawVal.toFixed(d).replace(/0+$/, "").replace(/\.$/, "");
-    } else if (rawVal < 1000) {
-      text = "+" + rawVal.toFixed(2).replace(/\.?0+$/, "");
-    } else {
-      text = "+" + formatGameNumber(new BigNumber(rawVal), 2);
-    }
-  } else {
-    text =
-      rawVal < 1000
-        ? rawVal.toFixed(2).replace(/\.?0+$/, "")
-        : formatGameNumber(new BigNumber(rawVal), 2);
-  }
-
-  return { cur, op, text, capped };
-}
-
 function fitRuneViewerCard(cardEl) {
   if (!cardEl) return;
   const innerEl = cardEl.querySelector(".rune-viewer-inner");
@@ -1604,13 +1637,10 @@ function fitRuneViewerCard(cardEl) {
     : [];
 
   if (items.length > 0 && boostsEl) {
-    // Match the exact horizontal width of the level bar
     const barW = barEl ? barEl.clientWidth : innerEl.clientWidth - 22;
     const targetW = Math.max(80, barW - 4);
 
-    // Compute vertical budget available for the stat list below the level bar
     const innerStyle = window.getComputedStyle(innerEl);
-    const padTop = parseFloat(innerStyle.paddingTop) || 12;
     const padBot = parseFloat(innerStyle.paddingBottom) || 12;
     const boostsRect = boostsEl.getBoundingClientRect();
     const innerRect = innerEl.getBoundingClientRect();
@@ -1625,7 +1655,6 @@ function fitRuneViewerCard(cardEl) {
     const maxFontByH = Math.min(44, Math.max(9.5, perRowH / 1.18));
     const refSize = 24;
 
-    // Fit each stat line individually to 1 line as wide as the level bar (up to maxFontByH)
     items.forEach((li) => {
       const lineEl = li.querySelector(".rune-viewer-boost-line") || li;
       li.style.fontSize = `${refSize}px`;
@@ -1638,7 +1667,6 @@ function fitRuneViewerCard(cardEl) {
       nextSize = Math.max(8.5, Math.floor(nextSize * 10) / 10);
       li.style.fontSize = `${nextSize}px`;
 
-      // Fine-tune if text-stroke or font hinting still nudges past bar width
       const afterW = lineEl.scrollWidth || lineEl.getBoundingClientRect().width;
       if (afterW > targetW && nextSize > 8.5) {
         const adjusted = Math.max(
@@ -1650,7 +1678,6 @@ function fitRuneViewerCard(cardEl) {
     });
   }
 
-  // Final vertical guard in case header + stats still overflow card height
   let fit = 1;
   while (innerEl.scrollHeight > maxH && fit > 0.65) {
     fit = Math.round((fit - 0.03) * 100) / 100;
@@ -1662,6 +1689,63 @@ function fitRuneViewerCard(cardEl) {
       }
     });
   }
+}
+
+function applyRuneViewerBoostsDom(
+  cardEl,
+  boostsEl,
+  statusEl,
+  statsResult,
+  lvl,
+  maxLvl,
+  maxInfo,
+) {
+  const boosts =
+    statsResult && Array.isArray(statsResult.boosts) ? statsResult.boosts : [];
+  const curColorMap = (statsResult && statsResult.colors) || {};
+
+  const nStats = boosts.length;
+  const boostGap = nStats >= 7 ? "2px" : nStats >= 5 ? "3px" : "4.5px";
+  const padY = nStats >= 7 ? "9px" : nStats >= 5 ? "11px" : "14px";
+  cardEl.style.setProperty("--rv-boost-base", "1rem");
+  cardEl.style.setProperty("--rv-gap", boostGap);
+  cardEl.style.setProperty("--rv-pad-y", padY);
+
+  if (boostsEl) {
+    if (boosts.length > 0) {
+      boostsEl.innerHTML = boosts
+        .map((row) => {
+          const done =
+            Boolean(row.capped) || (!maxInfo.isUnsetMax && lvl >= maxLvl);
+          const normCur = normalizeLookupKey(row.cur);
+          const stopStr =
+            curColorMap[row.cur] ||
+            DEFAULT_CURRENCY_COLORS[normCur] ||
+            "ffffff,d1d5db";
+          const curSpan = buildRuneViewerGtext(
+            formatRuneCurrencyLabel(row.cur),
+            stopStr,
+          );
+          const maxTag = done ? '<i class="rune-viewer-max-tag">[MAX]</i>' : "";
+          return `<li class="rune-viewer-boost"><span class="rune-viewer-boost-line">${escapeHtmlText(row.text)} ${curSpan}${maxTag}</span></li>`;
+        })
+        .join("");
+    } else {
+      boostsEl.innerHTML = "";
+    }
+  }
+
+  if (statusEl) {
+    if (boosts.length === 0) {
+      statusEl.textContent = "No stat data available for this rune.";
+      statusEl.classList.remove("hidden");
+    } else {
+      statusEl.textContent = "";
+      statusEl.classList.add("hidden");
+    }
+  }
+
+  fitRuneViewerCard(cardEl);
 }
 
 function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
@@ -1688,8 +1772,7 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
   outputRow.classList.add("has-rune-viewer");
   viewerWrap.classList.remove("hidden");
 
-  const statsInfo = getRuneStatsEntry(state.pack, drop);
-  const maxInfo = effectiveMaxInfo || getEffectiveRuneMaxLevel(drop, statsInfo);
+  const maxInfo = effectiveMaxInfo || getEffectiveRuneMaxLevel(drop);
   const maxLvl = maxInfo.maxLevel || 1;
   const lvl = Math.max(
     1,
@@ -1735,55 +1818,80 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
     barFillEl.style.setProperty("--rv-fill", String(fillRatio));
   }
 
-  const boosts =
-    statsInfo && Array.isArray(statsInfo.boosts) ? statsInfo.boosts : [];
-  const curColorMap =
-    (statsInfo && statsInfo.colors && statsInfo.colors.cur) || {};
+  const packName = state.pack;
+  const dropName = drop.name;
+  const cacheKey = `${packName}::${dropName}::${lvl}`;
 
-  // Scale card vertical padding and gap gently based on stat count; fitRuneViewerCard sizes each 1-line stat to match the level bar
-  const nStats = boosts.length;
-  const boostGap = nStats >= 7 ? "2px" : nStats >= 5 ? "3px" : "4.5px";
-  const padY = nStats >= 7 ? "9px" : nStats >= 5 ? "11px" : "14px";
-  cardEl.style.setProperty("--rv-boost-base", "1rem");
-  cardEl.style.setProperty("--rv-gap", boostGap);
-  cardEl.style.setProperty("--rv-pad-y", padY);
-
-  if (boostsEl) {
-    if (boosts.length > 0) {
-      boostsEl.innerHTML = boosts
-        .map((b) => {
-          const formatted = formatRuneViewerBoost(b, lvl);
-          const done =
-            formatted.capped || (!maxInfo.isUnsetMax && lvl >= maxLvl);
-          const normCur = normalizeLookupKey(formatted.cur);
-          const stopStr =
-            curColorMap[formatted.cur] ||
-            DEFAULT_CURRENCY_COLORS[normCur] ||
-            "ffffff,d1d5db";
-          const curSpan = buildRuneViewerGtext(
-            formatRuneCurrencyLabel(formatted.cur),
-            stopStr,
-          );
-          const maxTag = done ? '<i class="rune-viewer-max-tag">[MAX]</i>' : "";
-          return `<li class="rune-viewer-boost"><span class="rune-viewer-boost-line">${escapeHtmlText(formatted.text)} ${curSpan}${maxTag}</span></li>`;
-        })
-        .join("");
-    } else {
-      boostsEl.innerHTML = "";
-    }
+  if (rvStatCache.has(cacheKey)) {
+    applyRuneViewerBoostsDom(
+      cardEl,
+      boostsEl,
+      statusEl,
+      rvStatCache.get(cacheKey),
+      lvl,
+      maxLvl,
+      maxInfo,
+    );
+    return;
   }
 
-  if (statusEl) {
-    if (boosts.length === 0) {
-      statusEl.textContent = "No stat data available for this rune.";
+  if (!isTurnstileConfigured()) {
+    if (boostsEl) boostsEl.innerHTML = "";
+    if (statusEl) {
+      statusEl.textContent = "Rune stats API not configured yet.";
       statusEl.classList.remove("hidden");
-    } else {
-      statusEl.textContent = "";
-      statusEl.classList.add("hidden");
     }
+    fitRuneViewerCard(cardEl);
+    return;
   }
 
+  if (boostsEl) boostsEl.innerHTML = "";
+  if (statusEl) {
+    statusEl.textContent = "Loading stats...";
+    statusEl.classList.remove("hidden");
+  }
   fitRuneViewerCard(cardEl);
+
+  const reqId = ++rvActiveRequestId;
+  if (rvFetchDebounceTimer) clearTimeout(rvFetchDebounceTimer);
+
+  rvFetchDebounceTimer = setTimeout(async () => {
+    try {
+      const prevCap = rvUnsetCapCache.get(`${packName}::${dropName}`) || null;
+      const result = await fetchCalculatedRuneStats(packName, dropName, lvl);
+      if (reqId !== rvActiveRequestId) return;
+
+      // If this rune had an unset max and we just learned its server cap, refresh calculator bounds
+      if (
+        maxInfo.isUnsetMax &&
+        !maxInfo.currMax &&
+        result.unsetCapLevel &&
+        result.unsetCapLevel !== prevCap
+      ) {
+        updateChanceCalculator();
+        return;
+      }
+
+      applyRuneViewerBoostsDom(
+        cardEl,
+        boostsEl,
+        statusEl,
+        result,
+        lvl,
+        maxLvl,
+        maxInfo,
+      );
+    } catch (err) {
+      if (reqId !== rvActiveRequestId) return;
+      if (boostsEl) boostsEl.innerHTML = "";
+      if (statusEl) {
+        statusEl.textContent =
+          (err && err.message) || "Rune stats unavailable.";
+        statusEl.classList.remove("hidden");
+      }
+      fitRuneViewerCard(cardEl);
+    }
+  }, 120);
 }
 
 function getOrderedDropsForPack(packObj) {

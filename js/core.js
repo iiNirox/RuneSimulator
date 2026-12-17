@@ -758,8 +758,17 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.10.45",
+    version: "v7.10.46",
     tag: "Current",
+    title: "Locked Worker Rune Stats (Turnstile + POST-only)",
+    changes: [
+      "Moved rune stats to POST-only Cloudflare Worker with Turnstile verification",
+      "Removed public runeStatsDatabase.js from GitHub Pages",
+    ],
+  },
+  {
+    version: "v7.10.45",
+    tag: "Update",
     title: "Modular JS Split (Core, Runes, Prism)",
     changes: [
       "Split main.js into js/core.js, js/runes.js, and js/prism.js for cleaner maintenance",
