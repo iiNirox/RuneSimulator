@@ -662,6 +662,16 @@
       });
     }
 
+    const btnMarkAll = document.getElementById("btnTreeMarkAll");
+    if (btnMarkAll) {
+      btnMarkAll.addEventListener("click", () => {
+        treeNodes.forEach((n) => treeState.ownedSet.add(n.id));
+        saveOwnedTree();
+        updateTreeSummaryBar();
+        renderTree();
+      });
+    }
+
     const btnZoomIn = document.getElementById("btnTreeZoomIn");
     const btnZoomOut = document.getElementById("btnTreeZoomOut");
     const btnFit = document.getElementById("btnTreeFitAll");
@@ -968,16 +978,35 @@
   });
 
   function updateFactoryCalculator() {
-    const rate = Math.max(0, parseInputNum(document.getElementById("factoryRateInput")?.value, 0));
+    const rate = Math.max(
+      0,
+      parseInputNum(document.getElementById("factoryRateInput")?.value, 0),
+    );
+    const t2On =
+      document.getElementById("factoryGenT2Toggle")?.checked !== false ? 1 : 0;
+    const t3On =
+      document.getElementById("factoryGenT3Toggle")?.checked !== false ? 1 : 0;
 
-    // T1, T2, and T3 are all generated simultaneously at `rate` /s each, merging 5-to-1 upward:
+    const modeNoteEl = document.getElementById("factoryGenModeNote");
+    if (modeNoteEl) {
+      if (t2On && t3On) modeNoteEl.textContent = "Generates T1, T2 & T3 simultaneously";
+      else if (t2On) modeNoteEl.textContent = "Generates T1 & T2 simultaneously";
+      else if (t3On) modeNoteEl.textContent = "Generates T1 & T3 simultaneously";
+      else modeNoteEl.textContent = "Generates T1 only (merges upward)";
+    }
+
+    // Active generators run simultaneously at `rate` /s each, merging 5-to-1 upward:
     // - T1 eff supply: rate (1x T1-eq/s)
-    // - T2 eff supply: rate + rate/5 = 1.2 * rate T2/s (6 * rate T1-eq/s)
-    // - T3..T8 eff supply: 1 + 5 + 25 = 31 * rate T1-eq/s (1.24 * rate T3-eq/s)
-    const needT1EqByTier = FACTORY_TIER_META.map((m, idx) => m.maxN * Math.pow(MERGE_COUNT, idx));
+    // - T2 eff supply: (1 + 5*t2On) * rate T1-eq/s
+    // - T3..T8 eff supply: (1 + 5*t2On + 25*t3On) * rate T1-eq/s
+    const needT1EqByTier = FACTORY_TIER_META.map(
+      (m, idx) => m.maxN * Math.pow(MERGE_COUNT, idx),
+    );
     const totalT1Eq = needT1EqByTier.reduce((a, b) => a + b, 0);
     const totalT3Eq = totalT1Eq / 25;
-    const effRateAll = 31 * rate;
+    const multT2 = 1 + 5 * t2On;
+    const multAll = 1 + 5 * t2On + 25 * t3On;
+    const effRateAll = multAll * rate;
     const totalSec = effRateAll > 0 ? totalT1Eq / effRateAll : Infinity;
 
     const perTierRows = FACTORY_TIER_META.map((m, idx) => {
@@ -985,7 +1014,7 @@
       const t1Eq = needT1EqByTier[idx];
       let tierRateT1Eq = effRateAll;
       if (tNum === 1) tierRateT1Eq = rate;
-      else if (tNum === 2) tierRateT1Eq = 6 * rate;
+      else if (tNum === 2) tierRateT1Eq = multT2 * rate;
       const tierSec = tierRateT1Eq > 0 ? t1Eq / tierRateT1Eq : Infinity;
       return `
         <tr class="border-t border-[#22252c]">
@@ -1065,6 +1094,10 @@
   function initFactoryCalculator() {
     const el = document.getElementById("factoryRateInput");
     if (el) el.addEventListener("input", updateFactoryCalculator);
+    ["factoryGenT2Toggle", "factoryGenT3Toggle"].forEach((id) => {
+      const chk = document.getElementById(id);
+      if (chk) chk.addEventListener("change", updateFactoryCalculator);
+    });
     updateFactoryCalculator();
   }
 
@@ -1197,7 +1230,7 @@
     "treeSearchInput",
     "treePrestigeFilter",
   ];
-  const PERSIST_CHECK_IDS = ["treeTrackOwnedToggle"];
+  const PERSIST_CHECK_IDS = ["treeTrackOwnedToggle", "factoryGenT2Toggle", "factoryGenT3Toggle"];
 
   function loadSavedOtherInputs() {
     try {
