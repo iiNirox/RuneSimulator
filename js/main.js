@@ -713,59 +713,6 @@ function extractHexFromStop(stop) {
   return m ? `#${m[1]}` : "#ffffff";
 }
 
-function hexToRgbTriplet(hex) {
-  const m = /#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})/i.exec(String(hex || ""));
-  if (!m) return "255, 255, 255";
-  return `${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}`;
-}
-
-const DARK_AVG_LUMINANCE = 88;
-const DARK_MAX_LUMINANCE = 105;
-
-function getStopColorMetrics(stops) {
-  let best = [255, 255, 255];
-  let maxLum = -1;
-  let sumLum = 0;
-  let count = 0;
-  let bestSat = -1;
-  let hueRgb = [215, 222, 234];
-  for (let i = 0; i < stops.length; i++) {
-    const m = /#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})/i.exec(String(stops[i]));
-    if (!m) continue;
-    const r = parseInt(m[1], 16);
-    const g = parseInt(m[2], 16);
-    const b = parseInt(m[3], 16);
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    const sat = Math.max(r, g, b) - Math.min(r, g, b);
-    sumLum += lum;
-    count++;
-    if (lum > maxLum) {
-      maxLum = lum;
-      best = [r, g, b];
-    }
-    if (sat > bestSat) {
-      bestSat = sat;
-      hueRgb = [r, g, b];
-    }
-  }
-  const bestRgb = `${best[0]}, ${best[1]}, ${best[2]}`;
-  let rimRgb = "215, 222, 234";
-  if (bestSat >= 25) {
-    const peak = Math.max(hueRgb[0], hueRgb[1], hueRgb[2]) || 1;
-    const scale = 255 / peak;
-    const lr = Math.round(hueRgb[0] * scale * 0.65 + 255 * 0.35);
-    const lg = Math.round(hueRgb[1] * scale * 0.65 + 255 * 0.35);
-    const lb = Math.round(hueRgb[2] * scale * 0.65 + 255 * 0.35);
-    rimRgb = `${lr}, ${lg}, ${lb}`;
-  }
-  return {
-    bestRgb,
-    rimRgb,
-    maxLum: maxLum < 0 ? 255 : maxLum,
-    avgLum: count > 0 ? sumLum / count : 255,
-  };
-}
-
 function getRuneColor(drop) {
   if (drop && Array.isArray(drop.color) && drop.color.length > 0) {
     return extractHexFromStop(drop.color[0]);
@@ -807,8 +754,17 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.9.4",
+    version: "v7.9.5",
     tag: "Current",
+    title: "Codebase Cleanup",
+    changes: [
+      "Removed unused JS helpers, dead DOM lookups, and unused sim state fields",
+      "Removed unused Friend Boost pill CSS and sacrificeDatabase helpers",
+    ],
+  },
+  {
+    version: "v7.9.4",
+    tag: "Update",
     title: "Help Guides, Copies Bar & Imgbox Icons",
     changes: [
       "Changed Rune Viewer bar to show copies needed for next level",
@@ -1049,9 +1005,6 @@ const state = {
   sim: {
     runesOpened: 0,
     timeElapsed: 0,
-    noobinialsPulled: 0,
-    rarestDropName: null,
-    rarestDropBaseOdds: new BigNumber(0),
     inventory: {},
     pity: {},
     firstRoll: {},
@@ -1238,7 +1191,6 @@ function loadSettings() {
 // 4. RUNE ENGINE (LUCK, CAPS, SHARED ROLL CONTENTION, PITY, CLONES, VARIANCE)
 // =========================================================================
 const COPIES_PER_SUCCESS = 2;
-const NOOBINIAL_PITY_MULT = 2;
 const MIN_SPEED_SECONDS = 0.001;
 
 function formatBulkInputValue(bn) {
@@ -1345,35 +1297,10 @@ function getSuccessesNeeded(copies, packObj) {
   return per === 1 ? bigCopies : bigCopies.div(per).ceil();
 }
 
-function getExpectedCopies(successes, packObj) {
-  return BigNumber.from(successes).times(getCopiesPerSuccess(packObj));
-}
-
-function getDropCap(drop) {
-  if (!isLuckAffectedDrop(drop)) return null;
-  const baseL = getDropBaseChanceLog(drop);
-  if (baseL === null) return null;
-  const oneInL = 2 - baseL;
-  let capW = 2 - 0.1 * oneInL;
-  if (capW > 1) capW = 1;
-  if (capW < baseL) capW = baseL;
-  return BigNumber.fromLog10(2 - capW);
-}
-
-function hasDropCap(drop) {
-  return isLuckAffectedDrop(drop);
-}
-
 function getEffectiveDenominator(drop, luckValue) {
   const wL = getDropWeightLog(drop, luckValue);
   if (wL === null) return new BigNumber(Infinity);
   return BigNumber.fromLog10(2 - wL);
-}
-
-function getEffectiveChance(drop, luckValue) {
-  const wL = getDropWeightLog(drop, luckValue);
-  if (wL === null) return new BigNumber(0);
-  return BigNumber.fromLog10(wL - 2);
 }
 
 function isDropAtCap(drop, luckValue) {
@@ -1594,19 +1521,6 @@ function getExpectedBatchesForHits(model, hitsNeededBN) {
   return model.hitsPerRollBN.gt(0)
     ? hBN.div(model.hitsPerRollBN)
     : new BigNumber(Infinity);
-}
-
-function getPityThreshold(drop) {
-  const baseL = getDropBaseChanceLog(drop);
-  if (!drop || drop.type !== "NOOBINIAL" || baseL === null) {
-    return new BigNumber(Infinity);
-  }
-  return BigNumber.fromLog10(Math.log10(200) - baseL);
-}
-
-function expectedTrialsPerSuccess(drop, luckValue, packObj, bulk) {
-  const model = getRollModel(drop, luckValue, packObj, bulk || 1);
-  return getExpectedBatchesForHits(model, 1).times(model.B);
 }
 
 // Exact u-th quantile (0 < u < 1) of opens for ONE hit under bulk + pity
@@ -1948,15 +1862,6 @@ function executeSimulatedBatches(batchCount) {
         state.sim.firstRoll[drop.name] = milestone;
       }
       state.sim.latestRoll[drop.name] = milestone;
-
-      if (drop.type === "NOOBINIAL") {
-        state.sim.noobinialsPulled += copiesGained;
-      }
-
-      if (info.baseOdds.gt(state.sim.rarestDropBaseOdds)) {
-        state.sim.rarestDropBaseOdds = info.baseOdds;
-        state.sim.rarestDropName = `${drop.name} (1/${info.baseOddsText})`;
-      }
     }
   });
 
@@ -2051,15 +1956,6 @@ function executeSimulatedExactRolls(rollsInput) {
         state.sim.firstRoll[drop.name] = milestone;
       }
       state.sim.latestRoll[drop.name] = milestone;
-
-      if (drop.type === "NOOBINIAL") {
-        state.sim.noobinialsPulled += copiesGained;
-      }
-
-      if (info.baseOdds.gt(state.sim.rarestDropBaseOdds)) {
-        state.sim.rarestDropBaseOdds = info.baseOdds;
-        state.sim.rarestDropName = `${drop.name} (1/${info.baseOddsText})`;
-      }
     }
   });
 
@@ -3381,7 +3277,6 @@ function updateChanceCalculator() {
   const titleEl = document.getElementById("chanceCalcTitle");
   const resultEl = document.getElementById("chanceCalcResult");
   const copiesSubEl = document.getElementById("chanceCalcCopiesSub");
-  const detailsEl = document.getElementById("chanceCalcDetails");
 
   if (!drop || !targetInputEl || !currentInputEl) return;
 
@@ -3467,7 +3362,6 @@ function updateChanceCalculator() {
       resultEl.textContent = "Enter valid levels";
       if (copiesSubEl)
         copiesSubEl.textContent = `Current: 0–${maxLvlDisplay} • Target: 1–${maxLvlDisplay}`;
-      if (detailsEl) detailsEl.textContent = "";
       renderChanceCalcRuneViewer(drop, 1, effectiveMaxInfo);
       return;
     }
@@ -3481,7 +3375,6 @@ function updateChanceCalculator() {
         copiesSubEl.textContent = effectiveMaxInfo.isUnsetMax
           ? `Max level is ???`
           : `Enter levels up to ${maxLvlDisplay} (or click MAX)`;
-      if (detailsEl) detailsEl.textContent = "";
       renderChanceCalcRuneViewer(drop, maxLvl, effectiveMaxInfo);
       return;
     }
@@ -3493,7 +3386,6 @@ function updateChanceCalculator() {
       resultEl.textContent = "Travel back in time to achieve that";
       if (copiesSubEl)
         copiesSubEl.textContent = `Target level (${formatGameNumber(targetLvl, 0)}) is below current level (${formatGameNumber(currentLvl, 0)})`;
-      if (detailsEl) detailsEl.textContent = "";
       renderChanceCalcRuneViewer(drop, targetLvl, effectiveMaxInfo);
       return;
     }
@@ -3508,7 +3400,6 @@ function updateChanceCalculator() {
       resultEl.textContent = "0s (Already Reached)";
       if (copiesSubEl)
         copiesSubEl.textContent = `You are already at Level ${formatGameNumber(currentLvl, 0)}.`;
-      if (detailsEl) detailsEl.textContent = "";
       renderChanceCalcRuneViewer(drop, targetLvl, effectiveMaxInfo);
       return;
     }
@@ -3548,7 +3439,6 @@ function updateChanceCalculator() {
       resultEl.textContent = "Enter valid copy amounts";
       if (copiesSubEl)
         copiesSubEl.textContent = "Target copies must be greater than zero.";
-      if (detailsEl) detailsEl.textContent = "";
       renderChanceCalcRuneViewer(drop, 1, effectiveMaxInfo);
       return;
     }
@@ -3569,7 +3459,6 @@ function updateChanceCalculator() {
       const currReached = getRuneLevelFromCopies(drop, currCopies);
       if (copiesSubEl)
         copiesSubEl.textContent = `Already at ${currFormatted} copies (Level ${formatGameNumber(currReached, 0)} / ${maxLvlDisplay})`;
-      if (detailsEl) detailsEl.textContent = "";
       renderChanceCalcRuneViewer(
         drop,
         Math.max(1, currReached),
@@ -3602,7 +3491,6 @@ function updateChanceCalculator() {
       ? `Forever (${formatFullSacrificeTime(totalSeconds)})`
       : primaryEta;
   if (copiesSubEl) copiesSubEl.textContent = copiesSubText;
-  if (detailsEl) detailsEl.textContent = "";
   renderChanceCalcRuneViewer(drop, viewerDisplayLevel, effectiveMaxInfo);
 }
 
@@ -3842,13 +3730,11 @@ function updateRuneSacrificeCalculator() {
   const etaTitleEl = document.getElementById("sacrificeEtaTitle");
   const etaResultEl = document.getElementById("sacrificeEtaResult");
   const etaExactSubEl = document.getElementById("sacrificeEtaExactSub");
-  const etaDetailsEl = document.getElementById("sacrificeEtaDetails");
 
   if (isNaN(rawCurr) || isNaN(rawWant)) {
     etaTitleEl.textContent = "";
     etaResultEl.textContent = "Enter a valid level number";
     etaExactSubEl.textContent = "";
-    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -3858,7 +3744,6 @@ function updateRuneSacrificeCalculator() {
     etaTitleEl.textContent = "";
     etaResultEl.textContent = `Hold on, let me open Roblox Studio and code Lvl ${overLvl} into the game first (Max is Lvl ${maxAllowed})`;
     etaExactSubEl.textContent = "";
-    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -3867,7 +3752,6 @@ function updateRuneSacrificeCalculator() {
     etaTitleEl.textContent = "";
     etaResultEl.textContent = "Travel back in time to achieve that";
     etaExactSubEl.textContent = "";
-    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -3878,7 +3762,6 @@ function updateRuneSacrificeCalculator() {
     etaTitleEl.textContent = `Level ${currentLvl} → Level ${wantedLvl}`;
     etaResultEl.textContent = "0s (Already Reached)";
     etaExactSubEl.textContent = `You are already at Lvl ${currentLvl}.`;
-    if (etaDetailsEl) etaDetailsEl.textContent = "";
     return;
   }
 
@@ -3907,7 +3790,6 @@ function updateRuneSacrificeCalculator() {
       ? `Forever (${exactTimeText})`
       : primaryEtaText;
   etaExactSubEl.textContent = `Exact ETA: ${exactTimeText} • Needs ${formatGameNumber(cumulativeRunes)} ${entry.name} runes`;
-  if (etaDetailsEl) etaDetailsEl.textContent = "";
 }
 
 function syncFriendBoostUI() {
@@ -4006,14 +3888,6 @@ function renderAll() {
   document.getElementById("simTimeElapsed").textContent = formatEta(
     state.sim.timeElapsed,
   );
-  const simNoobEl = document.getElementById("simNoobinialsPulled");
-  if (simNoobEl) {
-    simNoobEl.textContent = formatGameNumber(state.sim.noobinialsPulled, 0);
-  }
-  const simRarestEl = document.getElementById("simRarestDrop");
-  if (simRarestEl) {
-    simRarestEl.textContent = state.sim.rarestDropName || "None yet";
-  }
 
   // Build cumulative rolled runes list across all rolls in the session
   const allRolledRunes = packObj.drops
@@ -4153,9 +4027,6 @@ function resetSession() {
   state.sim = {
     runesOpened: 0,
     timeElapsed: 0,
-    noobinialsPulled: 0,
-    rarestDropName: null,
-    rarestDropBaseOdds: new BigNumber(0),
     inventory: {},
     pity: {},
     firstRoll: {},

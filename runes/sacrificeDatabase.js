@@ -309,9 +309,6 @@ function autoLevels(
   return result;
 }
 
-// Alias for convenience
-const calculateLevels = autoLevels;
-
 // =========================================================================
 // HOW TO DEFINE RUNES (BOTH FORMATS SUPPORTED):
 //
@@ -745,7 +742,6 @@ const SACRIFICE_RUNE_DATABASE = {
   },
 };
 
-const PACK_TO_SACRIFICE_RUNE = {};
 Object.values(SACRIFICE_RUNE_DATABASE).forEach((entry) => {
   // Normalize starting level (supports "minLevel" or "startLevel", defaults to 1 if omitted)
   const resolvedMinLevel = entry.minLevel ?? entry.startLevel ?? 1;
@@ -797,6 +793,4 @@ Object.values(SACRIFICE_RUNE_DATABASE).forEach((entry) => {
       uppercaseSuffix: Boolean(entry.uppercaseSuffix),
     });
   }
-
-  PACK_TO_SACRIFICE_RUNE[entry.pack] = entry.name;
 });
