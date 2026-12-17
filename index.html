@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index v795</title>
+    <title>Index v7100</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -146,6 +146,13 @@
               class="px-3 py-1 rounded text-xs font-medium text-center transition text-[#9ca3af] hover:text-white"
             >
               Prism Mode
+            </button>
+            <button
+              id="btnModeOther"
+              type="button"
+              class="px-3 py-1 rounded text-xs font-medium text-center transition text-[#9ca3af] hover:text-white"
+            >
+              Other
             </button>
           </div>
           <button
@@ -1805,6 +1812,337 @@
           </section>
         </div>
       </div>
+
+      <!-- OTHER MODE PAGE -->
+      <div id="otherModeGrid" class="hidden space-y-4 text-center">
+        <!-- Sub-Tab Switcher -->
+        <div class="flex items-center justify-center">
+          <div
+            class="inline-flex items-center justify-center gap-1 bg-[#101114] p-1 rounded border border-[#282b33]"
+          >
+            <button
+              id="btnOtherTab_tree"
+              type="button"
+              class="other-subtab other-subtab-active px-4 py-1.5 rounded text-xs font-medium transition"
+            >
+              UI Upgrade Tree
+            </button>
+            <button
+              id="btnOtherTab_calcs"
+              type="button"
+              class="other-subtab px-4 py-1.5 rounded text-xs font-medium transition"
+            >
+              Calculators
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: UI UPGRADE TREE VISUALIZER -->
+        <section id="otherPanel_tree" class="panel p-3.5 space-y-3 text-center">
+          <div
+            class="border-b border-[#282b33] pb-2 flex flex-col items-center justify-center gap-1"
+          >
+            <div class="flex items-center justify-center gap-2">
+              <canvas
+                data-atlas-icon="5"
+                width="22"
+                height="22"
+                class="other-title-icon shrink-0"
+              ></canvas>
+              <h2 class="text-sm font-semibold text-white">
+                Prism UI Upgrade Tree
+              </h2>
+            </div>
+            <p class="text-[11px] text-[#9ca3af]">
+              Drag to pan, scroll to zoom, and hover any tile for cost &amp;
+              Total Prism to Max.
+            </p>
+          </div>
+
+          <!-- Controls & Filter Bar -->
+          <div
+            class="flex flex-wrap items-center justify-center gap-2 text-xs subpanel px-3 py-2"
+          >
+            <input
+              id="treeSearchInput"
+              type="text"
+              placeholder="Search upgrades..."
+              class="w-36 sm:w-44 px-2 py-1 rounded bg-[#101114] border border-[#282b33] text-xs text-white text-center focus:outline-none focus:border-amber-500"
+            />
+            <select
+              id="treePrestigeFilter"
+              class="w-36 sm:w-40 px-2 py-1 rounded bg-[#101114] border border-[#282b33] text-xs text-white text-center focus:outline-none focus:border-amber-500"
+            ></select>
+            <span
+              id="treeMatchCount"
+              class="hidden px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 text-sky-300 font-mono text-[11px]"
+            ></span>
+            <div class="flex items-center gap-1">
+              <button
+                id="btnTreeZoomOut"
+                type="button"
+                class="px-2 py-1 rounded btn-secondary font-mono text-xs"
+                title="Zoom Out"
+              >
+                &minus;
+              </button>
+              <span
+                id="treeZoomLabel"
+                class="font-mono text-[11px] text-[#d1d5db] w-10 text-center"
+                >100%</span
+              >
+              <button
+                id="btnTreeZoomIn"
+                type="button"
+                class="px-2 py-1 rounded btn-secondary font-mono text-xs"
+                title="Zoom In"
+              >
+                +
+              </button>
+              <button
+                id="btnTreeFitAll"
+                type="button"
+                class="px-2.5 py-1 rounded btn-secondary text-xs"
+              >
+                Fit All
+              </button>
+              <button
+                id="btnTreeCenterStart"
+                type="button"
+                class="px-2.5 py-1 rounded btn-secondary text-xs"
+              >
+                Center Start
+              </button>
+            </div>
+            <label
+              class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-[#d1d5db]"
+            >
+              <input
+                id="treeTrackOwnedToggle"
+                type="checkbox"
+                class="accent-amber-500 cursor-pointer"
+              />
+              <span>Mark Maxed</span>
+            </label>
+            <span class="text-[11px] font-mono text-[#9ca3af]">
+              Maxed:
+              <strong id="treeOwnedCount" class="text-emerald-400"
+                >0 / 318</strong
+              >
+            </span>
+            <span class="text-[11px] font-mono text-[#9ca3af]">
+              Remaining:
+              <strong id="treeRemainingPrism" class="text-cyan-300">0</strong>
+              Prism
+            </span>
+            <button
+              id="btnTreeResetOwned"
+              type="button"
+              class="px-2 py-0.5 rounded btn-secondary text-[11px]"
+            >
+              Reset
+            </button>
+          </div>
+
+          <!-- Interactive Hex Canvas -->
+          <div
+            class="tree-canvas-wrap relative w-full rounded-lg border border-[#282b33] overflow-hidden select-none"
+          >
+            <canvas
+              id="uiUpgradeTreeCanvas"
+              class="block w-full h-full cursor-grab"
+            ></canvas>
+          </div>
+        </section>
+
+        <!-- TAB 2: COMBINED CALCULATORS PAGE (Tier + Factory + Yin/Yang Boxes) -->
+        <div
+          id="otherPanel_calcs"
+          class="hidden grid grid-cols-1 lg:grid-cols-3 gap-4 items-start text-center"
+        >
+          <!-- BOX 1: TIER BOOSTS -->
+          <section
+            data-box-size-id="other-tier"
+            class="panel p-3.5 space-y-3 text-center"
+          >
+            <div
+              class="border-b border-[#282b33] pb-2 flex items-center justify-center gap-2"
+            >
+              <canvas
+                data-atlas-icon="19"
+                width="22"
+                height="22"
+                class="other-title-icon shrink-0"
+              ></canvas>
+              <h2 class="text-xs font-semibold text-[#e5e7eb]">Tier Boosts</h2>
+            </div>
+
+            <div class="flex flex-col items-center gap-1">
+              <label
+                for="tierTargetInput"
+                class="text-[11px] font-medium text-[#9ca3af]"
+                >Desired Tier</label
+              >
+              <input
+                id="tierTargetInput"
+                type="number"
+                min="1"
+                max="2100"
+                value="100"
+                class="w-28 field-input px-2 py-1 text-xs font-mono text-center rounded bg-[#101114] border border-[#282b33] text-white"
+              />
+              <span
+                id="tierMaxCapLabel"
+                class="text-[10px] font-mono text-[#6b7280]"
+                >Max: 2,100</span
+              >
+            </div>
+
+            <div id="tierCalcOutput"></div>
+          </section>
+
+          <!-- BOX 2: FACTORY CALCULATOR -->
+          <section
+            data-box-size-id="other-factory"
+            class="panel p-3.5 space-y-3 text-center"
+          >
+            <div
+              class="border-b border-[#282b33] pb-2 flex items-center justify-center gap-2"
+            >
+              <canvas
+                data-atlas-icon="18"
+                width="22"
+                height="22"
+                class="other-title-icon shrink-0"
+              ></canvas>
+              <h2 class="text-xs font-semibold text-[#e5e7eb]">
+                Factory Calculator
+              </h2>
+            </div>
+
+            <div class="flex flex-col items-center gap-1">
+              <label
+                for="factoryRateInput"
+                class="text-[11px] font-medium text-[#9ca3af]"
+                >Factories / sec</label
+              >
+              <input
+                id="factoryRateInput"
+                type="text"
+                value="1"
+                placeholder="e.g. 1.2k"
+                class="w-28 field-input px-2 py-1 text-xs font-mono text-center rounded bg-[#101114] border border-[#282b33] text-white"
+              />
+              <span class="text-[10px] text-[#6b7280]"
+                >Generates T1, T2 &amp; T3 simultaneously</span
+              >
+            </div>
+
+            <div id="factoryCalcOutput"></div>
+            <div id="factoryAdminStatsWrap" class="hidden"></div>
+          </section>
+
+          <!-- BOX 3: YIN / YANG ASCENSION -->
+          <section
+            data-box-size-id="other-yinyang"
+            class="panel p-3.5 space-y-3 text-center"
+          >
+            <div
+              class="border-b border-[#282b33] pb-2 flex items-center justify-center gap-2"
+            >
+              <canvas
+                data-atlas-icon="57"
+                width="22"
+                height="22"
+                class="other-title-icon shrink-0"
+              ></canvas>
+              <h2 class="text-xs font-semibold text-[#e5e7eb]">
+                Yin / Yang Ascension
+              </h2>
+            </div>
+
+            <div class="space-y-2">
+              <div class="subpanel p-2 space-y-1.5">
+                <div class="text-[11px] font-semibold text-sky-300">
+                  Yin Level
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      for="yyYinCurrentInput"
+                      class="block text-[10px] text-[#9ca3af] mb-0.5"
+                      >Current</label
+                    >
+                    <input
+                      id="yyYinCurrentInput"
+                      type="number"
+                      min="0"
+                      value="0"
+                      class="w-full field-input px-1.5 py-1 text-xs font-mono text-center rounded bg-[#101114] border border-[#282b33] text-white"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="yyYinTargetInput"
+                      class="block text-[10px] text-[#9ca3af] mb-0.5"
+                      >Target</label
+                    >
+                    <input
+                      id="yyYinTargetInput"
+                      type="number"
+                      min="0"
+                      value="0"
+                      class="w-full field-input px-1.5 py-1 text-xs font-mono text-center rounded bg-[#101114] border border-[#282b33] text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="subpanel p-2 space-y-1.5">
+                <div class="text-[11px] font-semibold text-emerald-300">
+                  Yang Level
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      for="yyYangCurrentInput"
+                      class="block text-[10px] text-[#9ca3af] mb-0.5"
+                      >Current</label
+                    >
+                    <input
+                      id="yyYangCurrentInput"
+                      type="number"
+                      min="0"
+                      value="351"
+                      class="w-full field-input px-1.5 py-1 text-xs font-mono text-center rounded bg-[#101114] border border-[#282b33] text-white"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      for="yyYangTargetInput"
+                      class="block text-[10px] text-[#9ca3af] mb-0.5"
+                      >Target</label
+                    >
+                    <input
+                      id="yyYangTargetInput"
+                      type="number"
+                      min="0"
+                      value="352"
+                      class="w-full field-input px-1.5 py-1 text-xs font-mono text-center rounded bg-[#101114] border border-[#282b33] text-white"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="yyCalcOutput"></div>
+            <div id="yyAdminStatsWrap" class="hidden"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Floating Hover Tooltip for UI Upgrade Tree (NI Font) -->
+      <div id="treeHoverTooltip" class="tree-tooltip hidden text-center"></div>
     </main>
 
     <!-- Pinned Bottom Bar / Footer -->
@@ -1886,7 +2224,7 @@
           <span
             id="footerVersionLabel"
             class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] text-[11px] font-mono text-[#d1d5db] select-none"
-            >v7.9.5</span
+            >v7.10.0</span
           >
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"
@@ -2017,5 +2355,6 @@
     <script src="runes/runeDatabase.js?v=__BUILD_VERSION__"></script>
     <script src="runes/sacrificeDatabase.js?v=__BUILD_VERSION__"></script>
     <script src="js/main.js?v=__BUILD_VERSION__"></script>
+    <script src="js/other.js?v=__BUILD_VERSION__"></script>
   </body>
 </html>

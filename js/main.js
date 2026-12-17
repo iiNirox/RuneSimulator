@@ -754,8 +754,18 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.9.5",
+    version: "v7.10.0",
     tag: "Current",
+    title: "Other Mode: UI Tree & Calculators",
+    changes: [
+      "Added Other page switcher next to Rune/Prism Mode (separate js/other.js)",
+      "Added 1-to-1 Hex Grid UI Upgrade Tree Visualizer with zoom, pan & Total Prism to Max",
+      "Added combined Calculators page (Tier Boosts, Factory & Yin/Yang Ascension) with Box Size controls",
+    ],
+  },
+  {
+    version: "v7.9.5",
+    tag: "Update",
     title: "Codebase Cleanup",
     changes: [
       "Removed unused JS helpers, dead DOM lookups, and unused sim state fields",
@@ -4205,6 +4215,8 @@ window.addEventListener("DOMContentLoaded", () => {
   const prismModeGrid = document.getElementById("prismModeGrid");
   const btnModeRune = document.getElementById("btnModeRune");
   const btnModePrism = document.getElementById("btnModePrism");
+  const otherModeGrid = document.getElementById("otherModeGrid");
+  const btnModeOther = document.getElementById("btnModeOther");
 
   function parsePrismNumberAllowZero(str, fallback = 0) {
     if (typeof str === "number")
@@ -4309,20 +4321,37 @@ window.addEventListener("DOMContentLoaded", () => {
   }
 
   function switchAppMode(mode) {
+    const activeCls =
+      "px-3 py-1 rounded text-xs font-medium text-center transition btn-primary";
+    const idleCls =
+      "px-3 py-1 rounded text-xs font-medium text-center transition text-[#9ca3af] hover:text-white";
     if (mode === "prism") {
       runeModeGrid.classList.add("hidden");
       prismModeGrid.classList.remove("hidden");
-      btnModePrism.className =
-        "px-3 py-1 rounded text-xs font-medium text-center transition btn-primary";
-      btnModeRune.className =
-        "px-3 py-1 rounded text-xs font-medium text-center transition text-[#9ca3af] hover:text-white";
+      if (otherModeGrid) otherModeGrid.classList.add("hidden");
+      btnModePrism.className = activeCls;
+      btnModeRune.className = idleCls;
+      if (btnModeOther) btnModeOther.className = idleCls;
+    } else if (mode === "other" && otherModeGrid) {
+      runeModeGrid.classList.add("hidden");
+      prismModeGrid.classList.add("hidden");
+      otherModeGrid.classList.remove("hidden");
+      btnModeRune.className = idleCls;
+      btnModePrism.className = idleCls;
+      if (btnModeOther) btnModeOther.className = activeCls;
+      if (
+        window.NIOtherPage &&
+        typeof window.NIOtherPage.onActivate === "function"
+      ) {
+        window.NIOtherPage.onActivate();
+      }
     } else {
       prismModeGrid.classList.add("hidden");
+      if (otherModeGrid) otherModeGrid.classList.add("hidden");
       runeModeGrid.classList.remove("hidden");
-      btnModeRune.className =
-        "px-3 py-1 rounded text-xs font-medium text-center transition btn-primary";
-      btnModePrism.className =
-        "px-3 py-1 rounded text-xs font-medium text-center transition text-[#9ca3af] hover:text-white";
+      btnModeRune.className = activeCls;
+      btnModePrism.className = idleCls;
+      if (btnModeOther) btnModeOther.className = idleCls;
     }
     try {
       localStorage.setItem("noob_rune_sim_active_mode", mode);
@@ -4558,11 +4587,15 @@ window.addEventListener("DOMContentLoaded", () => {
     const savedMode = localStorage.getItem("noob_rune_sim_active_mode");
     if (savedMode === "prism") {
       switchAppMode("prism");
+    } else if (savedMode === "other") {
+      switchAppMode("other");
     }
   } catch (e) {}
 
   btnModeRune.addEventListener("click", () => switchAppMode("rune"));
   btnModePrism.addEventListener("click", () => switchAppMode("prism"));
+  if (btnModeOther)
+    btnModeOther.addEventListener("click", () => switchAppMode("other"));
 
   const prismWkndCb = document.getElementById("prismWeekendBoostCheckbox");
   if (prismWkndCb) {
@@ -5669,6 +5702,21 @@ window.addEventListener("DOMContentLoaded", () => {
         label: "Expedition Prism Estimation (Prism)",
         selector: '[data-collapsible-panel="expedition-prism-estimation"]',
       },
+      {
+        id: "other-tier",
+        label: "Tier Boosts (Other)",
+        selector: '[data-box-size-id="other-tier"]',
+      },
+      {
+        id: "other-factory",
+        label: "Factory Calculator (Other)",
+        selector: '[data-box-size-id="other-factory"]',
+      },
+      {
+        id: "other-yinyang",
+        label: "Yin / Yang Ascension (Other)",
+        selector: '[data-box-size-id="other-yinyang"]',
+      },
     ];
 
     let savedSizes = {};
@@ -6141,7 +6189,38 @@ function initExtendedAccessHook() {
     refreshAllViews();
   }
 
+  const _nrsAdminListeners = [];
+  window.NIRuneSimBridge = {
+    isAdminMode: () => Boolean(runeStatsRuntime.unlockToken),
+    onAdminChange: (fn) => {
+      if (typeof fn === "function") _nrsAdminListeners.push(fn);
+    },
+    formatGameNumber,
+    formatShortLog10,
+    parseGameNumber,
+    formatRuneCurrencyLabel,
+    getCurrencyGradient: (k) => {
+      const norm = String(k || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+      const stopStr =
+        (typeof DEFAULT_CURRENCY_COLORS !== "undefined" &&
+          DEFAULT_CURRENCY_COLORS[norm]) ||
+        "ffffff,d1d5db";
+      return parseHexStopsToGradient(stopStr, 1).grad;
+    },
+  };
+
+  function _notifyAdminListeners() {
+    _nrsAdminListeners.forEach((fn) => {
+      try {
+        fn(Boolean(runeStatsRuntime.unlockToken));
+      } catch (e) {}
+    });
+  }
+
   function syncHeaderBanner() {
+    _notifyAdminListeners();
     const existing = document.getElementById("nrsHeaderModeBar");
     if (!runeStatsRuntime.unlockToken) {
       if (existing) existing.remove();
@@ -6302,3 +6381,7 @@ function initExtendedAccessHook() {
     }
   });
 }
+
+window.formatGameNumber = formatGameNumber;
+window.formatShortLog10 = formatShortLog10;
+window.parseGameNumber = parseGameNumber;

@@ -1298,3 +1298,69 @@ html.light .panel-help-btn:hover {
 html.light .help-step-img-wrap {
   background: #14161b;
 }
+
+/* =========================================================
+   OTHER MODE PAGE — UI UPGRADE TREE & CALCULATORS (v7.10.0)
+   ========================================================= */
+.other-title-icon {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.other-subtab {
+  color: #9ca3af;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.other-subtab:hover {
+  color: #f3f4f6;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.other-subtab-active {
+  color: #111827 !important;
+  background: #f59e0b !important;
+  border-color: #d97706 !important;
+  font-weight: 600;
+}
+
+.tree-canvas-wrap {
+  height: min(74vh, 720px);
+  min-height: 440px;
+  background: #12141a;
+}
+
+.tree-tooltip {
+  position: fixed;
+  z-index: 9990;
+  pointer-events: none;
+  width: 250px;
+  max-width: calc(100vw - 20px);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(16, 17, 22, 0.96);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  text-align: center;
+  font-family: "Fredoka", "Inter", sans-serif !important;
+}
+
+html.light .other-subtab {
+  color: #4b5563;
+}
+
+html.light .other-subtab:hover {
+  color: #111827;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+html.light .tree-tooltip {
+  background: rgba(20, 22, 28, 0.96);
+  color: #f3f4f6;
+}
