@@ -878,6 +878,19 @@
       });
     });
 
+    // Exact game scaling rules per Tier Milestone stat:
+    // - Oof, Cash, Fire: exponential using full tier (base ^ rawTier)
+    // - RuneBulk, Gem, HackPoints: linear using full tier (1 + rawTier / div)
+    // - RuneSpeed: exponential starting at T600 (1.01 ^ (rawTier - 599), cap 50M)
+    // - Coin: linear 1 + rawTier / 12 (cap 50) up to T1000; uncapped scaling above T1000
+    // - AutoTierSpeed: flat 1.25x at T1800+
+    const LINEAR_DIVISORS = {
+      RuneBulk: 7,
+      Gem: 160,
+      HackPoints: 85,
+      Coin: 12,
+    };
+
     const rows = Object.entries(TIER_MILESTONES)
       .sort((a, b) => (a[1].order || 99) - (b[1].order || 99))
       .map(([cur, cfg]) => {
@@ -886,14 +899,35 @@
         const capVal = cfg["1"];
         const perLvl = parseFloat((cfg.boostByLevel || ["1"])[0]) || 1;
         const unlocked = rawTier >= req;
-        const uncapped = uncap && rawTier >= uncap;
-        const effLvls = Math.max(0, rawTier - req + 1);
+        const uncapped = Boolean(uncap && rawTier >= uncap);
         let boostHtml = `<span class="text-[#6b7280]">Locked (T${req})</span>`;
+
         if (unlocked) {
-          if (cur === "AutoTierSpeed" || perLvl <= 1) {
-            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtNum(capVal, 2)}</span>`;
+          if (cur === "AutoTierSpeed") {
+            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtNum(capVal, 2)}</span> <span class="text-white font-semibold">[MAX]</span>`;
+          } else if (cur === "RuneSpeed") {
+            const rawLog = Math.max(0, rawTier - req + 1) * Math.log10(1.01);
+            const capLog = capVal > 0 ? Math.log10(capVal) : Infinity;
+            const finalLog = Math.min(rawLog, capLog);
+            const isCapped = rawLog >= capLog;
+            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(finalLog)}</span>${isCapped ? ' <span class="text-white font-semibold">[MAX]</span>' : ""}`;
+          } else if (cur === "Coin") {
+            if (uncapped && rawTier > uncap) {
+              const logVal = Math.log10(capVal) + (rawTier - uncap) * Math.log10(1.011755);
+              boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(logVal)}</span>`;
+            } else {
+              const linVal = 1 + rawTier / LINEAR_DIVISORS.Coin;
+              const isCapped = !uncapped && linVal >= capVal;
+              const finalVal = isCapped ? capVal : linVal;
+              boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtNum(finalVal, 2)}</span>${isCapped ? ' <span class="text-white font-semibold">[MAX]</span>' : ""}`;
+            }
+          } else if (LINEAR_DIVISORS[cur]) {
+            const linVal = 1 + rawTier / LINEAR_DIVISORS[cur];
+            const isCapped = !uncapped && capVal > 0 && linVal >= capVal;
+            const finalVal = isCapped ? capVal : linVal;
+            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtNum(finalVal, 2)}</span>${isCapped ? ' <span class="text-white font-semibold">[MAX]</span>' : ""}`;
           } else {
-            const rawLog = effLvls * Math.log10(perLvl);
+            const rawLog = rawTier * Math.log10(perLvl);
             const capLog = capVal > 0 ? Math.log10(capVal) : Infinity;
             const finalLog = uncapped ? rawLog : Math.min(rawLog, capLog);
             const isCapped = !uncapped && rawLog >= capLog;

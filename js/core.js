@@ -758,8 +758,16 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.10.46",
+    version: "v7.10.47",
     tag: "Current",
+    title: "Tier Boosts Formula Fix",
+    changes: [
+      "Fixed Tier Boosts formulas for Fire, Coins, Rune Speed, Hack Points, Rune Bulk & Gem",
+    ],
+  },
+  {
+    version: "v7.10.46",
+    tag: "Update",
     title: "Locked Worker Rune Stats (Turnstile + POST-only)",
     changes: [
       "Moved rune stats to POST-only Cloudflare Worker with Turnstile verification",
