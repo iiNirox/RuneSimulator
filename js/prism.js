@@ -153,11 +153,74 @@ window.addEventListener("DOMContentLoaded", () => {
     } catch (e) {}
   }
 
-  function updatePrismModeCalculators() {
-    const prismPerCycle = parsePrismNumberAllowZero(
-      document.getElementById("prismPerCycleInput").value,
+  function isWeekendPrismMode() {
+    return Boolean(document.getElementById("prismModeWeekendCheck")?.checked);
+  }
+
+  function formatSyncedPrismValue(val) {
+    if (!isFinite(val) || val <= 0) return "";
+    return formatGameNumber(val, 2);
+  }
+
+  function getActivePrismPerCycle() {
+    if (isWeekendPrismMode()) {
+      return parsePrismNumberAllowZero(
+        document.getElementById("prismWeekendPerCycleInput")?.value,
+        0,
+      );
+    }
+    return parsePrismNumberAllowZero(
+      document.getElementById("prismPerCycleInput")?.value,
       0,
     );
+  }
+
+  function syncPrismInputModeUI() {
+    const isWknd = isWeekendPrismMode();
+    const normalInp = document.getElementById("prismPerCycleInput");
+    const weekendInp = document.getElementById("prismWeekendPerCycleInput");
+    const normalShell = document.getElementById("prismNormalInputShell");
+    const weekendShell = document.getElementById("prismWeekendInputShell");
+
+    if (normalInp) normalInp.disabled = isWknd;
+    if (weekendInp) weekendInp.disabled = !isWknd;
+    if (normalShell) normalShell.classList.toggle("prism-input-locked", isWknd);
+    if (weekendShell)
+      weekendShell.classList.toggle("prism-input-locked", !isWknd);
+
+    if (!isWknd && normalInp && weekendInp) {
+      const raw = normalInp.value.trim();
+      if (!raw) {
+        weekendInp.value = "";
+      } else {
+        const nVal = parsePrismNumberAllowZero(raw, 0);
+        weekendInp.value = nVal > 0 ? formatSyncedPrismValue(nVal * 1.5) : "0";
+      }
+    } else if (isWknd && normalInp && weekendInp) {
+      const raw = weekendInp.value.trim();
+      if (!raw) {
+        normalInp.value = "";
+      } else {
+        const wVal = parsePrismNumberAllowZero(raw, 0);
+        normalInp.value = wVal > 0 ? formatSyncedPrismValue(wVal / 1.5) : "0";
+      }
+    }
+
+    // Hide Weekend Boost checkboxes on Chests, Expeditions, and Passive Prism when Weekend mode is active
+    [
+      "chestWeekendBoostRow",
+      "prismWeekendBoostRow",
+      "expoWeekendBoostRow",
+    ].forEach((rowId) => {
+      const el = document.getElementById(rowId);
+      if (el) el.classList.toggle("hidden", isWknd);
+    });
+  }
+
+  function updatePrismModeCalculators() {
+    syncPrismInputModeUI();
+    const isWkndMode = isWeekendPrismMode();
+    const prismPerCycle = getActivePrismPerCycle();
     const rawCycleLen = parseFloat(
       document.getElementById("prismCycleLengthInput").value,
     );
@@ -242,7 +305,8 @@ window.addEventListener("DOMContentLoaded", () => {
     const weekendParsedLbl = document.getElementById(
       "parsedPrismWeekendTimeLabel",
     );
-    const includeWeekend = Boolean(weekendCb && weekendCb.checked);
+    const includeWeekend =
+      !isWkndMode && Boolean(weekendCb && weekendCb.checked);
 
     if (weekendWrap) weekendWrap.classList.toggle("hidden", !includeWeekend);
 
@@ -266,8 +330,9 @@ window.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById("prismCalcGeneratedResult").textContent =
       `${formatGameNumber(totalPrismGenerated)} Prism`;
-    document.getElementById("prismCalcDetails").textContent =
-      includeWeekend && weekendSeconds > 0
+    document.getElementById("prismCalcDetails").textContent = isWkndMode
+      ? `${formatGameNumber(normalPrism)} Weekend Boosted Prism`
+      : includeWeekend && weekendSeconds > 0
         ? `${formatGameNumber(normalPrism)} Normal Prism + ${formatGameNumber(weekendPrism)} Weekend Prism`
         : `${formatGameNumber(normalPrism)} Normal Prism`;
 
@@ -275,7 +340,10 @@ window.addEventListener("DOMContentLoaded", () => {
       localStorage.setItem(
         "noob_prism_sim_settings",
         JSON.stringify({
+          prismInputMode: isWkndMode ? "weekend" : "normal",
           prismPerCycle: document.getElementById("prismPerCycleInput").value,
+          prismWeekendPerCycle:
+            document.getElementById("prismWeekendPerCycleInput")?.value ?? "",
           cycleLength: document.getElementById("prismCycleLengthInput").value,
           capsuleCost: document.getElementById("capsuleCostInput").value,
           capsuleBulk: document.getElementById("capsuleBulkInput").value,
@@ -320,6 +388,16 @@ window.addEventListener("DOMContentLoaded", () => {
       const ps = JSON.parse(savedPrism);
       if (ps.prismPerCycle !== undefined)
         document.getElementById("prismPerCycleInput").value = ps.prismPerCycle;
+      if (ps.prismWeekendPerCycle !== undefined) {
+        const wPerEl = document.getElementById("prismWeekendPerCycleInput");
+        if (wPerEl) wPerEl.value = ps.prismWeekendPerCycle;
+      }
+      if (ps.prismInputMode === "weekend") {
+        const nChk = document.getElementById("prismModeNormalCheck");
+        const wChk = document.getElementById("prismModeWeekendCheck");
+        if (nChk) nChk.checked = false;
+        if (wChk) wChk.checked = true;
+      }
       if (ps.cycleLength !== undefined)
         document.getElementById("prismCycleLengthInput").value = ps.cycleLength;
       if (ps.capsuleCost !== undefined)
@@ -396,8 +474,30 @@ window.addEventListener("DOMContentLoaded", () => {
   if (prismWkndCb) {
     prismWkndCb.addEventListener("change", updatePrismModeCalculators);
   }
+  const normalModeChk = document.getElementById("prismModeNormalCheck");
+  const weekendModeChk = document.getElementById("prismModeWeekendCheck");
+  const refreshAllPrismModules = () => {
+    updatePrismModeCalculators();
+    window.dispatchEvent(new CustomEvent("prismGainModeChanged"));
+  };
+  if (normalModeChk) {
+    normalModeChk.addEventListener("change", () => {
+      normalModeChk.checked = true;
+      if (weekendModeChk) weekendModeChk.checked = false;
+      refreshAllPrismModules();
+    });
+  }
+  if (weekendModeChk) {
+    weekendModeChk.addEventListener("change", () => {
+      weekendModeChk.checked = true;
+      if (normalModeChk) normalModeChk.checked = false;
+      refreshAllPrismModules();
+    });
+  }
+
   [
     "prismPerCycleInput",
+    "prismWeekendPerCycleInput",
     "prismCycleLengthInput",
     "capsuleCostInput",
     "capsuleBulkInput",
@@ -745,10 +845,7 @@ window.addEventListener("DOMContentLoaded", () => {
   ];
 
   function getCurrentPrismGainForChests() {
-    return parsePrismNumberAllowZero(
-      document.getElementById("prismPerCycleInput").value,
-      0,
-    );
+    return getActivePrismPerCycle();
   }
 
   function getChestCounts() {
@@ -856,11 +953,11 @@ window.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    const chestWeekendMult = document.getElementById(
-      "chestWeekendBoostCheckbox",
-    )?.checked
-      ? 1.5
-      : 1;
+    const chestWeekendMult =
+      !isWeekendPrismMode() &&
+      document.getElementById("chestWeekendBoostCheckbox")?.checked
+        ? 1.5
+        : 1;
     const results = CHEST_ITEMS.map((item) => {
       const mult = item.isDynamicPrism ? prismGain * chestWeekendMult : 1;
 
@@ -1023,11 +1120,13 @@ window.addEventListener("DOMContentLoaded", () => {
     generateChestRollEstimate();
   });
 
-  document
-    .getElementById("prismPerCycleInput")
-    .addEventListener("input", () => {
-      generateChestRollEstimate();
-    });
+  ["prismPerCycleInput", "prismWeekendPerCycleInput"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("input", () => generateChestRollEstimate());
+  });
+  window.addEventListener("prismGainModeChanged", () => {
+    generateChestRollEstimate();
+  });
 
   generateChestRollEstimate();
 
@@ -1207,10 +1306,7 @@ window.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateExpeditionEstimator() {
-      const currentGain = parsePrismNumberAllowZero(
-        document.getElementById("prismPerCycleInput").value,
-        0,
-      );
+      const currentGain = getActivePrismPerCycle();
       const rawTimeStr = expeditionTimeInputEl.value;
       const totalSeconds = parsePrismTimeInput(rawTimeStr);
 
@@ -1226,11 +1322,11 @@ window.addEventListener("DOMContentLoaded", () => {
       let totalExpectedPerMin = 0;
       let selectedCount = 0;
 
-      const expoWeekendMult = document.getElementById(
-        "expoWeekendBoostCheckbox",
-      )?.checked
-        ? 1.5
-        : 1;
+      const expoWeekendMult =
+        !isWeekendPrismMode() &&
+        document.getElementById("expoWeekendBoostCheckbox")?.checked
+          ? 1.5
+          : 1;
 
       const rowsHtml = EXPEDITIONS.map((exp) => {
         const isEnabled = window.__expeditionEnabledState[exp.id] !== false;
@@ -1365,11 +1461,13 @@ window.addEventListener("DOMContentLoaded", () => {
       });
     });
 
-    document
-      .getElementById("prismPerCycleInput")
-      .addEventListener("input", () => {
-        updateExpeditionEstimator();
-      });
+    ["prismPerCycleInput", "prismWeekendPerCycleInput"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", () => updateExpeditionEstimator());
+    });
+    window.addEventListener("prismGainModeChanged", () => {
+      updateExpeditionEstimator();
+    });
 
     updateExpeditionEstimator();
   }

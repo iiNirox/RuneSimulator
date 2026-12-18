@@ -758,8 +758,19 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.10.47",
+    version: "v7.10.48",
     tag: "Current",
+    title: "Weekend Prism Mode, Default View Rune & Tree Polish",
+    changes: [
+      "Enabled View Rune ON by default",
+      "Added Weekend Boosted Prism (1.5×) auto-synced input mode in Prism Income",
+      "Fixed UI Prism Tree right/bottom border glitch when zooming",
+      "Added bold Prism Cost | Remaining capsule scoped to selected Prestige",
+    ],
+  },
+  {
+    version: "v7.10.47",
+    tag: "Update",
     title: "Tier Boosts Formula Fix",
     changes: [
       "Fixed Tier Boosts formulas for Fire, Coins, Rune Speed, Hack Points, Rune Bulk & Gem",

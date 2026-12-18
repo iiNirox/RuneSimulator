@@ -1424,3 +1424,35 @@ html.light .box-size-popover {
 html.light .box-size-popover #boxSizePopoverTitle {
   color: #1f2937;
 }
+
+/* Locked Prism input state (Normal <-> Weekend auto-sync) */
+.prism-input-locked {
+  opacity: 0.55;
+  border-style: dashed !important;
+}
+.prism-input-locked input:disabled {
+  cursor: not-allowed;
+  color: #9ca3af;
+}
+html.light .prism-input-locked input:disabled {
+  color: #6b7280;
+}
+
+/* Tree Canvas clean edge rendering */
+#uiUpgradeTreeCanvas {
+  display: block;
+  background-color: #12141a;
+}
+
+/* Prominent Prism Cost / Remaining capsule in Light Mode */
+html.light .tree-prism-capsule {
+  background: rgba(6, 182, 212, 0.14);
+  border-color: rgba(8, 145, 178, 0.55);
+  color: #0e7490;
+}
+html.light .tree-prism-capsule #treeTotalPrismCost {
+  color: #111827;
+}
+html.light .tree-prism-capsule #treeRemainingPrism {
+  color: #0369a1;
+}

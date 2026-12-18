@@ -15,7 +15,7 @@ const state = {
   sacrificeRune: "Chronos Core",
   chanceCalcMode: "level", // "level" | "copies"
   chanceCalcSubrune: null,
-  viewRune: false,
+  viewRune: true,
   chanceCalcCurrentLevelValue: "0",
   chanceCalcLevelValue: "",
   chanceCalcCurrentCopiesValue: "0",

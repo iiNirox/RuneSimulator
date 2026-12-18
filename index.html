@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index v71046</title>
+    <title>Index v71048</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -613,6 +613,7 @@
               <input
                 id="chanceCalcViewRuneToggle"
                 type="checkbox"
+                checked
                 class="view-rune-checkbox"
               />
               <span class="text-xs font-medium text-[#e6e8ec]">View Rune</span>
@@ -1158,18 +1159,59 @@
 
             <div class="space-y-2.5">
               <div class="field-card">
-                <label
-                  for="prismPerCycleInput"
-                  class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
-                  >Prism / Cycle</label
-                >
-                <div class="input-shell">
+                <div class="flex items-center justify-center gap-1.5 mb-1.5">
+                  <input
+                    id="prismModeNormalCheck"
+                    type="checkbox"
+                    checked
+                    title="Use Normal Prism / Cycle"
+                    aria-label="Use Normal Prism / Cycle"
+                    class="w-3.5 h-3.5 accent-amber-500 cursor-pointer shrink-0"
+                  />
+                  <label
+                    for="prismPerCycleInput"
+                    class="text-[11px] font-medium text-[#9ca3af] cursor-pointer select-none"
+                    >Prism / Cycle</label
+                  >
+                </div>
+                <div id="prismNormalInputShell" class="input-shell">
                   <span class="input-wing input-wing-left">GAIN</span>
                   <input
                     id="prismPerCycleInput"
                     type="text"
                     value=""
                     placeholder="10, 5K, 1M"
+                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                  />
+                </div>
+              </div>
+
+              <div class="field-card">
+                <div class="flex items-center justify-center gap-1.5 mb-1.5">
+                  <input
+                    id="prismModeWeekendCheck"
+                    type="checkbox"
+                    title="Use Weekend Boosted Prism (1.5×)"
+                    aria-label="Use Weekend Boosted Prism"
+                    class="w-3.5 h-3.5 accent-sky-400 cursor-pointer shrink-0"
+                  />
+                  <label
+                    for="prismWeekendPerCycleInput"
+                    class="text-[11px] font-medium text-sky-300 cursor-pointer select-none"
+                    >Weekend Boosted Prism</label
+                  >
+                </div>
+                <div
+                  id="prismWeekendInputShell"
+                  class="input-shell prism-input-locked"
+                >
+                  <span class="input-wing input-wing-left">1.5×</span>
+                  <input
+                    id="prismWeekendPerCycleInput"
+                    type="text"
+                    value=""
+                    placeholder="Auto (1.5×)"
+                    disabled
                     class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
                   />
                 </div>
@@ -1424,7 +1466,10 @@
               >
             </div>
 
-            <div class="flex items-center justify-start">
+            <div
+              id="chestWeekendBoostRow"
+              class="flex items-center justify-start"
+            >
               <label
                 for="chestWeekendBoostCheckbox"
                 class="inline-flex items-center gap-2 text-xs text-[#d1d5db] cursor-pointer select-none"
@@ -1644,7 +1689,10 @@
             </div>
 
             <div class="space-y-1.5 max-w-md mx-auto w-full">
-              <div class="flex items-center justify-start">
+              <div
+                id="prismWeekendBoostRow"
+                class="flex items-center justify-start"
+              >
                 <label
                   for="prismWeekendBoostCheckbox"
                   class="inline-flex items-center gap-2 text-xs text-[#d1d5db] cursor-pointer select-none"
@@ -1821,7 +1869,10 @@
               </div>
             </div>
 
-            <div class="flex items-center justify-start">
+            <div
+              id="expoWeekendBoostRow"
+              class="flex items-center justify-start"
+            >
               <label
                 for="expoWeekendBoostCheckbox"
                 class="inline-flex items-center gap-2 text-xs text-[#d1d5db] cursor-pointer select-none"
@@ -2047,10 +2098,27 @@
                 >0 / 318</strong
               >
             </span>
-            <span class="text-[11px] font-mono text-[#9ca3af]">
-              Remaining:
-              <strong id="treeRemainingPrism" class="text-cyan-300">0</strong>
-              Prism
+            <span
+              id="treePrismCostCapsule"
+              class="tree-prism-capsule inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-xs font-mono font-bold text-cyan-100 shadow-sm"
+            >
+              <span
+                >Prism Cost:
+                <strong
+                  id="treeTotalPrismCost"
+                  class="text-white font-extrabold"
+                  >0</strong
+                ></span
+              >
+              <span class="text-cyan-400/60">|</span>
+              <span
+                >Remaining:
+                <strong
+                  id="treeRemainingPrism"
+                  class="text-cyan-300 font-extrabold"
+                  >0</strong
+                ></span
+              >
             </span>
             <button
               id="btnTreeMarkAll"

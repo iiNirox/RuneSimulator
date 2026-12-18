@@ -336,11 +336,25 @@
     if (!treeCanvas) return;
     const wrap = treeCanvas.parentElement;
     if (!wrap) return;
-    const rect = wrap.getBoundingClientRect();
-    if (rect.width < 10 || rect.height < 10) return;
+    const cssW = wrap.clientWidth;
+    const cssH = wrap.clientHeight;
+    if (cssW < 10 || cssH < 10) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    treeCanvas.width = Math.round(rect.width * dpr);
-    treeCanvas.height = Math.round(rect.height * dpr);
+    const physW = Math.ceil(cssW * dpr);
+    const physH = Math.ceil(cssH * dpr);
+    if (
+      treeCanvas.width !== physW ||
+      treeCanvas.height !== physH ||
+      treeState.dpr !== dpr
+    ) {
+      treeCanvas.width = physW;
+      treeCanvas.height = physH;
+      treeCanvas.style.width = `${cssW}px`;
+      treeCanvas.style.height = `${cssH}px`;
+      treeState.dpr = dpr;
+      treeState.cssW = cssW;
+      treeState.cssH = cssH;
+    }
     treeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -373,18 +387,31 @@
 
   function updateTreeSummaryBar() {
     const ownedEl = document.getElementById("treeOwnedCount");
+    const totalCostEl = document.getElementById("treeTotalPrismCost");
     const remEl = document.getElementById("treeRemainingPrism");
     const matchEl = document.getElementById("treeMatchCount");
     let matched = 0;
+    let totalCost = 0;
     let remTotal = 0;
+    const filterPrestige =
+      treeState.prestigeFilter !== "all"
+        ? Number(treeState.prestigeFilter)
+        : null;
+
     treeNodes.forEach((n) => {
       if (nodeMatchesFilter(n)) matched++;
-      if (!treeState.ownedSet.has(n.id)) {
+      if (filterPrestige === null || (n.p || 0) === filterPrestige) {
         const t = calcTotalPrismToMax(n);
-        if (isFinite(t)) remTotal += t;
+        if (isFinite(t)) {
+          totalCost += t;
+          if (!treeState.ownedSet.has(n.id)) {
+            remTotal += t;
+          }
+        }
       }
     });
     if (ownedEl) ownedEl.textContent = `${treeState.ownedSet.size} / ${treeNodes.length}`;
+    if (totalCostEl) totalCostEl.textContent = fmtNum(totalCost, 2);
     if (remEl) remEl.textContent = fmtNum(remTotal, 2);
     if (matchEl) {
       if (treeState.searchQuery || treeState.prestigeFilter !== "all") {
@@ -409,15 +436,28 @@
 
   function renderTree() {
     if (!treeCanvas || !treeCtx) return;
-    const rect = treeCanvas.getBoundingClientRect();
-    const W = rect.width;
-    const H = rect.height;
+    const wrap = treeCanvas.parentElement;
+    if (!wrap) return;
+    const W = wrap.clientWidth;
+    const H = wrap.clientHeight;
     if (W < 10 || H < 10) return;
 
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (
+      treeState.cssW !== W ||
+      treeState.cssH !== H ||
+      treeState.dpr !== dpr
+    ) {
+      resizeTreeCanvas();
+    }
+
     const ctx = treeCtx;
-    ctx.clearRect(0, 0, W, H);
+    // Reset to identity and fill entire physical pixel buffer so right/bottom edges never leave stale artifacts
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, treeCanvas.width, treeCanvas.height);
     ctx.fillStyle = "#12141a";
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, treeCanvas.width, treeCanvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     ctx.save();
     ctx.translate(W * 0.5, H * 0.5);
