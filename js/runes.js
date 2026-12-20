@@ -88,7 +88,12 @@ function getRpsCategory(packName) {
   if (packName === "Thanksgiving" || packName === "Turkey")
     return "Thanksgiving RPS";
 
-  if (packName === "Snow" || packName === "Jingle" || packName === "Gift")
+  if (
+    packName === "Snow" ||
+    packName === "Jingle" ||
+    packName === "Gift" ||
+    packName === "Gears"
+  )
     return "Christmas RPS";
 
   if (
