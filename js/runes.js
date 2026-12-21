@@ -1797,6 +1797,61 @@ function bindRuneViewerStatTooltip(boostsEl) {
     }
   };
 
+  const handleActivate = (item) => {
+    if (!item) return;
+    const rawLvl = Number(item.getAttribute("data-max-lvl"));
+    if (!Number.isFinite(rawLvl) || rawLvl < 1) return;
+    const targetLvl = Math.floor(rawLvl);
+    const packObj =
+      RUNE_DATABASE[state.realm] &&
+      RUNE_DATABASE[state.realm].packs[state.pack];
+    const drop = ensureValidChanceCalcSubrune(packObj);
+    if (!drop) return;
+
+    const copiesBN = getCopiesForRuneLevel(drop, targetLvl);
+    const copiesStr =
+      copiesBN && copiesBN.gt(0)
+        ? copiesBN.lt(1e15)
+          ? String(Math.max(1, Math.ceil(copiesBN.toNumber())))
+          : formatCopiesExactOrGame(copiesBN)
+        : "1";
+
+    state.chanceCalcLevelValue = String(targetLvl);
+    state.chanceCalcCopiesValue = copiesStr;
+
+    const targetInputEl = document.getElementById("chanceCalcTargetInput");
+    if (targetInputEl) {
+      targetInputEl.value =
+        state.chanceCalcMode === "level"
+          ? state.chanceCalcLevelValue
+          : state.chanceCalcCopiesValue;
+    }
+
+    persistTargetInputsForDrop(drop);
+    hideRuneViewerStatTooltip();
+    updateChanceCalculator();
+  };
+
+  boostsEl.addEventListener("click", (e) => {
+    const item =
+      e.target && e.target.closest
+        ? e.target.closest(".rune-viewer-boost[data-max-lvl]")
+        : null;
+    if (!item || !boostsEl.contains(item)) return;
+    handleActivate(item);
+  });
+
+  boostsEl.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const item =
+      e.target && e.target.closest
+        ? e.target.closest(".rune-viewer-boost[data-max-lvl]")
+        : null;
+    if (!item || !boostsEl.contains(item)) return;
+    e.preventDefault();
+    handleActivate(item);
+  });
+
   boostsEl.addEventListener("pointerover", handleEnter);
   boostsEl.addEventListener("pointerout", handleLeave);
   boostsEl.addEventListener("focusin", handleEnter);
@@ -1867,7 +1922,7 @@ function applyRuneViewerBoostsDom(
           const statMaxLvl = resolveStatMaxLevel(row, lvl, maxLvl, maxInfo);
           const tipAttr =
             statMaxLvl !== null
-              ? ` data-max-tip="Maxes at level ${statMaxLvl.toLocaleString("en-US")}" tabindex="0"`
+              ? ` data-max-tip="Maxes at level ${statMaxLvl.toLocaleString("en-US")}" data-max-lvl="${statMaxLvl}" tabindex="0" role="button"`
               : "";
           const tipCls = statMaxLvl !== null ? " has-max-tip" : "";
           return `<li class="rune-viewer-boost${tipCls}"${tipAttr}><span class="rune-viewer-boost-line">${escapeHtmlText(row.text)} ${curSpan}${maxTag}</span></li>`;

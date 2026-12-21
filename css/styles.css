@@ -1141,11 +1141,16 @@ html.light .view-rune-toggle-row:hover {
 
 .rune-viewer-boost.has-max-tip {
   outline: none;
+  cursor: pointer;
 }
 
 .rune-viewer-boost.has-max-tip:hover .rune-viewer-boost-line,
 .rune-viewer-boost.has-max-tip:focus-visible .rune-viewer-boost-line {
   transform: scale(1.03);
+}
+
+.rune-viewer-boost.has-max-tip:active .rune-viewer-boost-line {
+  transform: scale(0.98);
 }
 
 .rv-stat-tooltip {

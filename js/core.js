@@ -761,6 +761,7 @@ const VERSION_HISTORY = [
     version: "v7.15.0",
     changes: [
       "Added hover popup on View Rune stats showing 'Maxes at level x' when the rune max is known or currmax is enough to max the stat",
+      "Clicking a View Rune stat with a known max level now sets both Target Level and Target Copies to that level",
     ],
   },
   {
