@@ -1136,6 +1136,60 @@ html.light .view-rune-toggle-row:hover {
 .rune-viewer-boost-line {
   display: inline-block;
   white-space: nowrap;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rune-viewer-boost.has-max-tip {
+  outline: none;
+}
+
+.rune-viewer-boost.has-max-tip:hover .rune-viewer-boost-line,
+.rune-viewer-boost.has-max-tip:focus-visible .rune-viewer-boost-line {
+  transform: scale(1.03);
+}
+
+.rv-stat-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9995;
+  pointer-events: none;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(15, 17, 23, 0.96);
+  border: 1px solid rgba(253, 224, 71, 0.45);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  color: #f9fafb;
+  font-family:
+    "Inter",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+  transition:
+    opacity 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rv-stat-tooltip.is-below {
+  transform: translate3d(0, -4px, 0);
+}
+
+.rv-stat-tooltip.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rune-viewer-boost-line,
+  .rv-stat-tooltip {
+    transition: none;
+  }
 }
 
 .rune-viewer-max-tag {

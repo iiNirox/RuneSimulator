@@ -1709,6 +1709,123 @@ function fitRuneViewerCard(cardEl) {
   }
 }
 
+let rvStatTooltipEl = null;
+let rvStatTooltipActiveItem = null;
+let rvStatTooltipBound = false;
+
+function getRuneViewerStatTooltipEl() {
+  if (rvStatTooltipEl && rvStatTooltipEl.isConnected) return rvStatTooltipEl;
+  const el = document.createElement("div");
+  el.id = "rvStatTooltip";
+  el.className = "rv-stat-tooltip";
+  el.setAttribute("role", "tooltip");
+  el.setAttribute("aria-hidden", "true");
+  document.body.appendChild(el);
+  rvStatTooltipEl = el;
+  return el;
+}
+
+function hideRuneViewerStatTooltip() {
+  rvStatTooltipActiveItem = null;
+  if (!rvStatTooltipEl) return;
+  rvStatTooltipEl.classList.remove("is-visible", "is-below");
+  rvStatTooltipEl.setAttribute("aria-hidden", "true");
+}
+
+function showRuneViewerStatTooltip(itemEl) {
+  const tipText = itemEl && itemEl.getAttribute("data-max-tip");
+  if (!tipText) {
+    hideRuneViewerStatTooltip();
+    return;
+  }
+  rvStatTooltipActiveItem = itemEl;
+  const tipEl = getRuneViewerStatTooltipEl();
+  tipEl.textContent = tipText;
+  tipEl.classList.remove("is-below");
+  tipEl.setAttribute("aria-hidden", "false");
+
+  const anchor = itemEl.querySelector(".rune-viewer-boost-line") || itemEl;
+  const rect = anchor.getBoundingClientRect();
+  const tipRect = tipEl.getBoundingClientRect();
+  const tipW = tipRect.width || 110;
+  const tipH = tipRect.height || 26;
+  const margin = 8;
+
+  let left = rect.left + rect.width / 2 - tipW / 2;
+  left = Math.max(margin, Math.min(window.innerWidth - tipW - margin, left));
+
+  let top = rect.top - tipH - 7;
+  let below = false;
+  if (top < margin) {
+    top = rect.bottom + 7;
+    below = true;
+  }
+
+  tipEl.style.left = `${Math.round(left)}px`;
+  tipEl.style.top = `${Math.round(top)}px`;
+  tipEl.classList.toggle("is-below", below);
+  tipEl.classList.add("is-visible");
+}
+
+function bindRuneViewerStatTooltip(boostsEl) {
+  if (!boostsEl || rvStatTooltipBound) return;
+  rvStatTooltipBound = true;
+
+  const handleEnter = (e) => {
+    const item =
+      e.target && e.target.closest
+        ? e.target.closest(".rune-viewer-boost[data-max-tip]")
+        : null;
+    if (!item || !boostsEl.contains(item)) return;
+    if (item !== rvStatTooltipActiveItem) {
+      showRuneViewerStatTooltip(item);
+    }
+  };
+
+  const handleLeave = (e) => {
+    if (!rvStatTooltipActiveItem) return;
+    const rel = e.relatedTarget;
+    if (rel && rvStatTooltipActiveItem.contains(rel)) return;
+    const nextItem =
+      rel && rel.closest
+        ? rel.closest(".rune-viewer-boost[data-max-tip]")
+        : null;
+    if (nextItem && boostsEl.contains(nextItem)) {
+      showRuneViewerStatTooltip(nextItem);
+    } else {
+      hideRuneViewerStatTooltip();
+    }
+  };
+
+  boostsEl.addEventListener("pointerover", handleEnter);
+  boostsEl.addEventListener("pointerout", handleLeave);
+  boostsEl.addEventListener("focusin", handleEnter);
+  boostsEl.addEventListener("focusout", handleLeave);
+  window.addEventListener("scroll", hideRuneViewerStatTooltip, {
+    passive: true,
+  });
+  window.addEventListener("resize", hideRuneViewerStatTooltip, {
+    passive: true,
+  });
+}
+
+function resolveStatMaxLevel(row, lvl, maxLvl, maxInfo) {
+  const rawCap = Number(row.capLevel ?? row.maxAtLevel ?? row.statMaxLevel);
+  const hasCap = Number.isFinite(rawCap) && rawCap >= 1;
+  const capLvl = hasCap ? Math.floor(rawCap) : null;
+
+  if (!maxInfo.isUnsetMax) {
+    return capLvl !== null ? Math.min(capLvl, maxLvl) : maxLvl;
+  }
+  if (capLvl !== null && capLvl <= maxLvl) {
+    return capLvl;
+  }
+  if (Boolean(row.capped) && lvl === 1) {
+    return 1;
+  }
+  return null;
+}
+
 function applyRuneViewerBoostsDom(
   cardEl,
   boostsEl,
@@ -1718,6 +1835,7 @@ function applyRuneViewerBoostsDom(
   maxLvl,
   maxInfo,
 ) {
+  hideRuneViewerStatTooltip();
   const boosts =
     statsResult && Array.isArray(statsResult.boosts) ? statsResult.boosts : [];
   const curColorMap = (statsResult && statsResult.colors) || {};
@@ -1730,6 +1848,7 @@ function applyRuneViewerBoostsDom(
   cardEl.style.setProperty("--rv-pad-y", padY);
 
   if (boostsEl) {
+    bindRuneViewerStatTooltip(boostsEl);
     if (boosts.length > 0) {
       boostsEl.innerHTML = boosts
         .map((row) => {
@@ -1745,7 +1864,13 @@ function applyRuneViewerBoostsDom(
             stopStr,
           );
           const maxTag = done ? '<i class="rune-viewer-max-tag">[MAX]</i>' : "";
-          return `<li class="rune-viewer-boost"><span class="rune-viewer-boost-line">${escapeHtmlText(row.text)} ${curSpan}${maxTag}</span></li>`;
+          const statMaxLvl = resolveStatMaxLevel(row, lvl, maxLvl, maxInfo);
+          const tipAttr =
+            statMaxLvl !== null
+              ? ` data-max-tip="Maxes at level ${statMaxLvl.toLocaleString("en-US")}" tabindex="0"`
+              : "";
+          const tipCls = statMaxLvl !== null ? " has-max-tip" : "";
+          return `<li class="rune-viewer-boost${tipCls}"${tipAttr}><span class="rune-viewer-boost-line">${escapeHtmlText(row.text)} ${curSpan}${maxTag}</span></li>`;
         })
         .join("");
     } else {
@@ -1782,6 +1907,7 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
   if (!outputRow || !viewerWrap || !cardEl) return;
 
   if (!state.viewRune || !drop) {
+    hideRuneViewerStatTooltip();
     outputRow.classList.remove("has-rune-viewer");
     viewerWrap.classList.add("hidden");
     return;

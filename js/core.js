@@ -758,6 +758,12 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
+    version: "v7.15.0",
+    changes: [
+      "Added hover popup on View Rune stats showing 'Maxes at level x' when the rune max is known or currmax is enough to max the stat",
+    ],
+  },
+  {
     version: "v7.14.0",
     tag: "Current",
     title: "New Christmas Noobinials & Max Level Updates",
