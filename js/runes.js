@@ -1049,6 +1049,13 @@ function selectRealm(rName) {
   renderRealmPills();
   applyRpsProfileForCurrentPack();
   resetSession();
+  if (window.triggerSoftSwap) {
+    window.triggerSoftSwap(document.getElementById("runePackPills"));
+    window.triggerSoftSwap(
+      document.getElementById("combinedRunesList"),
+      "ni-cascade",
+    );
+  }
 }
 
 function selectPack(pName) {
@@ -1061,6 +1068,12 @@ function selectPack(pName) {
   renderPackPills();
   applyRpsProfileForCurrentPack();
   resetSession();
+  if (window.triggerSoftSwap) {
+    window.triggerSoftSwap(
+      document.getElementById("combinedRunesList"),
+      "ni-cascade",
+    );
+  }
 }
 
 function renderRealmPills() {
@@ -1263,7 +1276,7 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
       : "";
 
   return `
-    <div class="grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : "hover:bg-[#1b1d24]"} transition" style="grid-template-columns: ${gridTemplate}">
+    <div class="rune-pool-row grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : ""}" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
         <span class="rune-name-text text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${!isNoob && maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
         ${maxLvlHtml}
@@ -2653,7 +2666,6 @@ function renderAll() {
 
   const rawRunesPerSec = rawBulk.div(speed);
   const runesPerSec = bulk.div(speed);
-  const totalWeight = getTotalPoolWeight(packObj, luck);
 
   document.getElementById("parsedLuckLabel").textContent =
     `${formatGameNumber(luck)}×`;
@@ -2938,6 +2950,13 @@ window.addEventListener("DOMContentLoaded", () => {
     state.pack = document.getElementById("runePackSelect").value;
     applyRpsProfileForCurrentPack();
     resetSession();
+    if (window.triggerSoftSwap) {
+      window.triggerSoftSwap(document.getElementById("runePackPills"));
+      window.triggerSoftSwap(
+        document.getElementById("combinedRunesList"),
+        "ni-cascade",
+      );
+    }
   });
 
   document.getElementById("runePackSelect").addEventListener("change", (e) => {
@@ -2945,6 +2964,12 @@ window.addEventListener("DOMContentLoaded", () => {
     state.pack = e.target.value;
     applyRpsProfileForCurrentPack();
     resetSession();
+    if (window.triggerSoftSwap) {
+      window.triggerSoftSwap(
+        document.getElementById("combinedRunesList"),
+        "ni-cascade",
+      );
+    }
   });
 
   ["runeLuckInput", "runeBulkInput", "runeSpeedInput"].forEach((id) => {

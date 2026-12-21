@@ -179,12 +179,25 @@
 
   function switchOtherSubTab(tab) {
     if (!SUBTABS.includes(tab)) tab = "tree";
+    const prevIdx = SUBTABS.indexOf(activeSubTab);
+    const nextIdx = SUBTABS.indexOf(tab);
+    const dirCls =
+      nextIdx > prevIdx
+        ? "page-enter-right"
+        : nextIdx < prevIdx
+          ? "page-enter-left"
+          : "page-enter";
     activeSubTab = tab;
     SUBTABS.forEach((t) => {
       const btn = document.getElementById(`btnOtherTab_${t}`);
       const panel = document.getElementById(`otherPanel_${t}`);
       if (btn) btn.classList.toggle("other-subtab-active", t === tab);
-      if (panel) panel.classList.toggle("hidden", t !== tab);
+      if (panel) {
+        panel.classList.toggle("hidden", t !== tab);
+        if (t === tab && window.triggerSoftSwap) {
+          window.triggerSoftSwap(panel, dirCls);
+        }
+      }
     });
     try {
       localStorage.setItem("noob_rune_sim_other_subtab", tab);

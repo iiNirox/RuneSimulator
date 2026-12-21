@@ -115,11 +115,15 @@ window.addEventListener("DOMContentLoaded", () => {
     return parts.slice(0, 3).join(" ");
   }
 
+  let lastAppMode = "rune";
+  const APP_MODE_ORDER = { rune: 0, prism: 1, other: 2 };
+
   function switchAppMode(mode) {
     const activeCls =
       "px-3 py-1 rounded text-xs font-medium text-center transition btn-primary";
     const idleCls =
       "px-3 py-1 rounded text-xs font-medium text-center transition text-[#9ca3af] hover:text-white";
+    let activeGrid = runeModeGrid;
     if (mode === "prism") {
       runeModeGrid.classList.add("hidden");
       prismModeGrid.classList.remove("hidden");
@@ -127,6 +131,7 @@ window.addEventListener("DOMContentLoaded", () => {
       btnModePrism.className = activeCls;
       btnModeRune.className = idleCls;
       if (btnModeOther) btnModeOther.className = idleCls;
+      activeGrid = prismModeGrid;
     } else if (mode === "other" && otherModeGrid) {
       runeModeGrid.classList.add("hidden");
       prismModeGrid.classList.add("hidden");
@@ -134,6 +139,7 @@ window.addEventListener("DOMContentLoaded", () => {
       btnModeRune.className = idleCls;
       btnModePrism.className = idleCls;
       if (btnModeOther) btnModeOther.className = activeCls;
+      activeGrid = otherModeGrid;
       if (
         window.NIOtherPage &&
         typeof window.NIOtherPage.onActivate === "function"
@@ -147,6 +153,19 @@ window.addEventListener("DOMContentLoaded", () => {
       btnModeRune.className = activeCls;
       btnModePrism.className = idleCls;
       if (btnModeOther) btnModeOther.className = idleCls;
+      activeGrid = runeModeGrid;
+    }
+    const prevIdx = APP_MODE_ORDER[lastAppMode] ?? 0;
+    const nextIdx = APP_MODE_ORDER[mode] ?? 0;
+    const dirCls =
+      nextIdx > prevIdx
+        ? "page-enter-right"
+        : nextIdx < prevIdx
+          ? "page-enter-left"
+          : "page-enter";
+    lastAppMode = mode;
+    if (window.triggerSoftSwap && activeGrid) {
+      window.triggerSoftSwap(activeGrid, dirCls);
     }
     try {
       localStorage.setItem("noob_rune_sim_active_mode", mode);
@@ -1008,7 +1027,12 @@ window.addEventListener("DOMContentLoaded", () => {
     .addEventListener("change", updatePrismModeCalculators);
   const capPackSelListenerEl = document.getElementById("capsulePackSelect");
   if (capPackSelListenerEl) {
-    capPackSelListenerEl.addEventListener("change", updatePrismModeCalculators);
+    capPackSelListenerEl.addEventListener("change", () => {
+      updatePrismModeCalculators();
+      if (window.triggerSoftSwap) {
+        window.triggerSoftSwap(document.getElementById("capsuleMinionTableBody"), "ni-cascade");
+      }
+    });
   }
 
   document.querySelectorAll(".prism-preset-btn").forEach((btn) => {

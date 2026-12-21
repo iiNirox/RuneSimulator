@@ -758,8 +758,19 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.12.0",
+    version: "v7.13.0",
     tag: "Current",
+    title: "Smooth Animations, Modern Lists & Code Cleanup",
+    changes: [
+      "Added smooth CSS Grid expand/collapse animations to all collapsible boxes",
+      "Added lightweight page, sub-tab, and rune/capsule pack switch transitions",
+      "Modernized Rune Pool, Capsule, and picker lists with subtle hover motion",
+      "Cleaned up unused code and deduplicated CSS rules",
+    ],
+  },
+  {
+    version: "v7.12.0",
+    tag: "Update",
     title: "Recreated Capsule Calculator with Minion Odds & Secret Pity",
     changes: [
       "Rebuilt Capsule Calculator with all 13 Prism and Event capsule packs",
@@ -1222,6 +1233,23 @@ window.NIRuneSimBridge = {
 window.formatGameNumber = formatGameNumber;
 window.formatShortLog10 = formatShortLog10;
 window.parseGameNumber = parseGameNumber;
+
+window.triggerSoftSwap = function (el, cls = "ni-swap-in") {
+  if (!el) return;
+  el.classList.remove(
+    "ni-swap-in",
+    "ni-cascade",
+    "page-enter",
+    "page-enter-left",
+    "page-enter-right",
+  );
+  void el.offsetWidth;
+  el.classList.add(cls);
+  clearTimeout(el.__niAnimTimer);
+  el.__niAnimTimer = setTimeout(() => {
+    el.classList.remove(cls);
+  }, 550);
+};
 
 window.addEventListener("DOMContentLoaded", () => {
   const PANEL_TITLE_ICONS = {
@@ -1690,6 +1718,29 @@ window.addEventListener("DOMContentLoaded", () => {
       const key = section.getAttribute("data-collapsible-panel");
       const header = section.firstElementChild;
       if (!key || !header) return;
+
+      // Wrap non-header children into a lightweight CSS Grid container for smooth animated collapse
+      if (!section.querySelector(":scope > .panel-body-wrap")) {
+        const bodyWrap = document.createElement("div");
+        bodyWrap.className = "panel-body-wrap";
+        const bodyInner = document.createElement("div");
+        bodyInner.className = "panel-body-inner";
+        const spaceClasses = [...section.classList].filter((c) =>
+          /^space-y-/.test(c),
+        );
+        if (spaceClasses.length) {
+          bodyWrap.classList.add("panel-body-spaced");
+          spaceClasses.forEach((c) => {
+            section.classList.remove(c);
+            bodyInner.classList.add(c);
+          });
+        }
+        while (header.nextSibling) {
+          bodyInner.appendChild(header.nextSibling);
+        }
+        bodyWrap.appendChild(bodyInner);
+        section.appendChild(bodyWrap);
+      }
 
       const btn = document.createElement("button");
       btn.type = "button";
