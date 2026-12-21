@@ -758,8 +758,18 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.13.0",
+    version: "v7.14.0",
     tag: "Current",
+    title: "New Christmas Noobinials & Max Level Updates",
+    changes: [
+      "Added 4 new Christmas Noobinials with hidden maxes (currmax 1)",
+      "Updated Christmas rune max levels across Snow, Jingle, Gift, and Gears",
+      "Updated Christmas Endings level scaling (0.39 -> 0.395)",
+    ],
+  },
+  {
+    version: "v7.13.0",
+    tag: "Update",
     title: "Smooth Animations, Modern Lists & Code Cleanup",
     changes: [
       "Added smooth CSS Grid expand/collapse animations to all collapsible boxes",
