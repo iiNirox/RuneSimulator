@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index v7110</title>
+    <title>Index v7120</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -1273,7 +1273,7 @@
             data-collapsible-panel="capsule-opening"
           >
             <div
-              class="flex flex-col sm:flex-row items-center justify-between border-b border-[#282b33] pb-2.5 gap-1 text-center"
+              class="flex flex-col sm:flex-row items-center justify-between border-b border-[#282b33] pb-2.5 gap-1.5 text-center"
             >
               <h2
                 class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#f3f4f6]"
@@ -1282,35 +1282,40 @@
                   data-title-icon="capsule-opening"
                   alt=""
                   class="w-5 h-5 object-contain shrink-0"
-                /><span>Capsule Opening</span>
+                /><span>Capsule Calculator</span>
               </h2>
-              <span
-                id="capsuleOpenSpeedPill"
-                class="text-[11px] font-mono px-2 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33]"
-              >
-                1.0s / open
-              </span>
+              <div class="flex items-center gap-1.5">
+                <span
+                  id="capsuleFullLuckPill"
+                  class="hidden text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35"
+                  title="All non-Common rarities scale at full 1.0x Luck exponent"
+                >
+                  Full Luck
+                </span>
+                <span
+                  id="capsuleOpenSpeedPill"
+                  class="text-[11px] font-mono px-2 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33]"
+                >
+                  1.175s / open
+                </span>
+              </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div class="field-card">
-                <label
-                  for="capsuleCostInput"
-                  class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
-                  >Capsule Cost</label
-                >
-                <div class="input-shell">
-                  <span class="input-wing input-wing-left">COST</span>
-                  <input
-                    id="capsuleCostInput"
-                    type="text"
-                    value=""
-                    placeholder="10, 1K"
-                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
-                  />
-                </div>
-              </div>
+            <!-- Capsule Pack Selector -->
+            <div class="field-card">
+              <label
+                for="capsulePackSelect"
+                class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
+                >Capsule Pack</label
+              >
+              <select
+                id="capsulePackSelect"
+                class="w-full field-input px-2.5 py-2 text-xs font-medium text-center cursor-pointer"
+              ></select>
+            </div>
 
+            <!-- Capsule Bulk & Capsule Luck -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div class="field-card">
                 <label
                   for="capsuleBulkInput"
@@ -1331,17 +1336,17 @@
 
               <div class="field-card">
                 <label
-                  for="reservePrismInput"
+                  for="capsuleLuckInput"
                   class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
-                  >Reserve Prism</label
+                  >Capsule Luck</label
                 >
                 <div class="input-shell">
-                  <span class="input-wing input-wing-left">BANK</span>
+                  <span class="input-wing input-wing-left">LUCK</span>
                   <input
-                    id="reservePrismInput"
+                    id="capsuleLuckInput"
                     type="text"
-                    value="1000"
-                    placeholder="0, 10K, 1M"
+                    value="1"
+                    placeholder="1, 100, 1M"
                     class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
                   />
                 </div>
@@ -1351,20 +1356,20 @@
             <!-- Gamepass Toggle -->
             <label
               for="minionMasterCheckbox"
-              class="flex flex-col sm:flex-row items-center justify-center bg-[#101114] hover:bg-[#15171c] border border-[#282b33] rounded p-2.5 gap-2.5 cursor-pointer transition select-none text-center"
+              class="flex flex-col sm:flex-row items-center justify-between bg-[#101114] hover:bg-[#15171c] border border-[#282b33] rounded p-2.5 gap-2 cursor-pointer transition select-none text-center sm:text-left"
             >
-              <div class="flex items-center justify-center gap-2.5 text-center">
+              <div class="flex items-center justify-center gap-2.5">
                 <input
                   id="minionMasterCheckbox"
                   type="checkbox"
                   class="w-3.5 h-3.5 rounded accent-amber-500 cursor-pointer"
                 />
-                <div class="text-center">
+                <div>
                   <div class="text-xs font-medium text-[#e6e8ec]">
                     Minion Master Gamepass
                   </div>
                   <div class="text-[11px] text-[#6b7280]">
-                    Reduces open interval from 1.0s to 0.9s
+                    Opens 25% faster (1.175s &rarr; 0.94s per open)
                   </div>
                 </div>
               </div>
@@ -1372,72 +1377,96 @@
                 id="gamepassBadge"
                 class="text-[11px] font-mono px-2 py-0.5 rounded bg-[#181a1f] text-[#9ca3af] border border-[#282b33]"
               >
-                OFF (1.0s)
+                OFF (1.175s)
               </span>
             </label>
 
-            <!-- Output Readout -->
-            <div
-              class="subpanel p-3.5 flex flex-col items-center justify-center gap-1 text-center"
-            >
-              <div class="text-[11px] text-[#6b7280] text-center">
-                Opening Duration
-              </div>
-              <div
-                id="capsuleCalcResult"
-                class="text-lg font-mono font-semibold text-amber-400 tabular-nums text-center"
-              >
-                7.14s
-              </div>
-              <div
-                id="capsuleCalcSubtext"
-                class="text-xs text-[#9ca3af] text-center"
-              >
-                Net drain: 140 Prism/s from 1K Reserve Prism
-              </div>
-            </div>
-
-            <!-- Breakdown -->
+            <!-- Pack Summary Strip -->
             <div class="grid grid-cols-3 gap-2">
               <div
                 class="subpanel p-2.5 flex flex-col items-center justify-center text-center"
               >
-                <div class="text-[11px] text-[#6b7280] text-center">
-                  Drain / Sec
+                <div
+                  class="text-[10px] text-[#6b7280] uppercase tracking-wider"
+                >
+                  Unit Cost
+                </div>
+                <div
+                  id="capsuleUnitCostStat"
+                  class="text-xs font-mono font-semibold text-[#e6e8ec] mt-0.5 tabular-nums"
+                >
+                  1B Prism
+                </div>
+              </div>
+              <div
+                class="subpanel p-2.5 flex flex-col items-center justify-center text-center"
+              >
+                <div
+                  class="text-[10px] text-[#6b7280] uppercase tracking-wider"
+                >
+                  Open Rate
+                </div>
+                <div
+                  id="capsuleOpenRateStat"
+                  class="text-xs font-mono font-semibold text-amber-300 mt-0.5 tabular-nums"
+                >
+                  12.77 /s
+                </div>
+              </div>
+              <div
+                class="subpanel p-2.5 flex flex-col items-center justify-center text-center"
+              >
+                <div
+                  class="text-[10px] text-[#6b7280] uppercase tracking-wider"
+                >
+                  Cost / Sec
                 </div>
                 <div
                   id="capsuleCostPerSecStat"
-                  class="text-xs font-mono font-semibold text-red-400 mt-0.5 tabular-nums text-center"
+                  class="text-xs font-mono font-semibold text-[#e6e8ec] mt-0.5 tabular-nums"
                 >
-                  150 /s
+                  12.77B /s
                 </div>
               </div>
-              <div
-                class="subpanel p-2.5 flex flex-col items-center justify-center text-center"
-              >
-                <div class="text-[11px] text-[#6b7280] text-center">
-                  Income / Sec
-                </div>
-                <div
-                  id="capsuleGainPerSecStat"
-                  class="text-xs font-mono font-semibold text-emerald-400 mt-0.5 tabular-nums text-center"
-                >
-                  10 /s
-                </div>
-              </div>
-              <div
-                class="subpanel p-2.5 flex flex-col items-center justify-center text-center"
-              >
-                <div class="text-[11px] text-[#6b7280] text-center">
-                  Capsule Opens
-                </div>
-                <div
-                  id="capsuleTotalOpenedStat"
-                  class="text-xs font-mono font-semibold text-[#e6e8ec] mt-0.5 tabular-nums text-center"
-                >
-                  107
-                </div>
-              </div>
+            </div>
+
+            <!-- Optional Prism Sustainment Hint -->
+            <div
+              id="capsuleSustainHint"
+              class="hidden text-[11px] font-mono text-center px-2.5 py-1.5 rounded bg-[#101114] border border-[#282b33] text-[#9ca3af]"
+            ></div>
+
+            <!-- Minion Breakdown Table -->
+            <div
+              class="rounded border border-[#282b33] bg-[#101114] overflow-x-auto"
+            >
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-[#282b33] bg-[#14161b] text-[10px] uppercase tracking-wider text-[#9ca3af]"
+                  >
+                    <th class="py-2 px-2.5 font-semibold">Minion</th>
+                    <th class="py-2 px-2 font-semibold text-right">Odds</th>
+                    <th class="py-2 px-2 font-semibold text-right">
+                      Est. Time
+                    </th>
+                    <th class="py-2 px-2.5 font-semibold text-right">
+                      Est. Cost
+                    </th>
+                  </tr>
+                </thead>
+                <tbody
+                  id="capsuleMinionTableBody"
+                  class="divide-y divide-[#1e2028] text-xs"
+                ></tbody>
+              </table>
+            </div>
+
+            <div
+              id="capsuleCalcFooterNote"
+              class="text-[11px] text-[#6b7280] text-center leading-snug"
+            >
+              Secret pity is factored into expected time &amp; currency.
             </div>
           </section>
 
@@ -2375,7 +2404,7 @@
           <span
             id="footerVersionLabel"
             class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] text-[11px] font-mono text-[#d1d5db] select-none"
-            >v7.11.0</span
+            >v7.12.0</span
           >
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"

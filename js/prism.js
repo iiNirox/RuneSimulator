@@ -217,6 +217,376 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // =====================================================================
+  // CAPSULE DATABASE & LUCK / PITY ENGINE
+  // =====================================================================
+  const CAPSULE_BASE_SECONDS = 1.175;
+  const CAPSULE_LUCK_EXP = {
+    Common: 0,
+    Uncommon: 0.35,
+    Rare: 0.6,
+    Epic: 0.8,
+    Legendary: 1,
+    Mythical: 0.99,
+    Secret: 0.9,
+    Divine: 0.9,
+    Exclusive: 0.7,
+  };
+
+  const CAPSULE_RARITY_STYLES = {
+    Common: {
+      bg: "linear-gradient(180deg,#cccccc,#989898)",
+      text: "#111318",
+      border: "rgba(204,204,204,0.45)",
+    },
+    Uncommon: {
+      bg: "linear-gradient(180deg,#00ff00,#00aa00)",
+      text: "#062106",
+      border: "rgba(0,255,0,0.4)",
+    },
+    Rare: {
+      bg: "linear-gradient(180deg,#00aaff,#007bb9)",
+      text: "#041b2c",
+      border: "rgba(0,170,255,0.45)",
+    },
+    Epic: {
+      bg: "linear-gradient(180deg,#aa00ff,#8100c1)",
+      text: "#f8ecff",
+      border: "rgba(170,0,255,0.5)",
+    },
+    Legendary: {
+      bg: "linear-gradient(180deg,#ffff00,#a7a700)",
+      text: "#221e00",
+      border: "rgba(255,255,0,0.5)",
+    },
+    Mythical: {
+      bg: "linear-gradient(180deg,#ff0000,#aa0000,#ff0000)",
+      text: "#fff1f1",
+      border: "rgba(255,60,60,0.55)",
+    },
+    Secret: {
+      bg: "linear-gradient(180deg,#303030,#181818,#2f2d2d)",
+      text: "#f3f4f6",
+      border: "rgba(255,255,255,0.35)",
+    },
+    Divine: {
+      bg: "linear-gradient(180deg,#ffff7f,#ffaa7f,#ffff7f)",
+      text: "#2b1600",
+      border: "rgba(255,200,127,0.65)",
+    },
+    Exclusive: {
+      bg: "linear-gradient(180deg,#aa55ff,#ff55ff)",
+      text: "#1f052b",
+      border: "rgba(255,85,255,0.5)",
+    },
+  };
+
+  const CAPSULE_DATABASE = [
+    // Prism Capsules
+    {
+      key: "Classic",
+      category: "prism",
+      cost: 1e9,
+      costCurrency: "Prism",
+      fullLuck: false,
+      minions: [
+        { name: "Poor", rarity: "Common", chance: 57.945 },
+        { name: "Zombie", rarity: "Uncommon", chance: 28.975 },
+        { name: "Baddie", rarity: "Rare", chance: 10.05 },
+        { name: "Rich", rarity: "Epic", chance: 2.99 },
+        { name: "Magician", rarity: "Legendary", chance: 1 },
+        { name: "King", rarity: "Mythical", chance: 0.05 },
+        { name: "Galaxy", rarity: "Secret", chance: 0.0025, pity: 40000 },
+      ],
+    },
+    {
+      key: "Super",
+      category: "prism",
+      cost: 7.5e9,
+      costCurrency: "Prism",
+      fullLuck: false,
+      minions: [
+        { name: "Snowman", rarity: "Common", chance: 57.945 },
+        { name: "Miner", rarity: "Uncommon", chance: 28.975 },
+        { name: "Manager", rarity: "Rare", chance: 10.05 },
+        { name: "Gingerbread", rarity: "Epic", chance: 2.99 },
+        { name: "Golem", rarity: "Legendary", chance: 1 },
+        { name: "Dragon", rarity: "Mythical", chance: 0.05 },
+        { name: "Vampire", rarity: "Secret", chance: 0.001, pity: 100000 },
+      ],
+    },
+    {
+      key: "Ancient",
+      category: "prism",
+      cost: 1.25e11,
+      costCurrency: "Prism",
+      fullLuck: false,
+      minions: [
+        { name: "Bandit", rarity: "Common", chance: 73.945 },
+        { name: "Nomand", rarity: "Uncommon", chance: 20.975 },
+        { name: "Gunslinger", rarity: "Rare", chance: 5.05 },
+        { name: "Sultan", rarity: "Epic", chance: 1.39 },
+        { name: "Archaeologist", rarity: "Legendary", chance: 0.35 },
+        { name: "Alchemist", rarity: "Mythical", chance: 0.0125 },
+        { name: "Anubis", rarity: "Secret", chance: 0.0004, pity: 75000 },
+      ],
+    },
+    {
+      key: "Cosmic",
+      category: "prism",
+      cost: 5e14,
+      costCurrency: "Prism",
+      fullLuck: false,
+      minions: [
+        { name: "Aerus", rarity: "Common", chance: 99.7 },
+        { name: "Aquarus", rarity: "Uncommon", chance: 0.3 },
+        { name: "Terrus", rarity: "Rare", chance: 0.03 },
+        { name: "Ignitus", rarity: "Epic", chance: 0.004 },
+        { name: "Chronus", rarity: "Legendary", chance: 0.0005 },
+        {
+          name: "Spatialis",
+          rarity: "Mythical",
+          chance: 0.00014285714285714287,
+        },
+        { name: "Luminus", rarity: "Secret", chance: 0.000025, pity: 175000 },
+      ],
+    },
+    {
+      key: "Yin Yang",
+      category: "prism",
+      cost: 1e17,
+      costCurrency: "Prism",
+      fullLuck: false,
+      minions: [
+        { name: "Yin", rarity: "Common", chance: 49.9995 },
+        { name: "Yang", rarity: "Common", chance: 49.9995 },
+        { name: "Duality", rarity: "Secret", chance: 0.000005, pity: 250000 },
+      ],
+    },
+    {
+      key: "Underwater",
+      category: "prism",
+      cost: 3e18,
+      costCurrency: "Prism",
+      fullLuck: false,
+      minions: [
+        { name: "Sailor", rarity: "Common", chance: 99.7 },
+        { name: "Pufferfish", rarity: "Uncommon", chance: 0.15 },
+        { name: "Fish", rarity: "Rare", chance: 0.01 },
+        { name: "Mermaid", rarity: "Epic", chance: 0.0008 },
+        { name: "Captain", rarity: "Legendary", chance: 0.00002 },
+        { name: "Shark", rarity: "Mythical", chance: 0.000002 },
+        { name: "Kraken", rarity: "Secret", chance: 5e-7, pity: 150000 },
+      ],
+    },
+    {
+      key: "Olympus",
+      category: "prism",
+      cost: 2.5e21,
+      costCurrency: "Prism",
+      fullLuck: true,
+      minions: [
+        { name: "Knight", rarity: "Common", chance: 99.9 },
+        { name: "Satyr", rarity: "Uncommon", chance: 0.00008 },
+        { name: "Minotaur", rarity: "Rare", chance: 0.000025 },
+        { name: "Griffin", rarity: "Epic", chance: 0.000006666666666666667 },
+        {
+          name: "Medusa",
+          rarity: "Legendary",
+          chance: 0.000001818181818181818,
+        },
+        { name: "Eros", rarity: "Mythical", chance: 5e-7 },
+        { name: "Zeus", rarity: "Secret", chance: 8e-8, pity: 150000 },
+      ],
+    },
+    {
+      key: "Shrine",
+      category: "prism",
+      cost: 3.5e27,
+      costCurrency: "Prism",
+      fullLuck: true,
+      minions: [
+        { name: "Astus", rarity: "Common", chance: 99.9 },
+        { name: "Jogo", rarity: "Uncommon", chance: 0.000025 },
+        { name: "Zaruto", rarity: "Rare", chance: 0.000006666666666666667 },
+        { name: "Kugo", rarity: "Epic", chance: 0.000002 },
+        { name: "Liffy", rarity: "Legendary", chance: 5.714285714285714e-7 },
+        { name: "Shadoe", rarity: "Mythical", chance: 1.4285714285714285e-7 },
+        { name: "Kaniki", rarity: "Secret", chance: 2e-8, pity: 150000 },
+        { name: "Zero Two", rarity: "Divine", chance: 1e-9 },
+      ],
+    },
+    {
+      key: "Polar",
+      category: "prism",
+      cost: 2e28,
+      costCurrency: "Prism",
+      fullLuck: true,
+      minions: [
+        { name: "Eskimo", rarity: "Common", chance: 99.9 },
+        { name: "Penguin", rarity: "Rare", chance: 0.0000028571428571428573 },
+        { name: "Yeti", rarity: "Mythical", chance: 1.3333333333333334e-7 },
+      ],
+    },
+    // Event / Special Capsules
+    {
+      key: "Football",
+      category: "event",
+      cost: 2.5e41,
+      costCurrency: "Goals",
+      fullLuck: false,
+      minions: [
+        { name: "David", rarity: "Common", chance: 73.945 },
+        { name: "Neymar", rarity: "Uncommon", chance: 20.975 },
+        { name: "Ronaldinho", rarity: "Rare", chance: 5.05 },
+        { name: "Maradona", rarity: "Epic", chance: 1.99 },
+        { name: "Pele", rarity: "Legendary", chance: 0.45 },
+        { name: "Messi", rarity: "Mythical", chance: 0.025 },
+        { name: "Ronaldo", rarity: "Secret", chance: 0.0015, pity: 75000 },
+      ],
+    },
+    {
+      key: "Halloween",
+      category: "event",
+      cost: 5e26,
+      costCurrency: "CandyCorn",
+      fullLuck: true,
+      minions: [
+        { name: "Skeleton", rarity: "Common", chance: 84.876 },
+        { name: "Undead", rarity: "Uncommon", chance: 12 },
+        { name: "Scarecrow", rarity: "Rare", chance: 2.5 },
+        { name: "Haunted Doll", rarity: "Epic", chance: 0.5 },
+        { name: "Clown", rarity: "Legendary", chance: 0.1 },
+        { name: "Reaper", rarity: "Mythical", chance: 0.02 },
+        { name: "Ghostdeer", rarity: "Secret", chance: 0.004, pity: 5000 },
+      ],
+    },
+    {
+      key: "Thanksgiving",
+      category: "event",
+      cost: 2.5e7,
+      costCurrency: "Pies",
+      fullLuck: true,
+      minions: [
+        { name: "Rex", rarity: "Common", chance: 92 },
+        { name: "Messor", rarity: "Uncommon", chance: 7 },
+        { name: "Auraus", rarity: "Rare", chance: 1 },
+        { name: "Astra", rarity: "Epic", chance: 0.15 },
+        { name: "Infernous", rarity: "Legendary", chance: 0.02 },
+        { name: "Fridge", rarity: "Mythical", chance: 0.005 },
+        { name: "Empyreus", rarity: "Secret", chance: 0.001, pity: 10000 },
+      ],
+    },
+    {
+      key: "Christmas",
+      category: "event",
+      cost: 2e21,
+      costCurrency: "Snow",
+      fullLuck: true,
+      minions: [
+        { name: "Frost Warrior", rarity: "Common", chance: 97.7155 },
+        { name: "Ms Claus", rarity: "Rare", chance: 2 },
+        { name: "Angel", rarity: "Epic", chance: 0.25 },
+        { name: "Christmas Tree", rarity: "Legendary", chance: 0.03 },
+        { name: "The Grinch", rarity: "Mythical", chance: 0.004 },
+        { name: "Snow Queen", rarity: "Secret", chance: 0.0005, pity: 25000 },
+      ],
+    },
+  ];
+
+  const CAPSULE_BY_KEY = Object.fromEntries(
+    CAPSULE_DATABASE.map((c) => [c.key, c]),
+  );
+
+  function formatCapsuleCurrencyName(curKey) {
+    if (curKey === "CandyCorn") return "Candy Corn";
+    return typeof formatRuneCurrencyLabel === "function"
+      ? formatRuneCurrencyLabel(curKey)
+      : String(curKey || "");
+  }
+
+  function renderStyledCurrencyText(amountText, curKey) {
+    const label = formatCapsuleCurrencyName(curKey);
+    const grad =
+      window.NIRuneSimBridge &&
+      typeof window.NIRuneSimBridge.getCurrencyGradient === "function"
+        ? window.NIRuneSimBridge.getCurrencyGradient(curKey)
+        : "linear-gradient(180deg,#ffffff,#d1d5db)";
+    return `<span>${escapeHtmlText(amountText)}</span> <span style="background:${grad};-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700;">${escapeHtmlText(label)}</span>`;
+  }
+
+  function formatCapsuleDurationLog10(secL) {
+    if (secL === null || secL === undefined || isNaN(secL)) return "∞";
+    if (secL < -2) return "<0.01s";
+    const YEAR_L = Math.log10(31557600);
+    if (secL >= YEAR_L + 2) {
+      return `${formatShortLog10(secL - YEAR_L)}y`;
+    }
+    if (secL >= YEAR_L) {
+      const yrs = Math.pow(10, secL - YEAR_L);
+      return `${stripDecimalZeros(yrs.toFixed(yrs < 10 ? 2 : 1))}y`;
+    }
+    return formatPrismDuration(Math.pow(10, secL));
+  }
+
+  function formatCapsuleOddsPair(oneInL) {
+    if (oneInL === null || oneInL === undefined || isNaN(oneInL)) {
+      return { main: "-", sub: "" };
+    }
+    const clampedL = Math.max(0, oneInL);
+    const oneInStr =
+      clampedL < 3
+        ? `1 in ${stripDecimalZeros(Math.pow(10, clampedL).toFixed(clampedL < 1 ? 2 : 1))}`
+        : `1 in ${formatShortLog10(clampedL)}`;
+    let pctStr = "";
+    if (clampedL <= 8) {
+      const pct = Math.pow(10, 2 - clampedL);
+      if (pct >= 10) pctStr = `${stripDecimalZeros(pct.toFixed(2))}%`;
+      else if (pct >= 0.01) pctStr = `${stripDecimalZeros(pct.toFixed(3))}%`;
+      else pctStr = `${pct.toPrecision(2)}%`;
+    } else {
+      pctStr = `<0.000001%`;
+    }
+    return { main: oneInStr, sub: pctStr };
+  }
+
+  // Exact expected capsules for a minion with single-open log10 probability pL and optional hard pity N:
+  // E[capsules] = (1 - (1 - p)^N) / p
+  function calcExpectedCapsulesLog10(pL, pity) {
+    if (!pity || pity <= 0) return Math.max(0, -pL);
+    if (pL <= -15) return Math.log10(pity);
+    const p = Math.pow(10, pL);
+    if (p >= 1) return 0;
+    const u = pity * Math.log1p(-p);
+    const expected = u < -50 ? 1 / p : -Math.expm1(u) / p;
+    return Math.log10(Math.max(1, expected));
+  }
+
+  function populateCapsulePackSelect() {
+    const sel = document.getElementById("capsulePackSelect");
+    if (!sel) return;
+    const prismGroup = document.createElement("optgroup");
+    prismGroup.label = "Prism Capsules";
+    const eventGroup = document.createElement("optgroup");
+    eventGroup.label = "Event Capsules";
+
+    CAPSULE_DATABASE.forEach((cap) => {
+      const opt = document.createElement("option");
+      opt.value = cap.key;
+      const costStr = formatShortLog10(Math.log10(cap.cost));
+      const curName = formatCapsuleCurrencyName(cap.costCurrency);
+      opt.textContent = `${cap.key} — ${costStr} ${curName}`;
+      if (cap.category === "event") eventGroup.appendChild(opt);
+      else prismGroup.appendChild(opt);
+    });
+
+    sel.innerHTML = "";
+    sel.appendChild(prismGroup);
+    sel.appendChild(eventGroup);
+  }
+
+  populateCapsulePackSelect();
+
   function updatePrismModeCalculators() {
     syncPrismInputModeUI();
     const isWkndMode = isWeekendPrismMode();
@@ -234,61 +604,176 @@ window.addEventListener("DOMContentLoaded", () => {
       `${formatGameNumber(prismPerSec)} /s`;
     document.getElementById("statPrismCycle").textContent = `${cycleLength}s`;
 
-    // Update Box 2: Capsule Opening Calculator
-    const capsuleCost = parsePrismNumberAllowZero(
-      document.getElementById("capsuleCostInput").value,
-      0,
-    );
-    const capsuleBulk = Math.max(
-      1,
-      Math.floor(
-        parseGameNumber(document.getElementById("capsuleBulkInput").value, 1),
-      ),
-    );
-    const reservePrism = parsePrismNumberAllowZero(
-      document.getElementById("reservePrismInput").value,
-      0,
-    );
-    const hasGamepass = document.getElementById("minionMasterCheckbox").checked;
+    // Update Box 2: Capsule Calculator (Pack, Bulk, Luck, Gamepass & Secret Pity)
+    const packSelEl = document.getElementById("capsulePackSelect");
+    const selectedPackKey =
+      packSelEl && CAPSULE_BY_KEY[packSelEl.value]
+        ? packSelEl.value
+        : CAPSULE_DATABASE[0].key;
+    const activeCapsule = CAPSULE_BY_KEY[selectedPackKey];
 
-    const openInterval = hasGamepass ? 0.94 : 1.175;
-    const costPerOpenBatch = capsuleCost * capsuleBulk;
-    const costPerSec = costPerOpenBatch / openInterval;
-    const netDrainPerSec = costPerSec - prismPerSec;
+    const bulkRaw = document.getElementById("capsuleBulkInput")?.value ?? "1";
+    const bulkBN = parseBigGameNumber(bulkRaw, 1);
+    const bulkL =
+      bulkBN && bulkBN.gt(new BigNumber(1)) ? Math.max(0, bulkBN.log10()) : 0;
 
-    document.getElementById("capsuleOpenSpeedPill").textContent =
-      `${openInterval}s / open`;
-    const badgeEl = document.getElementById("gamepassBadge");
-    if (hasGamepass) {
-      badgeEl.textContent = `ON (${openInterval}s)`;
-      badgeEl.className =
-        "text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-center";
-    } else {
-      badgeEl.textContent = `OFF (${openInterval}s)`;
-      badgeEl.className =
-        "text-[11px] font-mono px-2 py-0.5 rounded bg-[#181a1f] text-[#9ca3af] border border-[#282b33] text-center";
+    const luckRaw = document.getElementById("capsuleLuckInput")?.value ?? "1";
+    const luckBN = parseBigGameNumber(luckRaw, 1);
+    const luckL =
+      luckBN && luckBN.gt(new BigNumber(1)) ? Math.max(0, luckBN.log10()) : 0;
+
+    const hasGamepass = Boolean(
+      document.getElementById("minionMasterCheckbox")?.checked,
+    );
+    const openInterval =
+      Math.round((CAPSULE_BASE_SECONDS / (hasGamepass ? 1.25 : 1)) * 1000) /
+      1000;
+    const openIntervalL = Math.log10(openInterval);
+    const capsPerSecL = bulkL - openIntervalL;
+    const unitCostL = Math.log10(activeCapsule.cost);
+    const costPerSecL = unitCostL + capsPerSecL;
+
+    const speedPillEl = document.getElementById("capsuleOpenSpeedPill");
+    if (speedPillEl) speedPillEl.textContent = `${openInterval}s / open`;
+
+    const fullLuckPillEl = document.getElementById("capsuleFullLuckPill");
+    if (fullLuckPillEl) {
+      fullLuckPillEl.classList.toggle("hidden", !activeCapsule.fullLuck);
     }
 
-    document.getElementById("capsuleCostPerSecStat").textContent =
-      `${formatGameNumber(costPerSec)} /s`;
-    document.getElementById("capsuleGainPerSecStat").textContent =
-      `${formatGameNumber(prismPerSec)} /s`;
+    const badgeEl = document.getElementById("gamepassBadge");
+    if (badgeEl) {
+      if (hasGamepass) {
+        badgeEl.textContent = `ON (${openInterval}s)`;
+        badgeEl.className =
+          "text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40 text-center";
+      } else {
+        badgeEl.textContent = `OFF (${openInterval}s)`;
+        badgeEl.className =
+          "text-[11px] font-mono px-2 py-0.5 rounded bg-[#181a1f] text-[#9ca3af] border border-[#282b33] text-center";
+      }
+    }
 
-    const resultEl = document.getElementById("capsuleCalcResult");
-    const subtextEl = document.getElementById("capsuleCalcSubtext");
-    const totalOpenedEl = document.getElementById("capsuleTotalOpenedStat");
+    const unitCostEl = document.getElementById("capsuleUnitCostStat");
+    if (unitCostEl) {
+      unitCostEl.innerHTML = renderStyledCurrencyText(
+        formatShortLog10(unitCostL),
+        activeCapsule.costCurrency,
+      );
+    }
+    const openRateEl = document.getElementById("capsuleOpenRateStat");
+    if (openRateEl) {
+      const rateStr =
+        capsPerSecL < 3
+          ? stripDecimalZeros(Math.pow(10, capsPerSecL).toFixed(2))
+          : formatShortLog10(capsPerSecL);
+      openRateEl.textContent = `${rateStr} /s`;
+    }
+    const costPerSecEl = document.getElementById("capsuleCostPerSecStat");
+    if (costPerSecEl) {
+      costPerSecEl.innerHTML = `${renderStyledCurrencyText(formatShortLog10(costPerSecL), activeCapsule.costCurrency)}<span class="text-[#9ca3af]">/s</span>`;
+    }
 
-    if (costPerSec <= 0 || prismPerSec >= costPerSec) {
-      resultEl.textContent = "You can open for ∞";
-      const netSurplus = prismPerSec - costPerSec;
-      subtextEl.textContent = `Passive gain (${formatGameNumber(prismPerSec)}/s) ≥ capsule cost (${formatGameNumber(costPerSec)}/s) • +${formatGameNumber(netSurplus)}/s net gain`;
-      totalOpenedEl.textContent = "∞";
-    } else {
-      const secondsLasted = reservePrism / netDrainPerSec;
-      const totalOpens = Math.floor(secondsLasted / openInterval);
-      resultEl.textContent = formatPrismDuration(secondsLasted);
-      subtextEl.textContent = `Net drain: ${formatGameNumber(netDrainPerSec)} Prism/s • Lasts ${formatGameNumber(secondsLasted)}s from ${formatGameNumber(reservePrism)} Reserve Prism`;
-      totalOpenedEl.textContent = formatGameNumber(totalOpens, 0);
+    // Optional Prism sustainment hint when viewing a Prism pack with passive Prism income entered
+    const sustainHintEl = document.getElementById("capsuleSustainHint");
+    if (sustainHintEl) {
+      if (activeCapsule.costCurrency === "Prism" && prismPerSec > 0) {
+        const prismPerSecL = Math.log10(prismPerSec);
+        sustainHintEl.classList.remove("hidden");
+        if (prismPerSecL >= costPerSecL - 1e-12) {
+          sustainHintEl.innerHTML = `<span class="text-emerald-400">Self-Sustained &infin;</span> &bull; Passive ${escapeHtmlText(formatGameNumber(prismPerSec))}/s &ge; Cost ${escapeHtmlText(formatShortLog10(costPerSecL))}/s`;
+        } else {
+          const pct = Math.pow(10, prismPerSecL - costPerSecL) * 100;
+          const pctStr =
+            pct >= 0.1 ? `${stripDecimalZeros(pct.toFixed(1))}%` : "<0.1%";
+          sustainHintEl.innerHTML = `Passive Prism covers <span class="text-amber-300">${pctStr}</span> of continuous opening cost`;
+        }
+      } else {
+        sustainHintEl.classList.add("hidden");
+      }
+    }
+
+    // Compute luck-weighted probabilities & pity-adjusted expected time/cost for every minion
+    let totalWeightL = null;
+    const weightedMinions = activeCapsule.minions.map((m) => {
+      const exp =
+        activeCapsule.fullLuck && m.rarity !== "Common"
+          ? 1
+          : CAPSULE_LUCK_EXP[m.rarity] || 0;
+      const wL = m.chance > 0 ? Math.log10(m.chance) + exp * luckL : null;
+      if (wL !== null) {
+        totalWeightL = totalWeightL === null ? wL : logAdd10(totalWeightL, wL);
+      }
+      return { m, wL };
+    });
+
+    const tbodyEl = document.getElementById("capsuleMinionTableBody");
+    if (tbodyEl) {
+      tbodyEl.innerHTML = weightedMinions
+        .map(({ m, wL }) => {
+          const rStyle =
+            CAPSULE_RARITY_STYLES[m.rarity] || CAPSULE_RARITY_STYLES.Common;
+          const pL =
+            wL !== null && totalWeightL !== null ? wL - totalWeightL : null;
+          const oneInL = pL !== null ? Math.max(0, -pL) : null;
+          const odds = formatCapsuleOddsPair(oneInL);
+
+          const hasPity = Boolean(m.pity && m.pity > 0);
+          const expectedCapsL =
+            pL !== null ? calcExpectedCapsulesLog10(pL, m.pity) : null;
+          const timeSecL =
+            expectedCapsL !== null ? expectedCapsL - capsPerSecL : null;
+          const totalCostL =
+            expectedCapsL !== null ? expectedCapsL + unitCostL : null;
+
+          let pityMetaHtml = "";
+          let maxTimeHtml = "";
+          let maxCostHtml = "";
+          if (hasPity) {
+            const pityL = Math.log10(m.pity);
+            const pityTimeL = pityL - capsPerSecL;
+            const pityCostL = pityL + unitCostL;
+            const pityCountStr = formatShortLog10(pityL);
+            pityMetaHtml = `<span class="inline-block ml-1 px-1.5 py-0.2 rounded text-[9px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/35" title="Guaranteed after ${m.pity.toLocaleString()} capsules without pulling">Pity ${escapeHtmlText(pityCountStr)}</span>`;
+            maxTimeHtml = `<div class="text-[10px] text-[#6b7280] font-mono">Max ${escapeHtmlText(formatCapsuleDurationLog10(pityTimeL))}</div>`;
+            maxCostHtml = `<div class="text-[10px] text-[#6b7280] font-mono">Max ${escapeHtmlText(formatShortLog10(pityCostL))}</div>`;
+          }
+
+          return `<tr class="hover:bg-[#151820] transition-colors">
+            <td class="py-2 px-2.5 align-middle">
+              <div class="font-medium text-[#f3f4f6] leading-tight">${escapeHtmlText(m.name)}</div>
+              <div class="mt-0.5 flex flex-wrap items-center gap-1">
+                <span class="inline-block px-1.5 py-0.2 rounded text-[9px] font-semibold tracking-wide" style="background:${rStyle.bg};color:${rStyle.text};border:1px solid ${rStyle.border};">${escapeHtmlText(m.rarity)}</span>${pityMetaHtml}
+              </div>
+            </td>
+            <td class="py-2 px-2 text-right align-middle font-mono tabular-nums whitespace-nowrap">
+              <div class="text-[#e6e8ec] font-medium">${escapeHtmlText(odds.main)}</div>
+              <div class="text-[10px] text-[#6b7280]">${escapeHtmlText(odds.sub)}</div>
+            </td>
+            <td class="py-2 px-2 text-right align-middle font-mono tabular-nums whitespace-nowrap">
+              <div class="text-amber-300 font-semibold">${escapeHtmlText(formatCapsuleDurationLog10(timeSecL))}</div>
+              ${maxTimeHtml}
+            </td>
+            <td class="py-2 px-2.5 text-right align-middle font-mono tabular-nums whitespace-nowrap">
+              <div class="text-[#e6e8ec] font-semibold">${renderStyledCurrencyText(formatShortLog10(totalCostL), activeCapsule.costCurrency)}</div>
+              ${maxCostHtml}
+            </td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    const footerNoteEl = document.getElementById("capsuleCalcFooterNote");
+    if (footerNoteEl) {
+      const luckLabel =
+        luckL < 3
+          ? stripDecimalZeros(Math.pow(10, luckL).toFixed(2))
+          : formatShortLog10(luckL);
+      const hasAnyPity = activeCapsule.minions.some((m) => m.pity);
+      const parts = [`Calculated at x${luckLabel} Luck`];
+      if (activeCapsule.fullLuck) parts.push("Full Luck (1.0x non-Common)");
+      if (hasAnyPity) parts.push("Secret pity factored into Est. Time & Cost");
+      footerNoteEl.textContent = parts.join(" • ");
     }
 
     // Update Box 3: Passive Prism Income (with optional Weekend Boost up to 52h @ 1.5x)
@@ -345,9 +830,12 @@ window.addEventListener("DOMContentLoaded", () => {
           prismWeekendPerCycle:
             document.getElementById("prismWeekendPerCycleInput")?.value ?? "",
           cycleLength: document.getElementById("prismCycleLengthInput").value,
-          capsuleCost: document.getElementById("capsuleCostInput").value,
-          capsuleBulk: document.getElementById("capsuleBulkInput").value,
-          reservePrism: document.getElementById("reservePrismInput").value,
+          capsulePack:
+            document.getElementById("capsulePackSelect")?.value ?? "Classic",
+          capsuleBulk:
+            document.getElementById("capsuleBulkInput")?.value ?? "15",
+          capsuleLuck:
+            document.getElementById("capsuleLuckInput")?.value ?? "1",
           hasGamepass: hasGamepass,
           calcTime: document.getElementById("prismCalcTimeInput").value,
           includeWeekendBoost: Boolean(
@@ -400,12 +888,18 @@ window.addEventListener("DOMContentLoaded", () => {
       }
       if (ps.cycleLength !== undefined)
         document.getElementById("prismCycleLengthInput").value = ps.cycleLength;
-      if (ps.capsuleCost !== undefined)
-        document.getElementById("capsuleCostInput").value = ps.capsuleCost;
-      if (ps.capsuleBulk !== undefined)
-        document.getElementById("capsuleBulkInput").value = ps.capsuleBulk;
-      if (ps.reservePrism !== undefined)
-        document.getElementById("reservePrismInput").value = ps.reservePrism;
+      if (ps.capsulePack !== undefined && CAPSULE_BY_KEY[ps.capsulePack]) {
+        const pSel = document.getElementById("capsulePackSelect");
+        if (pSel) pSel.value = ps.capsulePack;
+      }
+      if (ps.capsuleBulk !== undefined) {
+        const bInp = document.getElementById("capsuleBulkInput");
+        if (bInp) bInp.value = ps.capsuleBulk;
+      }
+      if (ps.capsuleLuck !== undefined) {
+        const lInp = document.getElementById("capsuleLuckInput");
+        if (lInp) lInp.value = ps.capsuleLuck;
+      }
       if (ps.hasGamepass !== undefined)
         document.getElementById("minionMasterCheckbox").checked = Boolean(
           ps.hasGamepass,
@@ -499,9 +993,8 @@ window.addEventListener("DOMContentLoaded", () => {
     "prismPerCycleInput",
     "prismWeekendPerCycleInput",
     "prismCycleLengthInput",
-    "capsuleCostInput",
     "capsuleBulkInput",
-    "reservePrismInput",
+    "capsuleLuckInput",
     "prismCalcTimeInput",
     "prismWeekendTimeInput",
   ].forEach((id) => {
@@ -513,6 +1006,10 @@ window.addEventListener("DOMContentLoaded", () => {
   document
     .getElementById("minionMasterCheckbox")
     .addEventListener("change", updatePrismModeCalculators);
+  const capPackSelListenerEl = document.getElementById("capsulePackSelect");
+  if (capPackSelListenerEl) {
+    capPackSelListenerEl.addEventListener("change", updatePrismModeCalculators);
+  }
 
   document.querySelectorAll(".prism-preset-btn").forEach((btn) => {
     btn.addEventListener("click", () => {

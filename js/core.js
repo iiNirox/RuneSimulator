@@ -758,8 +758,19 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.11.0",
+    version: "v7.12.0",
     tag: "Current",
+    title: "Recreated Capsule Calculator with Minion Odds & Secret Pity",
+    changes: [
+      "Rebuilt Capsule Calculator with all 13 Prism and Event capsule packs",
+      "Added Capsule Bulk, Capsule Luck, and Minion Master Gamepass (1.175s / 0.94s) inputs",
+      "Calculated exact per-minion effective odds, expected time, and currency cost",
+      "Factored Secret hard pity into expected time/cost with guaranteed max caps",
+    ],
+  },
+  {
+    version: "v7.11.0",
+    tag: "Update",
     title: "Christmas Part 2: Gears Pack, 9 New Noobinials & Worker Cap Sync",
     changes: [
       "Added Gears Christmas event pack with 9 runes (3 hidden Noobinials capped at Lv. 1)",
