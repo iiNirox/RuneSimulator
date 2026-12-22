@@ -758,14 +758,14 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.16.4",
+    version: "v7.16.5",
     tag: "Current",
-    title: "Smart Rune Farm Guide, Pinned Runes & Stat Icons",
+    title: "Live Worker Farm Guide, Current Level Sync & Stat Icons",
     changes: [
-      "Added Farm Guide page inside the Rune Pool box with Prestige & Stat filters",
+      "Added Farm Guide inside Rune Pool with live Cloudflare Worker stat fetching",
+      "Added 'Use the level set in Current Level' toggle to hide already-maxed stats",
       "Added hover pin icons & full-column Pinned Runes tracker (up to 15 pins)",
-      "Added game stat icons to Player Stats Bulk/Luck/Speed labels (including Events)",
-      "Fixed missing Max Level under Noobinial runes in Rune Pool",
+      "Added game icons to Player Stats Bulk/Luck/Speed labels & fixed Noobinial Max Lv.",
     ],
   },
   {

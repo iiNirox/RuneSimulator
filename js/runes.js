@@ -31,6 +31,7 @@ const state = {
   guideStats: [], // selected stat keys
   guideHorizonSec: 600, // smart RPS farm window in seconds (60 | 600 | 3600)
   guideShowEventStats: false,
+  guideUseCurrentLevel: false,
   rpsProfiles: {
     "Normal RPS": {
       bulk: "1",
@@ -175,6 +176,7 @@ function saveSettings() {
       guideStats: state.guideStats,
       guideHorizonSec: state.guideHorizonSec,
       guideShowEventStats: state.guideShowEventStats,
+      guideUseCurrentLevel: state.guideUseCurrentLevel,
     };
     localStorage.setItem("noob_rune_sim_settings", JSON.stringify(settings));
   } catch (e) {}
@@ -265,6 +267,9 @@ function loadSettings() {
       }
       if (typeof settings.guideShowEventStats === "boolean") {
         state.guideShowEventStats = settings.guideShowEventStats;
+      }
+      if (typeof settings.guideUseCurrentLevel === "boolean") {
+        state.guideUseCurrentLevel = settings.guideUseCurrentLevel;
       }
       if (settings.rpsProfiles && typeof settings.rpsProfiles === "object") {
         [
@@ -3278,797 +3283,51 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // =========================================================================
-// 8. SMART RUNE FARM GUIDE & PINNED RUNES (v7.16.4)
+// 8. SMART RUNE FARM GUIDE & PINNED RUNES (v7.16.5)
 // =========================================================================
-const RUNE_GUIDE_META = {
-  packs: {
-    Basic: { realm: "Realm 1", prestige: 1, isEvent: false, order: 1 },
-    Super: { realm: "Realm 1", prestige: 3, isEvent: false, order: 2 },
-    Advanced: { realm: "Realm 1", prestige: 6, isEvent: false, order: 3 },
-    "Cosmic Prism": {
-      realm: "Realm 1",
-      prestige: 2,
-      isEvent: false,
-      order: 10,
-    },
-    Hacker: { realm: "Realm 1", prestige: 8, isEvent: false, order: 999 },
-    "Pro Hacker": {
-      realm: "Realm 1",
-      prestige: 27,
-      isEvent: false,
-      order: 999.5,
-    },
-    Awakend: { realm: "Realm 1", prestige: 8, isEvent: false, order: 1000 },
-    Snowy: { realm: "Realm 2", prestige: 8, isEvent: false, order: 4 },
-    Deepcore: { realm: "Realm 2", prestige: 8, isEvent: false, order: 6 },
-    Shard: { realm: "Realm 2", prestige: 18, isEvent: false, order: 7 },
-    Winter: { realm: "Realm 2", prestige: 31, isEvent: false, order: 7.33 },
-    "Lumber Jack": {
-      realm: "Realm 2",
-      prestige: 31,
-      isEvent: false,
-      order: 7.66,
-    },
-    Dunes: { realm: "Realm 3", prestige: 12, isEvent: false, order: 8 },
-    Sunfire: { realm: "Realm 3", prestige: 14, isEvent: false, order: 9 },
-    "Sunstorm Prism": {
-      realm: "Realm 3",
-      prestige: 12,
-      isEvent: false,
-      order: 10,
-    },
-    "Mini Noobinial": {
-      realm: "Realm 3",
-      prestige: 14,
-      isEvent: false,
-      order: 10.5,
-    },
-    Starlight: { realm: "Realm 4", prestige: 15, isEvent: false, order: 11 },
-    Cosma: { realm: "Realm 4", prestige: 17, isEvent: false, order: 12 },
-    Light: { realm: "Realm 4", prestige: 19, isEvent: false, order: 13 },
-    Dark: { realm: "Realm 4", prestige: 19, isEvent: false, order: 14 },
-    Underwater: { realm: "Realm 5", prestige: 19, isEvent: false, order: 14 },
-    Atlantis: { realm: "Realm 5", prestige: 21, isEvent: false, order: 15 },
-    "Aquatic Prism": {
-      realm: "Realm 5",
-      prestige: 19,
-      isEvent: false,
-      order: 16,
-    },
-    "Mini Non Noobinial": {
-      realm: "Realm 5",
-      prestige: 19,
-      isEvent: false,
-      order: 17,
-    },
-    Ares: { realm: "Realm 6", prestige: 24, isEvent: false, order: 15 },
-    Apollo: { realm: "Realm 6", prestige: 25, isEvent: false, order: 16 },
-    Zeus: { realm: "Realm 6", prestige: 26, isEvent: false, order: 17 },
-    Colloseum: { realm: "Realm 6", prestige: 27, isEvent: false, order: 18 },
-    Sakura: { realm: "Realm 7", prestige: 27, isEvent: false, order: 19 },
-    Torii: { realm: "Realm 7", prestige: 27, isEvent: false, order: 20 },
-    Bushido: { realm: "Realm 7", prestige: 27, isEvent: false, order: 21 },
-    Oni: { realm: "Realm 7", prestige: 30, isEvent: false, order: 22 },
-    Football: { realm: "Events", prestige: 0, isEvent: true, order: 1000 },
-    Spooky: { realm: "Events", prestige: 0, isEvent: true, order: 1001 },
-    Pumpkin: { realm: "Events", prestige: 0, isEvent: true, order: 1002 },
-    Witch: { realm: "Events", prestige: 0, isEvent: true, order: 1003 },
-    Thanksgiving: { realm: "Events", prestige: 0, isEvent: true, order: 1004 },
-    Turkey: { realm: "Events", prestige: 0, isEvent: true, order: 1005 },
-    Snow: { realm: "Events", prestige: 0, isEvent: true, order: 1006 },
-    Jingle: { realm: "Events", prestige: 0, isEvent: true, order: 1007 },
-    Gift: { realm: "Events", prestige: 0, isEvent: true, order: 1008 },
-    Gears: { realm: "Events", prestige: 0, isEvent: true, order: 1009 },
-  },
-  tags: {
-    Basic: {
-      Rookie: ["Oof"],
-      Learner: ["RuneLuck"],
-      Trained: ["Oof", "RuneBulk"],
-      Skilled: ["Oof", "RuneLuck"],
-      Expert: ["Oof", "RuneBulk"],
-      Master: ["Oof", "RuneBulk"],
-      Grandmaster: ["Oof", "RuneBulk"],
-      Celestial: ["Oof", "RuneBulk", "RuneLuck"],
-      Immortal: ["Oof", "RuneBulk", "RuneLuck"],
-      Shadow: ["Oof", "Prism", "RuneBulk"],
-      Phantom: ["Oof", "Prism", "RuneLuck", "RuneBulk"],
-      Atomic: ["Oof", "Prism", "TierLuck", "TierBulk"],
-      "Chronos Core": ["Prism", "RuneBulk", "TierBulk"],
-    },
-    Super: {
-      Initiate: ["Oof"],
-      Adept: ["RuneBulk"],
-      Veteran: ["Oof", "RuneLuck"],
-      Champion: ["Oof"],
-      Ascended: ["RuneLuck", "RuneBulk"],
-      Transcendent: ["Oof", "RuneLuck", "RuneBulk"],
-      Universal: ["Oof", "RuneLuck", "RuneBulk", "TierLuck"],
-      Omnipotent: ["RuneLuck", "RuneBulk"],
-      Eclipse: ["Oof", "Prism", "RuneBulk"],
-      Void: ["Oof", "Prism", "RuneLuck", "RuneBulk"],
-      Primordial: ["Oof", "TierLuck", "TierBulk"],
-      "Oblivion Sigil": ["Oof", "TierLuck", "Prism", "TierBulk"],
-    },
-    Advanced: {
-      Little: ["Oof"],
-      Standard: ["Oof"],
-      Superior: ["Oof"],
-      Prime: ["RuneLuck"],
-      Apex: ["Oof", "RuneBulk", "RuneLuck"],
-      Ethereal: ["Oof", "RuneLuck"],
-      Divine: ["Oof", "RuneBulk", "RuneLuck"],
-      Infinite: ["Oof", "RuneBulk", "RuneLuck"],
-      Abyss: ["Oof", "Prism", "RuneLuck", "RuneBulk"],
-      Enigma: ["Oof", "Prism", "RuneBulk"],
-      "Seraphim’s Tear": ["Oof", "TierLuck", "TierBulk"],
-      Aetherion: ["Oof", "Prism", "TierBulk", "TierLuck"],
-    },
-    "Cosmic Prism": {
-      Lucent: ["Oof"],
-      Chroma: ["Oof", "TierBulk", "RuneBulk"],
-      Fractal: ["PrismRuneBulk"],
-      Refraction: ["Oof", "TierLuck", "RuneBulk"],
-      Tessellation: ["PrismRuneBulk", "Oof", "RuneBulk"],
-      Hyperlight: ["Oof", "TierBulk", "RuneBulk"],
-      "Prism God": ["PrismRuneBulk", "Oof", "RuneBulk"],
-      Voidglass: ["PrismRuneBulk", "Oof", "TierBulk"],
-      Godshard: ["PrismRuneBulk", "Oof"],
-      "Ultimate Shard": ["Prism", "Oof", "RuneBulk", "TierLuck"],
-    },
-    Hacker: {
-      Script: ["Oof"],
-      Protocol: ["Oof"],
-      Expliot: ["Oof"],
-      Root: ["Oof", "RuneBulk"],
-      Rootkit: ["Oof", "RuneLuck", "RuneBulk"],
-      Masterkey: ["Oof", "RuneBulk", "RuneLuck"],
-      Stuxnet: ["Oof", "TierBulk", "TierLuck", "Prism"],
-      Glitched: ["RuneLuck"],
-      Firewall: ["RuneLuck"],
-      "Connor Hacked it": ["Oof", "RuneLuck"],
-      "Anti-Cheat": ["RuneLuck", "Prism", "RuneBulk"],
-      "Unstoppable Virus": [
-        "Oof",
-        "TierLuck",
-        "Prism",
-        "RuneBulk",
-        "PrismRuneBulk",
-        "PrismRuneLuck",
-      ],
-    },
-    "Pro Hacker": {
-      Ceasar: ["RuneLuck"],
-      Affine: ["RuneLuck"],
-      Hill: ["RuneLuck", "TierLuck"],
-      "Brute Force": ["RuneBulk", "RuneLuck", "TierBulk", "TierLuck", "Prism"],
-      "DDOS Attack": ["RuneBulk", "RuneLuck", "TierBulk", "TierLuck", "Prism"],
-      "SQL Injection": [
-        "RuneBulk",
-        "RuneLuck",
-        "TierBulk",
-        "TierLuck",
-        "Prism",
-      ],
-      "Unstoppable Hacker": [
-        "RuneBulk",
-        "RuneLuck",
-        "TierBulk",
-        "TierLuck",
-        "Prism",
-      ],
-    },
-    Awakend: {
-      Potential: ["Oof", "TierLuck"],
-      Limitless: ["Oof"],
-      Incomparable: ["Oof"],
-      Unfathomable: ["Oof"],
-      Unmatched: ["Oof"],
-      Unbelievable: ["Oof"],
-      Untouchable: ["Oof"],
-      Unstoppable: ["Oof"],
-      Unrivaled: ["Oof"],
-      Unconquerable: ["Oof", "RuneBulk", "TierLuck"],
-      Unforgettable: ["Oof", "TierLuck", "TierBulk", "RuneBulk", "RuneLuck"],
-      Otherworldly: [
-        "Oof",
-        "TierLuck",
-        "TierBulk",
-        "RuneBulk",
-        "RuneLuck",
-        "PrismRuneBulk",
-      ],
-      "Cosmic Origin": ["Oof", "TierLuck", "TierBulk", "RuneBulk", "RuneLuck"],
-    },
-    Snowy: {
-      Snow: ["Oof"],
-      Frost: ["Oof"],
-      Ice: ["Oof", "RuneLuck"],
-      Glacier: ["Oof", "RuneBulk", "RuneLuck"],
-      Blizzard: ["RuneBulk"],
-      Tundra: ["Oof"],
-      Arctic: ["Oof", "RuneLuck"],
-      Permafrost: ["Oof", "RuneLuck"],
-      Whiteout: ["Oof", "RuneBulk"],
-      Icebound: ["Oof", "TierLuck"],
-      Everfrost: ["Oof", "Prism", "RuneBulk"],
-    },
-    Deepcore: {
-      Dust: ["Oof"],
-      Pebble: ["Oof"],
-      Echo: ["Oof", "RuneLuck"],
-      Stalagmite: ["Oof"],
-      Cavern: ["Oof", "RuneLuck"],
-      Crystalborn: ["RuneLuck"],
-      Earthshaker: ["RuneBulk"],
-      Golemheart: ["Oof", "RuneLuck"],
-      "Stone Titan": ["Oof", "TierBulk"],
-      "Cave Guardian": ["Oof", "TierLuck"],
-      "Deep Spirit": ["Prism", "TierBulk", "TierLuck"],
-    },
-    Shard: {
-      "Air Shard": ["Oof"],
-      "Water Shard": ["Oof"],
-      "Earth Shard": ["Oof"],
-      "Fire Shard": ["Oof"],
-      "Ice Shard": ["Oof", "RuneLuck"],
-      "Poison Shard": ["Oof"],
-      "Metal Shard": ["Oof", "RuneLuck"],
-      "Light Shard": ["Oof"],
-      "Shadow Shard": ["Oof", "RuneLuck"],
-      "Galactic Shard": ["Prism", "Oof"],
-      "Elemental Shard": ["TierLuck", "RuneBulk"],
-      "Dragon Shard": ["TierLuck", "Oof", "RuneBulk"],
-    },
-    Winter: {
-      Icey: ["Oof"],
-      Snowflake: ["Oof"],
-      Cold: ["Oof"],
-      Freezing: ["Oof"],
-      Frozen: ["Oof"],
-      "The North": ["Oof"],
-      Snowman: ["Oof"],
-      "Ice Age": ["Oof"],
-      "Frozen Water": ["Oof"],
-      "Winter Wonder": ["Oof", "TierBulk", "RuneBulk", "RuneLuck"],
-      Frostwave: ["TierLuck", "RuneLuck", "RuneBulk"],
-      "Absolute Zero": ["TierLuck", "RuneLuck", "RuneBulk"],
-    },
-    "Lumber Jack": {
-      Tree: ["Oof"],
-      Sap: ["Oof"],
-      Log: ["Oof"],
-      Timber: ["Oof"],
-      Stick: ["Oof"],
-      "Hard Wood": ["Oof"],
-      Forest: ["Oof"],
-      Woodland: ["Oof"],
-      Stump: ["Oof", "TierBulk", "RuneBulk"],
-      Deepwood: ["Oof", "TierBulk", "RuneBulk"],
-      "Legends of the Woods": ["TierLuck", "RuneLuck", "RuneBulk"],
-      "Ashes of a God": ["TierLuck", "RuneLuck", "RuneBulk"],
-    },
-    Dunes: {
-      Marrow: ["Oof"],
-      Skull: ["Oof"],
-      Dune: ["RuneLuck", "Oof"],
-      Oasis: ["Oof"],
-      Mirage: ["Oof", "TierLuck"],
-      Sunspire: ["Oof", "RuneLuck"],
-      "Eternal Sand": ["Oof"],
-      Sphinx: ["Oof", "TierLuck"],
-      "Ancient Fragment": ["RuneBulk", "Oof", "TierLuck"],
-      Anubis: ["Oof", "TierLuck"],
-    },
-    Sunfire: {
-      Ashen: ["Oof"],
-      Parched: ["Oof"],
-      Cactus: ["Oof", "RuneLuck"],
-      Scorch: ["Oof", "TierBulk"],
-      Spark: ["Oof"],
-      Flare: ["Oof"],
-      "Desert Jewel": ["Oof", "RuneBulk", "TierLuck"],
-      "Solar Titan": ["Oof", "TierBulk", "TierLuck", "RuneLuck"],
-      "Immortal Sun": ["Oof", "RuneBulk", "RuneLuck"],
-      Pharaoh: ["Oof", "RuneBulk", "Prism"],
-      Horus: ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
-      "Secrets Of Egypt": ["RuneBulk", "Oof", "TierLuck", "TierBulk"],
-    },
-    "Sunstorm Prism": {
-      Cinderfall: ["Oof"],
-      Shadowflare: ["PrismRuneLuck", "PrismRuneBulk"],
-      Dawnshard: ["PrismRuneBulk"],
-      Lumina: ["PrismRuneLuck"],
-      Pyrestone: ["PrismRuneLuck", "Oof"],
-      Helios: ["PrismRuneLuck", "PrismRuneBulk"],
-      Starforge: ["PrismRuneLuck", "PrismRuneBulk"],
-      Celestia: ["PrismRuneBulk", "TierLuck", "FootballRuneBulk", "Oof"],
-      Eternis: [
-        "PrismRuneBulk",
-        "Oof",
-        "Prism",
-        "RuneBulk",
-        "FootballRuneBulk",
-      ],
-      Omnira: [
-        "PrismRuneBulk",
-        "PrismRuneLuck",
-        "Prism",
-        "Oof",
-        "RuneBulk",
-        "TierLuck",
-      ],
-    },
-    "Mini Noobinial": {
-      "Mini Noob": ["RuneBulk", "Oof"],
-      Noob: ["TierLuck", "RuneBulk", "Oof"],
-      "Big Noob": ["Oof"],
-      "Huge Noob": ["Oof"],
-      "Giant Noob": ["Oof", "TierLuck"],
-      "Colossal Noob": ["Oof", "TierLuck", "RuneBulk", "RuneLuck"],
-      "Biggest Noob of all time": ["Oof", "TierLuck", "RuneBulk", "RuneLuck"],
-      "The Ultimate Noob": [
-        "Oof",
-        "TierBulk",
-        "TierLuck",
-        "RuneBulk",
-        "RuneLuck",
-        "Prism",
-      ],
-      "The Worst": [
-        "RuneBulk",
-        "RuneLuck",
-        "Oof",
-        "TierBulk",
-        "TierLuck",
-        "Prism",
-      ],
-    },
-    Starlight: {
-      Moonlight: ["Oof"],
-      Sunlight: ["Oof"],
-      Invasion: ["RuneLuck", "Oof"],
-      Alien: ["Oof"],
-      Universe: ["Oof"],
-      Gravity: ["Oof", "RuneLuck"],
-      Dimensional: ["Oof", "TierLuck"],
-      Meteor: ["Oof", "TierBulk", "RuneLuck"],
-      Nebula: ["TierLuck", "RuneBulk", "RuneLuck", "Oof"],
-      Supernova: ["Oof", "RuneBulk", "Prism", "TierLuck"],
-      "Galactic Chaos": ["Prism", "Oof", "RuneBulk", "RuneLuck", "TierLuck"],
-      "Chaotic Destruction": ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
-    },
-    Cosma: {
-      Asteroid: ["Oof"],
-      Comet: ["RuneLuck", "Oof"],
-      Satellite: ["Oof"],
-      Orbit: ["RuneLuck", "Prism", "Oof"],
-      Cluster: ["Oof"],
-      Quasar: ["TierLuck", "RuneBulk", "Oof"],
-      Pulsar: ["RuneBulk", "RuneLuck", "Oof"],
-      "Black Hole": ["RuneBulk", "TierLuck", "Oof"],
-      Magnetar: ["Oof", "RuneLuck", "TierLuck"],
-      "Event Horizon": ["RuneBulk", "Prism", "Oof", "TierLuck", "TierBulk"],
-      "Elemental Creation": ["RuneBulk", "Oof", "TierLuck", "TierBulk"],
-    },
-    Light: {
-      "Divine Light": ["Oof"],
-      Daylight: ["Oof"],
-      Protected: ["Oof"],
-      "Angelic Goodness": ["Oof", "TierLuck", "RuneLuck"],
-      "Absolute Divinity": ["Oof", "TierLuck", "RuneBulk", "RuneLuck"],
-      "Light Genesis": ["Oof", "Prism", "TierLuck", "RuneBulk", "RuneLuck"],
-      "Ultimate Light": [
-        "Oof",
-        "Prism",
-        "TierLuck",
-        "TierBulk",
-        "RuneBulk",
-        "RuneLuck",
-      ],
-    },
-    Dark: {
-      Black: ["Oof"],
-      Midnight: ["Oof"],
-      "Dark Elemental": ["Oof"],
-      Destruction: ["Oof"],
-      "Demonic Evil": ["Oof", "RuneBulk", "TierLuck"],
-      "Absolute Darkness": [
-        "Oof",
-        "TierLuck",
-        "TierBulk",
-        "RuneBulk",
-        "RuneLuck",
-      ],
-      "Dark Genesis": [
-        "Oof",
-        "Prism",
-        "TierLuck",
-        "TierBulk",
-        "RuneBulk",
-        "RuneLuck",
-      ],
-      "Ultimate Darkness": [
-        "Oof",
-        "Prism",
-        "TierLuck",
-        "TierBulk",
-        "RuneBulk",
-        "RuneLuck",
-      ],
-    },
-    Underwater: {
-      "Tidal Wave": ["Oof", "RuneLuck", "RuneBulk", "Prism"],
-      Tsunami: ["Oof", "RuneBulk", "Prism"],
-      "Infinite Flood": ["Oof", "TierLuck", "TierBulk", "RuneBulk", "Prism"],
-    },
-    Atlantis: {
-      Fish: ["Oof"],
-      "Sea Shell": ["Oof"],
-      "Natural Disaster": ["Oof"],
-      "Secrets of Antlantis": ["Oof", "RuneLuck", "RuneBulk", "Prism"],
-      Poseidon: ["Oof", "RuneLuck", "RuneBulk", "Prism"],
-      "Lord of Atlantis": [
-        "Oof",
-        "TierLuck",
-        "TierBulk",
-        "PrismRuneBulk",
-        "RuneBulk",
-        "Prism",
-      ],
-    },
-    "Aquatic Prism": {
-      "Water Molecule": ["Oof"],
-      Aqua: ["PrismRuneLuck", "PrismRuneBulk", "Oof"],
-      Atlantic: ["PrismRuneBulk", "Oof"],
-      "Take a shower": ["PrismRuneBulk", "PrismRuneLuck", "Oof"],
-      "Low Tide": ["PrismRuneLuck", "Oof"],
-      "Underwater Crystal": ["PrismRuneLuck", "Oof", "PrismRuneBulk"],
-      "Oceanic Wonder": ["PrismRuneLuck", "PrismRuneBulk", "Prism"],
-      Submerged: ["PrismRuneBulk", "TierLuck", "Prism", "Oof"],
-      "Water Elemental": ["PrismRuneBulk", "TierLuck", "Oof"],
-      Whirlpool: ["PrismRuneBulk", "Oof", "Prism", "RuneBulk", "TierLuck"],
-      "Prismatic Water": [
-        "PrismRuneBulk",
-        "PrismRuneLuck",
-        "Prism",
-        "Oof",
-        "RuneBulk",
-        "TierLuck",
-      ],
-      "Prismatic Ocean": [
-        "PrismRuneBulk",
-        "PrismRuneLuck",
-        "Prism",
-        "Oof",
-        "RuneBulk",
-        "TierLuck",
-      ],
-    },
-    "Mini Non Noobinial": {
-      Pro: ["Oof"],
-      "Very Pro": ["Oof"],
-      "Insanely Pro": ["Oof"],
-      "Dedicated Pro": ["Oof"],
-      "Awakened Pro": ["TierLuck", "Oof", "RuneLuck"],
-      "One of the Best": ["TierLuck", "Oof", "RuneLuck", "RuneBulk"],
-      "The Best": ["TierLuck", "Oof", "RuneLuck", "RuneBulk"],
-      "Infinite Skill": [
-        "Oof",
-        "TierLuck",
-        "TierBulk",
-        "RuneLuck",
-        "RuneBulk",
-        "Prism",
-      ],
-      "The Absolute Best": [
-        "RuneLuck",
-        "RuneBulk",
-        "Prism",
-        "PrismRuneBulk",
-        "TierLuck",
-        "TierBulk",
-      ],
-    },
-    Ares: {
-      Warrior: ["Oof"],
-      Clash: ["Oof"],
-      Bloodshed: ["Oof"],
-      Rage: ["Oof"],
-      Valor: ["Oof"],
-      Carnage: ["Oof"],
-      Dominion: ["Oof", "TierLuck"],
-      Conquest: ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
-      "War Eternal": ["Oof", "RuneLuck", "TierLuck"],
-      "War Immortal": ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
-      "Wrath Eternal": ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
-      "Wrath Immortal": [
-        "Oof",
-        "RuneBulk",
-        "RuneLuck",
-        "TierLuck",
-        "TierBulk",
-        "Prism",
-      ],
-    },
-    Apollo: {
-      Whisper: ["Oof"],
-      Glow: ["Oof"],
-      Lyric: ["Oof"],
-      Pulse: ["Oof"],
-      Harmony: ["Oof"],
-      Shine: ["Oof"],
-      Oracle: ["Oof", "TierLuck"],
-      Divinity: ["Oof", "TierLuck"],
-      "Solar Crown": ["Oof", "RuneBulk", "TierLuck"],
-      "Beyond The Stars": [
-        "Oof",
-        "RuneBulk",
-        "RuneLuck",
-        "TierLuck",
-        "TierBulk",
-        "PrismRuneBulk",
-        "Prism",
-      ],
-      "Beyond The Galaxy": [
-        "Oof",
-        "RuneBulk",
-        "RuneLuck",
-        "TierLuck",
-        "TierBulk",
-      ],
-      "Beyond The Multiverse": [
-        "Oof",
-        "RuneBulk",
-        "RuneLuck",
-        "TierLuck",
-        "TierBulk",
-        "Prism",
-      ],
-    },
-    Zeus: {
-      Bolt: ["Oof", "TierLuck"],
-      Cloud: ["Oof", "TierLuck"],
-      Storm: ["Oof", "TierLuck"],
-      Thunder: ["Oof", "TierLuck"],
-      Charge: ["Oof", "TierLuck"],
-      Strike: ["Oof"],
-      Tempest: ["Oof", "RuneLuck", "Prism"],
-      Skyking: ["Oof", "RuneLuck"],
-      Olympian: ["Oof", "RuneLuck", "RuneBulk"],
-      "Thunder Lord": [
-        "Oof",
-        "TierLuck",
-        "TierBulk",
-        "Prism",
-        "RuneLuck",
-        "RuneBulk",
-      ],
-      "Eternal Thunder": [
-        "Oof",
-        "TierLuck",
-        "TierBulk",
-        "Prism",
-        "RuneLuck",
-        "RuneBulk",
-      ],
-      "Godlike Lightning": [
-        "Oof",
-        "TierLuck",
-        "TierBulk",
-        "Prism",
-        "RuneLuck",
-        "RuneBulk",
-      ],
-    },
-    Colloseum: {
-      Strength: ["Oof"],
-      Health: ["Oof"],
-      Mobility: ["Oof"],
-      Defence: ["Oof"],
-      Combat: ["TierLuck", "TierBulk", "RuneLuck"],
-      Battle: ["TierLuck", "TierBulk", "RuneLuck"],
-      "Powerful Chakra": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
-      Showdown: ["TierLuck", "TierBulk", "RuneLuck"],
-      "Powerful Aura": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
-      "Powerful Duelist": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
-      "Powerful Champion": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
-    },
-    Sakura: {
-      Bud: ["Oof"],
-      Blossom: ["Oof"],
-      Petal: ["Oof"],
-      Bloom: ["Oof"],
-      Hanami: ["Oof"],
-      "Spring Breeze": ["Oof"],
-      "Cherry Spirit": ["Oof"],
-      "Eternal Sakura": ["Oof", "TierLuck"],
-      "Cherry Blossom": ["Oof", "TierBulk"],
-      "Divine Petals": ["Oof", "RuneBulk", "RuneLuck"],
-      "Untouchable Sakura": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
-    },
-    Torii: {
-      Gate: ["Oof"],
-      Shrine: ["Oof"],
-      Lantern: ["Oof"],
-      Offering: ["Oof"],
-      "Sacred Rope": ["Oof"],
-      Kami: ["Oof"],
-      "Divine Gate": ["Oof"],
-      "Torii Lord": ["Oof"],
-      Destiny: ["Oof"],
-      "The True Path": ["Oof", "Prism"],
-      "Divine Gates": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
-    },
-    Bushido: {
-      Honor: ["Oof"],
-      Discipline: ["Oof"],
-      Courage: ["Oof"],
-      Loyalty: ["Oof"],
-      Katana: ["Oof"],
-      Ronin: ["Oof"],
-      Shogun: ["Oof"],
-      "Way of the Warrior": ["Oof"],
-      "Fight Strategy": ["Oof", "TierLuck", "Prism"],
-      "Eternal Style": ["Oof", "TierLuck", "Prism"],
-      "Ultimate Weapons": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
-    },
-    Oni: {
-      Horn: ["Oof"],
-      Club: ["Oof"],
-      Mask: ["Oof"],
-      Fury: ["Oof"],
-      Demon: ["Oof"],
-      Inferno: ["Oof"],
-      "Oni Lord": ["Oof"],
-      "Oni King": ["Oof"],
-      "Oni of Darkness": ["Oof", "Prism", "TierBulk", "RuneLuck"],
-      "Oni of Doom": ["Oof", "Prism", "TierBulk"],
-      "Oni Supreme": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
-    },
-    Football: {
-      Scuff: ["Oof"],
-      Dribble: ["FootballRuneBulk"],
-      Tackle: ["FootballRuneLuck"],
-      Corner: ["FootballRuneBulk"],
-      Volley: ["FootballRuneLuck"],
-      Header: ["TierLuck", "TierBulk", "FootballRuneLuck", "FootballRuneBulk"],
-      Finale: ["Oof", "FootballRuneBulk"],
-      Victory: ["FootballRuneBulk"],
-      Iconic: ["Prism", "FootballRuneBulk"],
-    },
-    Spooky: {
-      Haunted: ["SpookyOof"],
-      Wicked: ["HalloweenRuneLuck", "HalloweenRuneBulk", "SpookyOof"],
-      Cursed: ["SpookyOof", "HalloweenRuneBulk"],
-      Spectral: ["SpookyOof"],
-      Zombie: ["SpookyOof", "HalloweenRuneBulk"],
-      Treats: ["SpookyOof", "HalloweenRuneBulk"],
-      Spooky: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-      Revenant: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-      Lich: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-      Necromancer: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-      Banshee: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-    },
-    Pumpkin: {
-      Nightfall: ["SpookyOof"],
-      "Black Cat": ["SpookyOof"],
-      Pumpkin: ["HalloweenRuneLuck"],
-      Tombstone: ["HalloweenRuneBulk"],
-      Graveyard: ["HalloweenRuneLuck"],
-      Coven: ["HalloweenRuneBulk", "HalloweenRuneLuck"],
-      Cobweb: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-      Scarecrow: ["HalloweenRuneBulk", "HalloweenRuneLuck"],
-      Coffin: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-      "Witch Fire": ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
-      "Ghost Rider": ["SpookyOof", "HalloweenRuneBulk", "Prism"],
-      "Headless Horseman": [
-        "SpookyOof",
-        "HalloweenRuneBulk",
-        "HalloweenRuneLuck",
-      ],
-    },
-    Witch: {
-      Cauldron: ["SpookyOof"],
-      "Hex Dust": ["HalloweenRuneBulk"],
-      Nightbrew: ["SpookyOof"],
-      Crow: ["SpookyOof"],
-      Spellbound: ["SpookyOof", "HalloweenRuneBulk"],
-      Moonhex: ["SpookyOof"],
-      "Spell Book": ["SpookyOof", "HalloweenRuneBulk"],
-      Covenmist: ["SpookyOof", "HalloweenRuneBulk"],
-      Hagshadow: ["SpookyOof", "HalloweenRuneBulk"],
-      Witchbane: ["SpookyOof", "HalloweenRuneBulk"],
-      Eldritch: ["HalloweenRuneBulk"],
-    },
-    Thanksgiving: {
-      Harvest: ["TurkeyOof"],
-      Cranberry: ["ThanksgivingRuneBulk"],
-      Cornucopia: ["TurkeyOof", "ThanksgivingRuneBulk", "ThanksgivingRuneLuck"],
-      Gravy: ["ThanksgivingRuneBulk", "TurkeyOof"],
-      Pilgrim: ["TurkeyOof", "ThanksgivingRuneBulk"],
-      Maple: ["TurkeyOof", "ThanksgivingRuneBulk"],
-      "Harvest King": [
-        "TurkeyOof",
-        "ThanksgivingRuneBulk",
-        "ThanksgivingRuneLuck",
-      ],
-      "Harvest Lord": [
-        "TurkeyOof",
-        "ThanksgivingRuneBulk",
-        "ThanksgivingRuneLuck",
-        "Oof",
-      ],
-    },
-    Turkey: {
-      Gobbler: ["TurkeyOof"],
-      Wishbone: ["TurkeyOof"],
-      Roasted: ["ThanksgivingRuneBulk"],
-      "Turkey Lord": ["ThanksgivingRuneBulk", "TurkeyOof"],
-      "Eternal Feast": ["TurkeyOof"],
-      "Harvest Crown": ["TurkeyOof", "ThanksgivingRuneBulk"],
-      Thanksgiving: [
-        "TurkeyOof",
-        "ThanksgivingRuneBulk",
-        "ThanksgivingRuneLuck",
-      ],
-      Gratitude: [
-        "TurkeyOof",
-        "ThanksgivingRuneBulk",
-        "ThanksgivingRuneLuck",
-        "Prism",
-        "RuneBulk",
-      ],
-    },
-    Snow: {
-      Frost: ["ChristmasRuneLuck"],
-      Avalanche: ["ChristmasRuneLuck", "ChristmasRuneBulk"],
-      "Polar Vortex": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
-      "Snowy Nights": ["ChristmasRuneBulk"],
-      Snowscape: ["ChristmasRuneBulk"],
-      "Christmas Snow": ["ChristmasRuneBulk"],
-    },
-    Jingle: {
-      Chime: ["ChristmasRuneBulk", "ChristmasRuneLuck"],
-      Carol: ["ChristmasRuneBulk", "ChristmasRuneLuck"],
-      Sleighbell: ["ChristmasRuneBulk"],
-      Choir: ["ChristmasRuneLuck"],
-      Harmony: ["ChristmasRuneBulk"],
-      "Mega Bell": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
-      "Jingle Bells": ["ChristmasRuneBulk"],
-      "Divine Bell": ["ChristmasRuneBulk"],
-      "Christmas Bells": ["ChristmasRuneBulk"],
-    },
-    Gift: {
-      Wrapping: ["ChristmasRuneBulk"],
-      Stocking: ["ChristmasRuneBulk"],
-      Present: ["ChristmasRuneLuck", "ChristmasRuneBulk"],
-      Hamper: ["ChristmasRuneLuck", "ChristmasRuneBulk"],
-      "Santa's Sack": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
-      "Christmas Miracle": [
-        "ChristmasRuneBulk",
-        "ChristmasRuneLuck",
-        "RuneBulk",
-      ],
-      "Biggest Present": ["ChristmasRuneBulk"],
-      "Christmas Wonder": ["ChristmasRuneBulk"],
-      "Santa's Wonder": ["ChristmasRuneBulk"],
-    },
-    Gears: {
-      Laurel: ["ChristmasRuneBulk"],
-      "Winter Crest": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
-      "North Star Medal": ["ChristmasRuneBulk"],
-      "Ancient Cogwheel": ["ChristmasRuneBulk"],
-      "Christmas Endings": ["ChristmasRuneBulk"],
-      "True Christmas Endings": [
-        "ChristmasRuneBulk",
-        "RuneBulk",
-        "RuneLuck",
-        "TierLuck",
-        "Prism",
-      ],
-    },
-  },
+const PACK_PRESTIGE_MAP = {
+  Basic: { p: 1, e: 0 },
+  Super: { p: 3, e: 0 },
+  Advanced: { p: 6, e: 0 },
+  "Cosmic Prism": { p: 2, e: 0 },
+  Hacker: { p: 8, e: 0 },
+  "Pro Hacker": { p: 27, e: 0 },
+  Awakend: { p: 8, e: 0 },
+  Snowy: { p: 8, e: 0 },
+  Deepcore: { p: 8, e: 0 },
+  Shard: { p: 18, e: 0 },
+  Winter: { p: 31, e: 0 },
+  "Lumber Jack": { p: 31, e: 0 },
+  Dunes: { p: 12, e: 0 },
+  Sunfire: { p: 14, e: 0 },
+  "Sunstorm Prism": { p: 12, e: 0 },
+  "Mini Noobinial": { p: 14, e: 0 },
+  Starlight: { p: 15, e: 0 },
+  Cosma: { p: 17, e: 0 },
+  Light: { p: 19, e: 0 },
+  Dark: { p: 19, e: 0 },
+  Underwater: { p: 19, e: 0 },
+  Atlantis: { p: 21, e: 0 },
+  "Aquatic Prism": { p: 19, e: 0 },
+  "Mini Non Noobinial": { p: 19, e: 0 },
+  Ares: { p: 24, e: 0 },
+  Apollo: { p: 25, e: 0 },
+  Zeus: { p: 26, e: 0 },
+  Colloseum: { p: 27, e: 0 },
+  Sakura: { p: 27, e: 0 },
+  Torii: { p: 27, e: 0 },
+  Bushido: { p: 27, e: 0 },
+  Oni: { p: 30, e: 0 },
+  Football: { p: 0, e: 1 },
+  Spooky: { p: 0, e: 1 },
+  Pumpkin: { p: 0, e: 1 },
+  Witch: { p: 0, e: 1 },
+  Thanksgiving: { p: 0, e: 1 },
+  Turkey: { p: 0, e: 1 },
+  Snow: { p: 0, e: 1 },
+  Jingle: { p: 0, e: 1 },
+  Gift: { p: 0, e: 1 },
+  Gears: { p: 0, e: 1 },
 };
 const GUIDE_STAT_ICONS = {
   RuneBulk:
@@ -4146,24 +3405,60 @@ function getPlayerStatIconsForCategory(catPrefix) {
       return { bulk: "RuneBulk", luck: "RuneLuck", speed: "RuneSpeed" };
   }
 }
+
 const MAX_PINNED_RUNES = 15;
 const GUIDE_PAGE_SIZE = 9;
 const GUIDE_MIN_MAX_SECONDS = 3; // Hide runes maxable in < 3s
 let guideCurrentPage = 1;
 let pinnedLimitTimer = null;
+let guideActiveRequestId = 0;
+
+// Session-only memory cache of Worker responses (never persisted to files or localStorage)
+const guideWorkerStatKeysCache = new Map(); // "pack::drop" -> string[] of normalized stat keys
 
 const GUIDE_CORE_STATS = [
-  { key: "RuneBulk", label: "Rune Bulk", icon: "RuneBulk", isEvent: false },
-  { key: "RuneLuck", label: "Rune Luck", icon: "RuneLuck", isEvent: false },
-  { key: "TierLuck", label: "Tier Luck", icon: "TierLuck", isEvent: false },
-  { key: "TierBulk", label: "Tier Bulk", icon: "TierBulk", isEvent: false },
-  { key: "Prism", label: "Prism", icon: "Prism", isEvent: false },
-  { key: "Oof", label: "Oofs", icon: "Oof", isEvent: false },
+  {
+    key: "RuneBulk",
+    norm: "runebulk",
+    label: "Rune Bulk",
+    icon: "RuneBulk",
+    isEvent: false,
+  },
+  {
+    key: "RuneLuck",
+    norm: "runeluck",
+    label: "Rune Luck",
+    icon: "RuneLuck",
+    isEvent: false,
+  },
+  {
+    key: "TierLuck",
+    norm: "tierluck",
+    label: "Tier Luck",
+    icon: "TierLuck",
+    isEvent: false,
+  },
+  {
+    key: "TierBulk",
+    norm: "tierbulk",
+    label: "Tier Bulk",
+    icon: "TierBulk",
+    isEvent: false,
+  },
+  {
+    key: "Prism",
+    norm: "prism",
+    label: "Prism",
+    icon: "Prism",
+    isEvent: false,
+  },
+  { key: "Oof", norm: "oof", label: "Oofs", icon: "Oof", isEvent: false },
 ];
 
 const GUIDE_EVENT_STATS = [
   {
     key: "PrismRuneBulk",
+    norm: "prismrunebulk",
     label: "Prism Bulk",
     icon: "PrismRuneBulk",
     isEvent: false,
@@ -4171,6 +3466,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "PrismRuneLuck",
+    norm: "prismruneluck",
     label: "Prism Luck",
     icon: "PrismRuneLuck",
     isEvent: false,
@@ -4178,6 +3474,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "FootballRuneBulk",
+    norm: "footballrunebulk",
     label: "Football Bulk",
     icon: "Football",
     isEvent: true,
@@ -4185,6 +3482,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "FootballRuneLuck",
+    norm: "footballruneluck",
     label: "Football Luck",
     icon: "Football",
     isEvent: true,
@@ -4192,6 +3490,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "HalloweenRuneBulk",
+    norm: "halloweenrunebulk",
     label: "Halloween Bulk",
     icon: "HalloweenRuneBulk",
     isEvent: true,
@@ -4199,6 +3498,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "HalloweenRuneLuck",
+    norm: "halloweenruneluck",
     label: "Halloween Luck",
     icon: "HalloweenRuneLuck",
     isEvent: true,
@@ -4206,6 +3506,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "SpookyOof",
+    norm: "spookyoof",
     label: "Spooky Oofs",
     icon: "SpookyOof",
     isEvent: true,
@@ -4213,6 +3514,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "ThanksgivingRuneBulk",
+    norm: "thanksgivingrunebulk",
     label: "Thanksgiving Bulk",
     icon: "Thanksgiving",
     isEvent: true,
@@ -4220,6 +3522,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "ThanksgivingRuneLuck",
+    norm: "thanksgivingruneluck",
     label: "Thanksgiving Luck",
     icon: "Thanksgiving",
     isEvent: true,
@@ -4227,6 +3530,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "TurkeyOof",
+    norm: "turkeyoof",
     label: "Turkey Oofs",
     icon: "Thanksgiving",
     isEvent: true,
@@ -4234,6 +3538,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "ChristmasRuneBulk",
+    norm: "christmasrunebulk",
     label: "Christmas Bulk",
     icon: "ChristmasRuneBulk",
     isEvent: true,
@@ -4241,6 +3546,7 @@ const GUIDE_EVENT_STATS = [
   },
   {
     key: "ChristmasRuneLuck",
+    norm: "christmasruneluck",
     label: "Christmas Luck",
     icon: "Christmas",
     isEvent: true,
@@ -4250,6 +3556,9 @@ const GUIDE_EVENT_STATS = [
 
 const GUIDE_STAT_BY_KEY = Object.fromEntries(
   [...GUIDE_CORE_STATS, ...GUIDE_EVENT_STATS].map((s) => [s.key, s]),
+);
+const GUIDE_STAT_BY_NORM = Object.fromEntries(
+  [...GUIDE_CORE_STATS, ...GUIDE_EVENT_STATS].map((s) => [s.norm, s]),
 );
 
 function getGuideStatGradientStyle(statKey) {
@@ -4375,6 +3684,14 @@ function formatGuideEtaOrRate(etaSeconds, dropsPerSec) {
   return { text, title: `Avg ${text} per copy`, colorClass };
 }
 
+function getSavedCurrentLevelForRune(packName, dropName) {
+  const key = getTargetRuneStorageKey(packName, dropName);
+  const saved = state.targetLevelByRune && state.targetLevelByRune[key];
+  if (!saved || saved.currLvl === undefined || saved.currLvl === null) return 0;
+  const n = Math.floor(Number(parseBigGameNumber(saved.currLvl, 0).toNumber()));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 function getGuideEffectiveMaxLevel(drop) {
   if (drop && typeof drop.maxLevel === "number" && drop.maxLevel > 0) {
     return { maxLevel: Math.floor(drop.maxLevel), isKnown: true };
@@ -4391,13 +3708,13 @@ function getGuideEffectiveMaxLevel(drop) {
   return { maxLevel: Infinity, isKnown: false };
 }
 
-function evaluateGuideRune(
+function evaluateGuideRuneBase(
   realm,
   packName,
   packObj,
   drop,
-  selectedStats,
   horizonSec,
+  useCurrLvl,
 ) {
   const prof = getProfileStatsForPack(packName);
   const info = computeRuneChance(drop, prof.luck, packObj, prof.bulk);
@@ -4414,55 +3731,47 @@ function evaluateGuideRune(
         ? prof.runesPerSec.div(info.expectedRolls).times(info.copiesPerSuccess)
         : new BigNumber(0);
 
-  const copiesInWindow = dropsPerSec.times(horizonSec);
+  const currLvl = useCurrLvl
+    ? getSavedCurrentLevelForRune(packName, drop.name)
+    : 0;
   const maxInfo = getGuideEffectiveMaxLevel(drop);
   const maxLvl = maxInfo.maxLevel;
-  const rawReachable = getRuneLevelFromCopies(drop, copiesInWindow);
+
+  const copiesAtCurr =
+    currLvl > 0 ? getCopiesForRuneLevel(drop, currLvl) : new BigNumber(0);
+  const copiesInWindow = dropsPerSec.times(horizonSec);
+  const totalCopiesAfterWindow = copiesAtCurr.plus(copiesInWindow);
+  const rawReachable = getRuneLevelFromCopies(drop, totalCopiesAfterWindow);
   const reachableLevel = isFinite(maxLvl)
     ? Math.min(rawReachable, maxLvl)
     : rawReachable;
 
-  const packTags =
-    (RUNE_GUIDE_META.tags && RUNE_GUIDE_META.tags[packName]) || {};
-  const allStatKeys = packTags[drop.name] || [];
-  const relevantStatKeys =
-    selectedStats.length > 0
-      ? allStatKeys.filter((k) => selectedStats.includes(k))
-      : allStatKeys;
-
   const copiesForMax = isFinite(maxLvl)
     ? getCopiesForRuneLevel(drop, maxLvl)
     : new BigNumber(Infinity);
+  const remainingCopiesToMax = isFinite(maxLvl)
+    ? BigNumber.max(0, copiesForMax.minus(copiesAtCurr))
+    : new BigNumber(Infinity);
   const timeToMaxSec =
-    dropsPerSec.gt(0) && copiesForMax.isFinite()
-      ? copiesForMax.div(dropsPerSec)
+    dropsPerSec.gt(0) && remainingCopiesToMax.isFinite()
+      ? remainingCopiesToMax.div(dropsPerSec)
       : new BigNumber(Infinity);
 
-  // If max level is unknown ("???"), it's NOT insta-maxable
+  const alreadyMaxedByLevel = isFinite(maxLvl) && currLvl >= maxLvl;
   const isInstantMax =
-    isFinite(maxLvl) && timeToMaxSec.lt(GUIDE_MIN_MAX_SECONDS);
+    isFinite(maxLvl) &&
+    !alreadyMaxedByLevel &&
+    timeToMaxSec.lt(GUIDE_MIN_MAX_SECONDS);
   const isMaxableInWindow =
     isFinite(maxLvl) &&
     reachableLevel >= maxLvl &&
     timeToMaxSec.lte(horizonSec);
-  const isFarmable = reachableLevel >= 1;
+  const isFarmable =
+    reachableLevel > currLvl || (currLvl === 0 && reachableLevel >= 1);
 
-  const statDetails = relevantStatKeys.map((statKey) => {
-    const statDef = GUIDE_STAT_BY_KEY[statKey] || {
-      key: statKey,
-      label: statKey,
-      icon: null,
-    };
-    return {
-      statKey,
-      label: statDef.label,
-      icon: statDef.icon,
-    };
-  });
-
-  const pm = (RUNE_GUIDE_META.packs && RUNE_GUIDE_META.packs[packName]) || {
-    prestige: 1,
-    isEvent: false,
+  const pm = PACK_PRESTIGE_MAP[packName] || {
+    p: 1,
+    e: realm === "Events" ? 1 : 0,
   };
 
   return {
@@ -4470,18 +3779,21 @@ function evaluateGuideRune(
     packName,
     drop,
     pinKey: makeRunePinKey(realm, packName, drop.name),
-    prestige: pm.prestige,
-    isEvent: Boolean(pm.isEvent),
+    prestige: pm.p,
+    isEvent: Boolean(pm.e),
     etaSeconds,
     dropsPerSec,
     etaBadge: formatGuideEtaOrRate(etaSeconds, dropsPerSec),
+    currLvl,
     reachableLevel,
     maxLvl,
+    maxKnown: maxInfo.isKnown,
     timeToMaxSec,
+    alreadyMaxedByLevel,
     isInstantMax,
     isMaxableInWindow,
     isFarmable,
-    statDetails,
+    workerBoosts: null, // Populated live from Cloudflare Worker
   };
 }
 
@@ -4592,7 +3904,6 @@ function renderPinnedRunes() {
     });
   });
 
-  // Sort by easiest to get: smallest etaSeconds first, tie-break by highest dropsPerSec
   validItems.sort((a, b) => {
     const cmpEta = a.etaSeconds.cmp(b.etaSeconds);
     if (cmpEta !== 0) return cmpEta;
@@ -4671,7 +3982,113 @@ function renderGuideStatPills() {
   }
 }
 
-function renderFarmGuide() {
+function isWorkerStatMaxedAtLevel(row, lvl, maxLvl, maxKnown) {
+  if (Boolean(row && row.capped)) return true;
+  const rawCap = Number(
+    row && (row.capLevel ?? row.maxAtLevel ?? row.statMaxLevel),
+  );
+  if (Number.isFinite(rawCap) && rawCap >= 1 && lvl >= Math.floor(rawCap))
+    return true;
+  if (maxKnown && isFinite(maxLvl) && lvl >= maxLvl) return true;
+  return false;
+}
+
+function renderGuideRowsHtml(
+  pageItems,
+  startIdx,
+  horizonLabel,
+  selectedNorms,
+  useCurrLvl,
+) {
+  return pageItems
+    .map((ev, i) => {
+      const rank = startIdx + i + 1;
+      const rankBadge = `<span class="w-6 text-center font-mono text-[11px] font-bold ${rank <= 3 ? "text-amber-400" : "text-[#6b7280]"} shrink-0">#${rank}</span>`;
+
+      let statusPill = "";
+      if (ev.isMaxableInWindow) {
+        const tMax = ev.timeToMaxSec.lt(0.5)
+          ? "Instant"
+          : formatEta(ev.timeToMaxSec);
+        statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 whitespace-nowrap" title="Maxes in ${tMax}${useCurrLvl && ev.currLvl > 0 ? ` from Lv. ${ev.currLvl}` : ""}">Maxes in ${tMax}</span>`;
+      } else if (ev.isFarmable) {
+        const maxStr = isFinite(ev.maxLvl)
+          ? formatGameNumber(ev.maxLvl, 0)
+          : "???";
+        const fromNote =
+          useCurrLvl && ev.currLvl > 0 ? ` (from Lv. ${ev.currLvl})` : "";
+        statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35 whitespace-nowrap" title="Estimated Lv. ${ev.reachableLevel} in ${horizonLabel}${fromNote}">Lv. ${formatGameNumber(ev.reachableLevel, 0)}/${maxStr} in ${horizonLabel}</span>`;
+      } else {
+        statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-red-500/10 text-red-300/90 border border-red-500/30 whitespace-nowrap" title="Less than 1 expected copy in ${horizonLabel} at current RPS">Too rare for RPS</span>`;
+      }
+
+      // Render live Worker-fetched stat badges (colored by official stat gradient)
+      let boostHtml = "";
+      if (Array.isArray(ev.workerBoosts) && ev.workerBoosts.length > 0) {
+        const matchingRows =
+          selectedNorms.length > 0
+            ? ev.workerBoosts.filter((r) =>
+                selectedNorms.includes(normalizeLookupKey(r.cur)),
+              )
+            : ev.workerBoosts;
+        const rowsToShow = (
+          matchingRows.length > 0 ? matchingRows : ev.workerBoosts
+        ).slice(0, 4);
+        boostHtml = rowsToShow
+          .map((r) => {
+            const norm = normalizeLookupKey(r.cur);
+            const statDef = GUIDE_STAT_BY_NORM[norm];
+            const label = statDef
+              ? statDef.label
+              : formatRuneCurrencyLabel(r.cur);
+            const gradStyle = getGuideStatGradientStyle(r.cur);
+            const iconSrc =
+              statDef && statDef.icon && GUIDE_STAT_ICONS[statDef.icon]
+                ? GUIDE_STAT_ICONS[statDef.icon]
+                : "";
+            const iconImg = iconSrc
+              ? `<img src="${iconSrc}" alt="" class="w-3 h-3 object-contain shrink-0" />`
+              : "";
+            const valText = r.text ? `${escapeHtmlText(r.text)} ` : "";
+            return `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] border border-[#282b33]">${iconImg}<span class="guide-stat-grad-text" style="${gradStyle}">${valText}${escapeHtmlText(label)}</span></span>`;
+          })
+          .join("");
+      } else if (ev.workerBoosts === null && isRuneStatsApiConfigured()) {
+        boostHtml = `<span class="text-[10px] text-[#6b7280] font-mono">Loading stats…</span>`;
+      } else {
+        boostHtml = `<span class="text-[10px] text-[#6b7280] font-mono">Click pack to view stats</span>`;
+      }
+
+      const prestTag = ev.isEvent ? "Event" : `P${ev.prestige}`;
+      const currLvlTag =
+        useCurrLvl && ev.currLvl > 0
+          ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 shrink-0">Lv. ${formatGameNumber(ev.currLvl, 0)}</span>`
+          : "";
+
+      return `
+        <div class="farm-guide-row${!ev.isFarmable ? " is-unreachable" : ""} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2">
+          <div class="flex items-start sm:items-center gap-1.5 min-w-0">
+            ${rankBadge}
+            ${renderPinButtonHtml(ev.pinKey)}
+            <div class="min-w-0 flex flex-col gap-0.5">
+              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span class="font-bold text-sm truncate" style="${getRuneColorStyle(ev.drop)}">${escapeHtmlText(ev.drop.name)}</span>
+                <button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(ev.realm)}" data-jump-pack="${escapeHtmlAttr(ev.packName)}" title="Open ${escapeHtmlAttr(ev.packName)} in Rune Pool">${escapeHtmlText(ev.packName)} · ${prestTag}</button>
+                ${currLvlTag}
+              </div>
+              <div class="flex flex-wrap items-center gap-1">${boostHtml}</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-7 sm:pl-0">
+            ${statusPill}
+            <span class="font-mono text-xs font-semibold tabular-nums min-w-[62px] text-right ${ev.etaBadge.colorClass}" title="${escapeHtmlAttr(ev.etaBadge.title)}">${ev.etaBadge.text}</span>
+          </div>
+        </div>`;
+    })
+    .join("");
+}
+
+async function renderFarmGuide() {
   renderGuideStatPills();
   const listEl = document.getElementById("farmGuideList");
   const scopeEl = document.getElementById("guideScopeLabel");
@@ -4683,9 +4100,17 @@ function renderFarmGuide() {
   const pageInfoEl = document.getElementById("farmGuidePageInfo");
   const prevBtn = document.getElementById("farmGuidePrevBtn");
   const nextBtn = document.getElementById("farmGuideNextBtn");
+  const useCurrCb = document.getElementById("guideUseCurrentLevelCheckbox");
   if (!listEl || typeof RUNE_DATABASE === "undefined") return;
 
+  // Skip heavy Worker fetching while user is on Rune Pool tab
+  if (state.runePoolPage !== "guide") return;
+
   syncCurrentInputsToRpsProfile();
+  const reqId = ++guideActiveRequestId;
+
+  const useCurrLvl = Boolean(state.guideUseCurrentLevel);
+  if (useCurrCb) useCurrCb.checked = useCurrLvl;
 
   const rawPrest = String(state.guidePrestige || "").trim();
   const hasPrestige = rawPrest !== "" && Number.isFinite(Number(rawPrest));
@@ -4695,6 +4120,7 @@ function renderFarmGuide() {
   if (clearPrestBtn) clearPrestBtn.classList.toggle("hidden", !hasPrestige);
 
   const selectedStats = Array.isArray(state.guideStats) ? state.guideStats : [];
+  const selectedNorms = selectedStats.map((k) => normalizeLookupKey(k));
   const hasEventStatSelected = selectedStats.some(
     (k) => GUIDE_STAT_BY_KEY[k] && GUIDE_STAT_BY_KEY[k].isEvent,
   );
@@ -4736,58 +4162,57 @@ function renderFarmGuide() {
     rpsSummaryEl.textContent = `${summaryCat}: ${formatGameNumber(rpsBN)}/s · Luck ${p.luck || "1"}x`;
   }
 
-  // Build candidate pack list:
-  // - Empty prestige: ALL non-event packs (so non-maxable rare runes like Infinite Skill / The Absolute Best are included too!)
-  //   plus event packs when an event stat is selected.
-  // - Set prestige: all non-event packs with prestige <= prestigeVal (+ event packs if an event stat is selected).
+  // Build candidate pack list (only pack prestige numbers are local; stats come from Cloudflare Worker)
   const candidatePacks = [];
   for (const [realm, rdata] of Object.entries(RUNE_DATABASE)) {
     for (const [packName, packObj] of Object.entries(rdata.packs || {})) {
-      const pm = (RUNE_GUIDE_META.packs && RUNE_GUIDE_META.packs[packName]) || {
-        prestige: 1,
-        isEvent: realm === "Events",
-        order: 999,
+      const pm = PACK_PRESTIGE_MAP[packName] || {
+        p: 1,
+        e: realm === "Events" ? 1 : 0,
       };
-      if (pm.isEvent) {
+      if (pm.e) {
         if (hasEventStatSelected) {
-          candidatePacks.push({ realm, packName, packObj, pm });
+          candidatePacks.push({ realm, packName, packObj });
         }
         continue;
       }
       if (hasPrestige) {
-        if (pm.prestige <= prestigeVal) {
-          candidatePacks.push({ realm, packName, packObj, pm });
+        if (pm.p <= prestigeVal) {
+          candidatePacks.push({ realm, packName, packObj });
         }
       } else {
-        candidatePacks.push({ realm, packName, packObj, pm });
+        candidatePacks.push({ realm, packName, packObj });
       }
     }
   }
 
-  // Evaluate candidate runes & filter out any rune maxable in < 3 seconds
-  let results = [];
+  // Local RPS pass: compute ETA, hide <3s maxable & already-maxed-by-level runes, sort by easiest to get
+  let candidates = [];
   let hiddenFastCount = 0;
+  let hiddenMaxedCount = 0;
   candidatePacks.forEach(({ realm, packName, packObj }) => {
     (packObj.drops || []).forEach((drop) => {
-      const ev = evaluateGuideRune(
+      const ev = evaluateGuideRuneBase(
         realm,
         packName,
         packObj,
         drop,
-        selectedStats,
         horizonSec,
+        useCurrLvl,
       );
-      if (selectedStats.length > 0 && ev.statDetails.length === 0) return;
+      if (ev.alreadyMaxedByLevel) {
+        hiddenMaxedCount += 1;
+        return;
+      }
       if (ev.isInstantMax) {
         hiddenFastCount += 1;
         return;
       }
-      results.push(ev);
+      candidates.push(ev);
     });
   });
 
-  // Always sort by Easiest to Get (ascending etaSeconds, tie-break by highest dropsPerSec)
-  results.sort((a, b) => {
+  candidates.sort((a, b) => {
     const cmpEta = a.etaSeconds.cmp(b.etaSeconds);
     if (cmpEta !== 0) return cmpEta;
     const cmpDps = b.dropsPerSec.cmp(a.dropsPerSec);
@@ -4795,102 +4220,257 @@ function renderFarmGuide() {
     return b.prestige - a.prestige;
   });
 
-  const scopeText = hasPrestige
-    ? `Prestige ≤ ${prestigeVal} (${candidatePacks.length} packs)${hasEventStatSelected ? " + Events" : ""} · hiding ${hiddenFastCount} maxed &lt;3s`
-    : `All Non-Event (${candidatePacks.length} packs)${hasEventStatSelected ? " + Events" : ""} · hiding ${hiddenFastCount} maxed &lt;3s`;
-  const orderTitle =
-    selectedStats.length > 0
-      ? `Sorted by Easiest to Get (Smart RPS · ${horizonLabel})`
-      : `Sorted by Easiest to Get (hiding &lt;3s max)`;
+  const updateHeaders = (totalCount, statusNote) => {
+    const hiddenParts = [`hiding ${hiddenFastCount} maxed &lt;3s`];
+    if (hiddenMaxedCount > 0)
+      hiddenParts.push(`${hiddenMaxedCount} already maxed`);
+    const scopeText = hasPrestige
+      ? `Prestige ≤ ${prestigeVal} (${candidatePacks.length} packs)${hasEventStatSelected ? " + Events" : ""} · ${hiddenParts.join(" · ")}`
+      : `All Non-Event (${candidatePacks.length} packs)${hasEventStatSelected ? " + Events" : ""} · ${hiddenParts.join(" · ")}`;
+    if (scopeEl) scopeEl.innerHTML = scopeText;
+    if (orderEl) {
+      orderEl.textContent =
+        statusNote || `Sorted by Easiest to Get (Smart RPS · ${horizonLabel})`;
+    }
+    if (countEl)
+      countEl.textContent = `${totalCount} rune${totalCount === 1 ? "" : "s"}`;
+  };
 
-  if (scopeEl) scopeEl.innerHTML = scopeText;
-  if (orderEl) orderEl.innerHTML = orderTitle;
-  if (countEl)
-    countEl.textContent = `${results.length} rune${results.length === 1 ? "" : "s"}`;
+  const paintPage = (list, statusNote) => {
+    updateHeaders(list.length, statusNote);
+    if (list.length === 0) {
+      listEl.innerHTML = `<div class="px-3 py-6 text-xs text-[#6b7280] text-center">No matching unmaxed runes found for this filter.</div>`;
+      if (pagEl) pagEl.classList.add("hidden");
+      return;
+    }
+    const totalPages = Math.max(1, Math.ceil(list.length / GUIDE_PAGE_SIZE));
+    if (guideCurrentPage > totalPages) guideCurrentPage = totalPages;
+    if (guideCurrentPage < 1) guideCurrentPage = 1;
+    const startIdx = (guideCurrentPage - 1) * GUIDE_PAGE_SIZE;
+    const pageItems = list.slice(startIdx, startIdx + GUIDE_PAGE_SIZE);
+    if (pagEl) {
+      pagEl.classList.toggle("hidden", totalPages <= 1);
+      if (pageInfoEl)
+        pageInfoEl.textContent = `Page ${guideCurrentPage} / ${totalPages}`;
+      if (prevBtn) prevBtn.disabled = guideCurrentPage <= 1;
+      if (nextBtn) nextBtn.disabled = guideCurrentPage >= totalPages;
+    }
+    listEl.innerHTML = renderGuideRowsHtml(
+      pageItems,
+      startIdx,
+      horizonLabel,
+      selectedNorms,
+      useCurrLvl,
+    );
+  };
 
-  if (results.length === 0) {
-    listEl.innerHTML = `<div class="px-3 py-6 text-xs text-[#6b7280] text-center">No matching runes found (all matching runes are already maxable in &lt;3s at your current RPS).</div>`;
+  // Helper to fetch one rune's stats from Cloudflare Worker at the appropriate level
+  const hydrateOne = async (ev) => {
+    const queryLvl =
+      useCurrLvl && ev.currLvl > 0
+        ? ev.currLvl
+        : Math.max(1, ev.reachableLevel);
+    const res = await fetchCalculatedRuneStats(
+      ev.packName,
+      ev.drop.name,
+      queryLvl,
+    );
+    const boosts = Array.isArray(res && res.boosts) ? res.boosts : [];
+    ev.workerBoosts = boosts;
+    guideWorkerStatKeysCache.set(
+      `${ev.packName}::${ev.drop.name}`,
+      boosts.map((b) => normalizeLookupKey(b.cur)),
+    );
+    // Check if selected stat(s) (or all stats) are already maxed at currLvl
+    if (useCurrLvl && ev.currLvl > 0 && boosts.length > 0) {
+      const relevant =
+        selectedNorms.length > 0
+          ? boosts.filter((b) =>
+              selectedNorms.includes(normalizeLookupKey(b.cur)),
+            )
+          : boosts;
+      if (
+        relevant.length > 0 &&
+        relevant.every((b) =>
+          isWorkerStatMaxedAtLevel(b, ev.currLvl, ev.maxLvl, ev.maxKnown),
+        )
+      ) {
+        ev.alreadyMaxedStat = true;
+      }
+    }
+    // Also check if selected stat caps in < 3s (when capLevel is returned by Worker)
+    if (selectedNorms.length > 0 && boosts.length > 0) {
+      const relevant = boosts.filter((b) =>
+        selectedNorms.includes(normalizeLookupKey(b.cur)),
+      );
+      if (relevant.length === 0) {
+        ev.noMatchingStat = true;
+      } else {
+        const caps = relevant
+          .map((b) => Number(b.capLevel ?? b.maxAtLevel ?? b.statMaxLevel))
+          .filter((n) => Number.isFinite(n) && n >= 1);
+        if (caps.length === relevant.length) {
+          const maxStatCap = Math.max(...caps);
+          if (useCurrLvl && ev.currLvl >= maxStatCap) {
+            ev.alreadyMaxedStat = true;
+          } else {
+            const copiesAtCurr =
+              useCurrLvl && ev.currLvl > 0
+                ? getCopiesForRuneLevel(ev.drop, ev.currLvl)
+                : new BigNumber(0);
+            const rem = BigNumber.max(
+              0,
+              getCopiesForRuneLevel(ev.drop, maxStatCap).minus(copiesAtCurr),
+            );
+            const tStatMax = ev.dropsPerSec.gt(0)
+              ? rem.div(ev.dropsPerSec)
+              : new BigNumber(Infinity);
+            if (tStatMax.lt(GUIDE_MIN_MAX_SECONDS)) {
+              ev.instantMaxStat = true;
+            }
+          }
+        }
+      }
+    }
+  };
+
+  // CASE 1: No stats selected -> paint immediately, then hydrate visible 9 runes via Worker
+  if (selectedNorms.length === 0) {
+    paintPage(candidates);
+    if (!isRuneStatsApiConfigured() || candidates.length === 0) return;
+
+    const totalPages = Math.max(
+      1,
+      Math.ceil(candidates.length / GUIDE_PAGE_SIZE),
+    );
+    const page = Math.max(1, Math.min(guideCurrentPage, totalPages));
+    const startIdx = (page - 1) * GUIDE_PAGE_SIZE;
+    const pageSlice = candidates.slice(startIdx, startIdx + GUIDE_PAGE_SIZE);
+
+    let rateLimited = false;
+    for (let i = 0; i < pageSlice.length; i += 3) {
+      if (reqId !== guideActiveRequestId) return;
+      const chunk = pageSlice.slice(i, i + 3);
+      await Promise.all(
+        chunk.map(async (ev) => {
+          try {
+            await hydrateOne(ev);
+          } catch (err) {
+            if (
+              String(err && err.message).includes("429") ||
+              String(err && err.message).includes("Too many")
+            ) {
+              rateLimited = true;
+            }
+            ev.workerBoosts = [];
+          }
+        }),
+      );
+      if (rateLimited) break;
+    }
+    if (reqId !== guideActiveRequestId) return;
+    if (useCurrLvl) {
+      const before = candidates.length;
+      candidates = candidates.filter((ev) => !ev.alreadyMaxedStat);
+      hiddenMaxedCount += before - candidates.length;
+    }
+    paintPage(
+      candidates,
+      rateLimited ? "Rate limit reached — some stats skipped" : null,
+    );
+    return;
+  }
+
+  // CASE 2: Stat(s) selected -> filter live via Cloudflare Worker (using session cache first!)
+  if (!isRuneStatsApiConfigured()) {
+    listEl.innerHTML = `<div class="px-3 py-6 text-xs text-[#6b7280] text-center">Rune Stats API is not configured.</div>`;
     if (pagEl) pagEl.classList.add("hidden");
     return;
   }
 
-  // Paginate: show 9 runes at a time
-  const totalPages = Math.max(1, Math.ceil(results.length / GUIDE_PAGE_SIZE));
-  if (guideCurrentPage > totalPages) guideCurrentPage = totalPages;
-  if (guideCurrentPage < 1) guideCurrentPage = 1;
-  const startIdx = (guideCurrentPage - 1) * GUIDE_PAGE_SIZE;
-  const pageItems = results.slice(startIdx, startIdx + GUIDE_PAGE_SIZE);
+  const matched = [];
+  const needCount = guideCurrentPage * GUIDE_PAGE_SIZE;
+  let checked = 0;
+  let rateLimited = false;
 
-  if (pagEl) {
-    pagEl.classList.toggle("hidden", totalPages <= 1);
-    if (pageInfoEl)
-      pageInfoEl.textContent = `Page ${guideCurrentPage} / ${totalPages}`;
-    if (prevBtn) prevBtn.disabled = guideCurrentPage <= 1;
-    if (nextBtn) nextBtn.disabled = guideCurrentPage >= totalPages;
-  }
+  updateHeaders(0, `Fetching stats from Cloudflare… (0/${candidates.length})`);
+  listEl.innerHTML = `<div class="px-3 py-6 text-xs text-[#9ca3af] text-center font-mono">Checking rune stats via Cloudflare Worker…</div>`;
+  if (pagEl) pagEl.classList.add("hidden");
 
-  const htmlRows = pageItems.map((ev, i) => {
-    const rank = startIdx + i + 1;
-    const rankBadge = `<span class="w-6 text-center font-mono text-[11px] font-bold ${rank <= 3 ? "text-amber-400" : "text-[#6b7280]"} shrink-0">#${rank}</span>`;
-
-    // Smart RPS reachability pill
-    let statusPill = "";
-    if (ev.isMaxableInWindow) {
-      const tMax = ev.timeToMaxSec.lt(0.5)
-        ? "Instant"
-        : formatEta(ev.timeToMaxSec);
-      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 whitespace-nowrap" title="Reaches effective max Lv. ${ev.maxLvl} in ${tMax}">Maxes in ${tMax}</span>`;
-    } else if (ev.isFarmable) {
-      const maxStr = isFinite(ev.maxLvl)
-        ? formatGameNumber(ev.maxLvl, 0)
-        : "???";
-      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35 whitespace-nowrap" title="Not maxable yet at current RPS — estimated Lv. ${ev.reachableLevel} in ${horizonLabel}">Lv. ${formatGameNumber(ev.reachableLevel, 0)}/${maxStr} in ${horizonLabel}</span>`;
-    } else {
-      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-red-500/10 text-red-300/90 border border-red-500/30 whitespace-nowrap" title="Less than 1 expected copy in ${horizonLabel} at current RPS">Too rare for RPS</span>`;
+  for (let i = 0; i < candidates.length; i += 4) {
+    if (reqId !== guideActiveRequestId) return;
+    // Fast-skip runes already known in session cache not to have any selected stat
+    const batch = [];
+    for (let j = i; j < Math.min(i + 4, candidates.length); j++) {
+      const ev = candidates[j];
+      const knownKeys = guideWorkerStatKeysCache.get(
+        `${ev.packName}::${ev.drop.name}`,
+      );
+      if (knownKeys && !selectedNorms.some((n) => knownKeys.includes(n))) {
+        checked += 1;
+        continue;
+      }
+      batch.push(ev);
     }
 
-    // Stat pills colored by their official stat gradient (tag names only; boost values stay hidden in Worker KV)
-    const displayStats = ev.statDetails.slice(0, 4);
-    const boostHtml =
-      displayStats.length > 0
-        ? displayStats
-            .map((sd) => {
-              const gradStyle = getGuideStatGradientStyle(sd.statKey);
-              const iconSrc =
-                sd.icon && GUIDE_STAT_ICONS[sd.icon]
-                  ? GUIDE_STAT_ICONS[sd.icon]
-                  : "";
-              const iconImg = iconSrc
-                ? `<img src="${iconSrc}" alt="" class="w-3 h-3 object-contain shrink-0" />`
-                : "";
-              return `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] border border-[#282b33]">${iconImg}<span class="guide-stat-grad-text" style="${gradStyle}">${sd.label}</span></span>`;
-            })
-            .join("")
-        : `<span class="text-[10px] text-[#6b7280] font-mono">Other stats</span>`;
+    if (batch.length > 0) {
+      await Promise.all(
+        batch.map(async (ev) => {
+          try {
+            await hydrateOne(ev);
+          } catch (err) {
+            if (
+              String(err && err.message).includes("429") ||
+              String(err && err.message).includes("Too many")
+            ) {
+              rateLimited = true;
+            }
+            ev.noMatchingStat = true;
+          }
+        }),
+      );
+      checked += batch.length;
+      batch.forEach((ev) => {
+        if (ev.alreadyMaxedStat) {
+          hiddenMaxedCount += 1;
+        } else if (ev.instantMaxStat) {
+          hiddenFastCount += 1;
+        } else if (!ev.noMatchingStat) {
+          matched.push(ev);
+        }
+      });
+    }
 
-    const prestTag = ev.isEvent ? "Event" : `P${ev.prestige}`;
+    if (reqId !== guideActiveRequestId) return;
+    if (matched.length > 0) {
+      paintPage(
+        matched,
+        rateLimited
+          ? `Rate limit reached — showing ${matched.length} loaded`
+          : `Sorted by Easiest to Get (checking ${checked}/${candidates.length}…)`,
+      );
+    } else {
+      updateHeaders(
+        0,
+        `Fetching stats from Cloudflare… (${checked}/${candidates.length})`,
+      );
+    }
+    if (rateLimited) break;
+    // Once we have enough for current page + 1 extra page of preview, keep gentle pacing
+    if (batch.length > 0 && matched.length < needCount + GUIDE_PAGE_SIZE) {
+      await new Promise((r) => setTimeout(r, 40));
+    } else if (matched.length >= needCount + GUIDE_PAGE_SIZE * 2) {
+      break;
+    }
+  }
 
-    return `
-      <div class="farm-guide-row${!ev.isFarmable ? " is-unreachable" : ""} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2">
-        <div class="flex items-start sm:items-center gap-1.5 min-w-0">
-          ${rankBadge}
-          ${renderPinButtonHtml(ev.pinKey)}
-          <div class="min-w-0 flex flex-col gap-0.5">
-            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-              <span class="font-bold text-sm truncate" style="${getRuneColorStyle(ev.drop)}">${escapeHtmlText(ev.drop.name)}</span>
-              <button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(ev.realm)}" data-jump-pack="${escapeHtmlAttr(ev.packName)}" title="Open ${escapeHtmlAttr(ev.packName)} in Rune Pool">${escapeHtmlText(ev.packName)} · ${prestTag}</button>
-            </div>
-            <div class="flex flex-wrap items-center gap-1">${boostHtml}</div>
-          </div>
-        </div>
-        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-7 sm:pl-0">
-          ${statusPill}
-          <span class="font-mono text-xs font-semibold tabular-nums min-w-[62px] text-right ${ev.etaBadge.colorClass}" title="${escapeHtmlAttr(ev.etaBadge.title)}">${ev.etaBadge.text}</span>
-        </div>
-      </div>`;
-  });
-
-  listEl.innerHTML = htmlRows.join("");
+  if (reqId !== guideActiveRequestId) return;
+  paintPage(
+    matched,
+    rateLimited
+      ? `Rate limit reached — showing ${matched.length} loaded`
+      : `Sorted by Easiest to Get (Smart RPS · ${horizonLabel})`,
+  );
 }
 
 function initFarmGuideControls() {
@@ -4916,6 +4496,17 @@ function initFarmGuideControls() {
     prestClearBtn.addEventListener("click", () => {
       state.guidePrestige = "";
       if (prestInput) prestInput.value = "";
+      guideCurrentPage = 1;
+      renderFarmGuide();
+      saveSettings();
+    });
+  }
+
+  const useCurrCb = document.getElementById("guideUseCurrentLevelCheckbox");
+  if (useCurrCb) {
+    useCurrCb.checked = Boolean(state.guideUseCurrentLevel);
+    useCurrCb.addEventListener("change", () => {
+      state.guideUseCurrentLevel = Boolean(useCurrCb.checked);
       guideCurrentPage = 1;
       renderFarmGuide();
       saveSettings();
@@ -4989,7 +4580,6 @@ function initFarmGuideControls() {
     });
   }
 
-  // Delegated stat pill clicks
   ["guideCoreStatPills", "guideEventStatPills"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -5007,7 +4597,6 @@ function initFarmGuideControls() {
     });
   });
 
-  // Delegated pin/unpin & pack-jump clicks across Rune Pool, Pinned Runes, and Farm Guide
   ["combinedRunesList", "pinnedRunesList", "farmGuideList"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
