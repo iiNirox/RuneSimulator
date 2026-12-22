@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index v7150</title>
+    <title>Index v7170</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -918,64 +918,324 @@
             data-collapsible-panel="rune-pool"
           >
             <div
-              class="flex flex-col sm:flex-row items-center justify-between border-b border-[#282b33] pb-2.5 mb-2.5 gap-1 text-center"
+              class="flex flex-col sm:flex-row items-center justify-between border-b border-[#282b33] pb-2.5 mb-2.5 gap-2 text-center"
             >
-              <div class="flex items-center justify-center gap-2">
-                <h3
-                  class="inline-flex items-center gap-1.5 text-sm font-semibold text-[#f3f4f6]"
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <div
+                  class="inline-flex items-center rounded-md bg-[#101114] border border-[#282b33] p-0.5"
+                  role="tablist"
+                  aria-label="Rune Pool Views"
                 >
-                  <img
-                    data-title-icon="rune-pool"
-                    alt=""
-                    class="w-5 h-5 object-contain shrink-0"
-                  /><span>Rune Pool</span>
-                </h3>
-                <span class="text-xs text-[#6b7280]">•</span>
-                <span
-                  id="packHeaderLabel"
-                  class="text-xs font-mono text-amber-400"
-                  >Basic Rune</span
+                  <button
+                    id="runePoolTabBtn"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    class="rune-box-tab rune-box-tab-active inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer"
+                  >
+                    <img
+                      data-title-icon="rune-pool"
+                      alt=""
+                      class="w-4 h-4 object-contain shrink-0"
+                    /><span>Rune Pool</span>
+                  </button>
+                  <button
+                    id="farmGuideTabBtn"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="rune-box-tab inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold transition cursor-pointer"
+                  >
+                    <svg
+                      class="w-3.5 h-3.5 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polygon
+                        points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"
+                      ></polygon>
+                    </svg>
+                    <span>Farm Guide</span>
+                    <span
+                      id="farmGuidePinBadge"
+                      class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/40 leading-tight"
+                      >0</span
+                    >
+                  </button>
+                </div>
+                <div
+                  id="runePoolPackSubtitle"
+                  class="flex items-center justify-center gap-1.5"
                 >
+                  <span class="text-xs text-[#6b7280]">•</span>
+                  <span
+                    id="packHeaderLabel"
+                    class="text-xs font-mono text-amber-400"
+                    >Basic Rune</span
+                  >
+                </div>
               </div>
-              <span class="text-[11px] text-[#6b7280]"
+              <span id="runePoolHeaderNote" class="text-[11px] text-[#6b7280]"
                 >Noobinials ignore luck</span
+              >
+              <span
+                id="farmGuideRpsSummary"
+                class="hidden text-[11px] font-mono text-[#9ca3af] px-2 py-0.5 rounded bg-[#101114] border border-[#282b33]"
+                >Normal RPS</span
               >
             </div>
 
-            <!-- Column Headers -->
-            <div
-              id="runeTableHeaders"
-              class="grid px-2.5 pb-2 text-[11px] font-medium text-[#9ca3af] gap-2 items-center border-b border-[#282b33] text-center"
-              style="
-                grid-template-columns:
-                  minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.25fr)
-                  minmax(0, 1.05fr) minmax(0, 1.1fr);
-              "
-            >
-              <div class="text-center">Rune</div>
-              <div class="text-center">Base Chance</div>
-              <div class="text-center">Current Chance</div>
-              <div class="flex items-center justify-center gap-1.5 text-center">
-                <span>ETA</span>
-                <button
-                  id="etaModeToggleBtn"
-                  type="button"
-                  title="Toggle between single expected ETA and Lucky / Median / Unlucky percentiles"
-                  class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#101114] hover:bg-[#252830] text-[#d1d5db] border border-[#323640] transition cursor-pointer select-none"
+            <!-- PAGE 1: RUNE POOL -->
+            <div id="runePoolTabPanel">
+              <!-- Column Headers -->
+              <div
+                id="runeTableHeaders"
+                class="grid px-2.5 pb-2 text-[11px] font-medium text-[#9ca3af] gap-2 items-center border-b border-[#282b33] text-center"
+                style="
+                  grid-template-columns:
+                    minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.25fr)
+                    minmax(0, 1.05fr) minmax(0, 1.1fr);
+                "
+              >
+                <div class="text-center">Rune</div>
+                <div class="text-center">Base Chance</div>
+                <div class="text-center">Current Chance</div>
+                <div
+                  class="flex items-center justify-center gap-1.5 text-center"
                 >
-                  <span id="etaModeBtnText">Math</span>
-                </button>
+                  <span>ETA</span>
+                  <button
+                    id="etaModeToggleBtn"
+                    type="button"
+                    title="Toggle between single expected ETA and Lucky / Median / Unlucky percentiles"
+                    class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#101114] hover:bg-[#252830] text-[#d1d5db] border border-[#323640] transition cursor-pointer select-none"
+                  >
+                    <span id="etaModeBtnText">Math</span>
+                  </button>
+                </div>
+                <div class="text-center" title="Expected drops per second">
+                  Drops/s
+                </div>
               </div>
-              <div class="text-center" title="Expected drops per second">
-                Drops/s
-              </div>
+
+              <!-- Rows -->
+              <div
+                id="combinedRunesList"
+                class="divide-y divide-[#22252c] bg-[#14161a] border-x border-b border-[#282b33] rounded-b text-center"
+              ></div>
             </div>
 
-            <!-- Rows -->
-            <div
-              id="combinedRunesList"
-              class="divide-y divide-[#22252c] bg-[#14161a] border-x border-b border-[#282b33] rounded-b text-center"
-            ></div>
+            <!-- PAGE 2: FARM GUIDE & PINNED RUNES -->
+            <div id="farmGuideTabPanel" class="hidden space-y-3 text-left">
+              <!-- Pinned Runes Card -->
+              <div
+                id="pinnedRunesSection"
+                class="rounded-md bg-[#12141a] border border-[#282b33] overflow-hidden"
+              >
+                <div
+                  class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[#282b33] bg-[#101114]"
+                >
+                  <div class="flex items-center gap-1.5">
+                    <svg
+                      class="w-3.5 h-3.5 text-amber-400 shrink-0"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M16 3a1 1 0 0 1 .7.3l4 4a1 1 0 0 1-.2 1.6l-3.4 1.7-2.6 2.6.8 3.6a1 1 0 0 1-1.7.9L10 14.1l-5.3 5.3a1 1 0 0 1-1.4-1.4L8.6 12.7 5 9.1a1 1 0 0 1 .9-1.7l3.6.8 2.6-2.6 1.7-3.4A1 1 0 0 1 16 3z"
+                      />
+                    </svg>
+                    <span class="text-xs font-semibold text-[#f3f4f6]"
+                      >Pinned Runes</span
+                    >
+                    <span
+                      id="pinnedRunesCount"
+                      class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#1a1d24] text-amber-300 border border-[#282b33]"
+                      >0/15</span
+                    >
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] text-[#6b7280]"
+                      >Sorted by easiest to get</span
+                    >
+                    <button
+                      id="clearPinnedRunesBtn"
+                      type="button"
+                      class="hidden text-[10px] font-medium px-2 py-0.5 rounded bg-[#1a1d24] hover:bg-red-500/20 text-[#9ca3af] hover:text-red-300 border border-[#282b33] hover:border-red-500/40 transition cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                  </div>
+                </div>
+                <div
+                  id="pinnedRunesList"
+                  class="divide-y divide-[#22252c] text-xs"
+                ></div>
+              </div>
+
+              <!-- Smart Guide Controls (Centered) -->
+              <div
+                class="rounded-md bg-[#12141a] border border-[#282b33] p-3.5 space-y-3 text-center"
+              >
+                <div
+                  id="pinnedLimitNotice"
+                  class="hidden text-[11px] font-medium text-amber-300 bg-amber-500/10 border border-amber-500/35 rounded px-2.5 py-1 text-center"
+                >
+                  Pin limit reached (15/15) — unpin a rune first.
+                </div>
+
+                <div class="flex flex-col items-center justify-center gap-2">
+                  <div class="flex flex-wrap items-end justify-center gap-3">
+                    <div class="flex flex-col items-center">
+                      <label
+                        for="guidePrestigeInput"
+                        class="block text-[10px] font-medium text-[#9ca3af] mb-1 text-center"
+                        >Prestige (empty = All Non-Event)</label
+                      >
+                      <div class="flex items-center justify-center gap-1.5">
+                        <input
+                          id="guidePrestigeInput"
+                          type="number"
+                          min="0"
+                          max="31"
+                          step="1"
+                          placeholder="Auto (All)"
+                          class="w-32 px-2.5 py-1 rounded bg-[#101114] border border-[#323640] text-xs font-mono text-center text-[#f3f4f6] placeholder-[#6b7280] focus:outline-none focus:border-amber-400"
+                        />
+                        <button
+                          id="guidePrestigeClearBtn"
+                          type="button"
+                          title="Clear prestige to show all non-event runes"
+                          class="hidden px-2 py-1 rounded text-[10px] font-medium bg-[#1a1d24] hover:bg-[#252830] text-[#9ca3af] hover:text-[#f3f4f6] border border-[#282b33] transition cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+                    <div class="flex flex-col items-center">
+                      <span
+                        class="block text-[10px] font-medium text-[#9ca3af] mb-1 text-center"
+                        title="Smart RPS farming window used to estimate reachable rune levels"
+                        >Smart RPS Window</span
+                      >
+                      <div
+                        id="guideHorizonGroup"
+                        class="inline-flex items-center rounded bg-[#101114] border border-[#282b33] p-0.5"
+                      >
+                        <button
+                          type="button"
+                          data-horizon="60"
+                          class="guide-horizon-btn px-2 py-0.5 rounded text-[10px] font-mono font-medium transition cursor-pointer"
+                        >
+                          1m
+                        </button>
+                        <button
+                          type="button"
+                          data-horizon="600"
+                          class="guide-horizon-btn guide-horizon-active px-2 py-0.5 rounded text-[10px] font-mono font-medium transition cursor-pointer"
+                        >
+                          10m
+                        </button>
+                        <button
+                          type="button"
+                          data-horizon="3600"
+                          class="guide-horizon-btn px-2 py-0.5 rounded text-[10px] font-mono font-medium transition cursor-pointer"
+                        >
+                          1h
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    id="guideScopeLabel"
+                    class="text-[11px] font-mono text-[#9ca3af] text-center"
+                  >
+                    All Non-Event (hiding &lt;3s max)
+                  </div>
+                </div>
+
+                <!-- Core & Event Stat Pills (Centered) -->
+                <div class="space-y-2 flex flex-col items-center">
+                  <div class="flex flex-wrap items-center justify-center gap-2">
+                    <span class="text-[10px] font-medium text-[#9ca3af]"
+                      >Target Stats (select 1 or more)</span
+                    >
+                    <button
+                      id="guideToggleEventStatsBtn"
+                      type="button"
+                      class="text-[10px] font-medium px-2 py-0.5 rounded bg-[#101114] hover:bg-[#252830] text-[#9ca3af] hover:text-[#f3f4f6] border border-[#282b33] transition cursor-pointer"
+                    >
+                      + Event Stats
+                    </button>
+                    <button
+                      id="guideClearStatsBtn"
+                      type="button"
+                      class="hidden text-[10px] font-medium px-2 py-0.5 rounded bg-[#101114] hover:bg-red-500/20 text-[#9ca3af] hover:text-red-300 border border-[#282b33] transition cursor-pointer"
+                    >
+                      Reset Stats
+                    </button>
+                  </div>
+                  <div
+                    id="guideCoreStatPills"
+                    class="flex flex-wrap items-center justify-center gap-1.5"
+                  ></div>
+                  <div
+                    id="guideEventStatPills"
+                    class="hidden flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-[#22252c] w-full"
+                  ></div>
+                </div>
+              </div>
+
+              <!-- Smart Guide Results -->
+              <div
+                class="rounded-md bg-[#14161a] border border-[#282b33] overflow-hidden"
+              >
+                <div
+                  id="farmGuideListHeader"
+                  class="flex items-center justify-between px-3 py-2 border-b border-[#282b33] bg-[#101114] text-[11px] text-[#9ca3af]"
+                >
+                  <span
+                    id="farmGuideOrderLabel"
+                    class="font-medium text-[#d1d5db]"
+                    >Sorted by Easiest to Get</span
+                  >
+                  <span id="farmGuideResultCount" class="font-mono text-[10px]"
+                    >0 runes</span
+                  >
+                </div>
+                <div id="farmGuideList" class="divide-y divide-[#22252c]"></div>
+                <div
+                  id="farmGuidePagination"
+                  class="hidden flex items-center justify-center gap-2 px-3 py-2 border-t border-[#282b33] bg-[#101114] text-xs"
+                >
+                  <button
+                    id="farmGuidePrevBtn"
+                    type="button"
+                    class="px-2.5 py-1 rounded font-mono text-[11px] bg-[#1a1d24] hover:bg-[#252830] text-[#d1d5db] border border-[#282b33] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    &larr; Prev
+                  </button>
+                  <span
+                    id="farmGuidePageInfo"
+                    class="font-mono text-[11px] text-[#9ca3af] px-2"
+                    >Page 1 / 1</span
+                  >
+                  <button
+                    id="farmGuideNextBtn"
+                    type="button"
+                    class="px-2.5 py-1 rounded font-mono text-[11px] bg-[#1a1d24] hover:bg-[#252830] text-[#d1d5db] border border-[#282b33] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                  >
+                    Next &rarr;
+                  </button>
+                </div>
+              </div>
+            </div>
           </section>
 
           <!-- RUNE SACRIFICE BOX -->
@@ -2029,6 +2289,90 @@
           </div>
         </div>
 
+        <!-- Horizontal Tree Selector Bar (shown on UI Upgrade Tree tab) -->
+        <div
+          id="treeSelectorBar"
+          class="tree-selector-bar flex flex-wrap items-center justify-center gap-2.5 sm:gap-3.5 py-0.5"
+          role="tablist"
+          aria-label="Select UI Upgrade Tree"
+        >
+          <button
+            id="btnSelectTree_main"
+            type="button"
+            data-tree-key="main"
+            class="tree-sel-card tree-sel-main tree-sel-active"
+            title="Main (Prism) UI Upgrade Tree"
+          >
+            <canvas
+              data-atlas-icon="79"
+              width="44"
+              height="44"
+              class="tree-sel-icon"
+            ></canvas>
+            <span class="tree-sel-label">Main</span>
+          </button>
+          <button
+            id="btnSelectTree_football"
+            type="button"
+            data-tree-key="football"
+            class="tree-sel-card tree-sel-football"
+            title="Football (Goals) UI Upgrade Tree"
+          >
+            <canvas
+              data-atlas-icon="219"
+              width="44"
+              height="44"
+              class="tree-sel-icon"
+            ></canvas>
+            <span class="tree-sel-label">Football</span>
+          </button>
+          <button
+            id="btnSelectTree_halloween"
+            type="button"
+            data-tree-key="halloween"
+            class="tree-sel-card tree-sel-halloween"
+            title="Halloween (Candy Corn) UI Upgrade Tree"
+          >
+            <canvas
+              data-atlas-icon="220"
+              width="44"
+              height="44"
+              class="tree-sel-icon"
+            ></canvas>
+            <span class="tree-sel-label">Halloween</span>
+          </button>
+          <button
+            id="btnSelectTree_gingerbread"
+            type="button"
+            data-tree-key="gingerbread"
+            class="tree-sel-card tree-sel-gingerbread"
+            title="Gingerbread UI Upgrade Tree"
+          >
+            <canvas
+              data-atlas-icon="189"
+              width="44"
+              height="44"
+              class="tree-sel-icon"
+            ></canvas>
+            <span class="tree-sel-label">Gingerbread</span>
+          </button>
+          <button
+            id="btnSelectTree_hacker"
+            type="button"
+            data-tree-key="hacker"
+            class="tree-sel-card tree-sel-hacker"
+            title="Hacker (Hack Points) UI Upgrade Tree"
+          >
+            <canvas
+              data-atlas-icon="90"
+              width="44"
+              height="44"
+              class="tree-sel-icon"
+            ></canvas>
+            <span class="tree-sel-label">Hacker</span>
+          </button>
+        </div>
+
         <!-- TAB 1: UI UPGRADE TREE VISUALIZER -->
         <section id="otherPanel_tree" class="panel p-3.5 space-y-3 text-center">
           <div
@@ -2036,18 +2380,23 @@
           >
             <div class="flex items-center justify-center gap-2">
               <canvas
-                data-atlas-icon="5"
+                id="treePanelTitleIcon"
+                data-atlas-icon="79"
                 width="22"
                 height="22"
                 class="other-title-icon shrink-0"
               ></canvas>
-              <h2 class="text-sm font-semibold text-white">
+              <h2 id="treePanelTitle" class="text-sm font-semibold text-white">
                 Prism UI Upgrade Tree
               </h2>
             </div>
-            <p class="text-[11px] text-[#9ca3af]">
+            <p id="treePanelSubtitle" class="text-[11px] text-[#9ca3af]">
               Drag to pan, scroll to zoom, and hover any tile for cost &amp;
-              Total Prism to Max.
+              Total <span id="treeSubtitleCurrency">Prism</span> to Max.
+            </p>
+            <p class="text-[11px] text-amber-400/90 font-medium">
+              &#9888;&#65039; Note: Displayed costs are base costs only &mdash;
+              there is no way to log all costs for now.
             </p>
           </div>
 
@@ -2127,7 +2476,7 @@
               class="tree-prism-capsule inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/50 text-xs font-mono font-bold text-cyan-100 shadow-sm"
             >
               <span
-                >Prism Cost:
+                ><span id="treeCostCurrencyLabel">Prism</span> Cost:
                 <strong
                   id="treeTotalPrismCost"
                   class="text-white font-extrabold"
@@ -2399,7 +2748,7 @@
           <span
             id="footerVersionLabel"
             class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] text-[11px] font-mono text-[#d1d5db] select-none"
-            >v7.15.0</span
+            >v7.17.0</span
           >
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"

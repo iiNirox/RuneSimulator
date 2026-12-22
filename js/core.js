@@ -758,7 +758,28 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
+    version: "v7.17.0",
+    tag: "Current",
+    title: "Smart Rune Farm Guide & Pinned Runes",
+    changes: [
+      "Added Farm Guide page inside the Rune Pool box with Prestige & Stat filters",
+      "Added Smart RPS ranking that factors in reachable rune levels and Event RPS",
+      "Added hover pin icons on Rune Pool & Farm Guide with sorted Pinned Runes tracker",
+    ],
+  },
+  {
+    version: "v7.16.0",
+    tag: "Update",
+    title: "All UI Upgrade Trees & Tree Selector",
+    changes: [
+      "Added Football, Halloween, Gingerbread, and Hacker UI Upgrade Trees",
+      "Added horizontal game-style tree selector bar under UI Upgrade Tree",
+      "Added base-cost disclaimer note under the UI Upgrade Tree header",
+    ],
+  },
+  {
     version: "v7.15.0",
+    tag: "Update",
     changes: [
       "Added hover popup on View Rune stats showing 'Maxes at level x' when the rune max is known or currmax is enough to max the stat",
       "Clicking a View Rune stat with a known max level now sets both Target Level and Target Copies to that level",
@@ -767,7 +788,7 @@ const VERSION_HISTORY = [
   },
   {
     version: "v7.14.0",
-    tag: "Current",
+    tag: "Update",
     title: "New Christmas Noobinials & Max Level Updates",
     changes: [
       "Added 4 new Christmas Noobinials with hidden maxes (currmax 1)",

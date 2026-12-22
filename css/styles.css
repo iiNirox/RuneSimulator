@@ -1794,3 +1794,295 @@ html.light .rune-pool-row.noobinial-row {
 .box-size-popover:not(.hidden) {
   animation: niSheetRise 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* 8. Horizontal UI Upgrade Tree Selector Cards */
+.tree-sel-card {
+  position: relative;
+  width: 78px;
+  height: 76px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 6px;
+  border-radius: 6px;
+  border: 3px solid #090a0d;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  cursor: pointer;
+  user-select: none;
+  overflow: visible;
+  filter: brightness(0.76) saturate(0.88);
+  transform: skewX(-2deg);
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.tree-sel-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background-image: radial-gradient(
+    rgba(0, 0, 0, 0.18) 1.5px,
+    transparent 1.5px
+  );
+  background-size: 7px 7px;
+  pointer-events: none;
+}
+
+.tree-sel-card:hover {
+  filter: brightness(1) saturate(1.06);
+  transform: skewX(-2deg) translateY(-2px) scale(1.04);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.tree-sel-card.tree-sel-active {
+  filter: brightness(1.05) saturate(1.1);
+  border-color: #22ff22;
+  box-shadow:
+    0 0 0 1px rgba(34, 255, 34, 0.55),
+    0 0 16px rgba(34, 255, 34, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transform: skewX(-2deg) translateY(-1px) scale(1.04);
+}
+
+.tree-sel-main {
+  background: linear-gradient(180deg, #4b8ea0 0%, #1d4959 100%);
+}
+
+.tree-sel-football {
+  background: linear-gradient(180deg, #c6cfd4 0%, #637480 100%);
+}
+
+.tree-sel-halloween {
+  background: linear-gradient(180deg, #ff8d1a 0%, #eab221 100%);
+}
+
+.tree-sel-gingerbread {
+  background: linear-gradient(180deg, #7d5434 0%, #4d3019 100%);
+}
+
+.tree-sel-hacker {
+  background: linear-gradient(180deg, #00c41e 0%, #066114 100%);
+}
+
+.tree-sel-icon {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  transform: skewX(2deg);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+
+.tree-sel-label {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  margin-bottom: 2px;
+  font-family: "Fredoka", "Inter", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  white-space: nowrap;
+  transform: skewX(2deg);
+  text-shadow:
+    -1.5px -1.5px 0 #000,
+    1.5px -1.5px 0 #000,
+    -1.5px 1.5px 0 #000,
+    1.5px 1.5px 0 #000,
+    0px 2px 3px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .tree-sel-card {
+    width: 68px;
+    height: 68px;
+    padding-top: 5px;
+  }
+  .tree-sel-icon {
+    width: 38px;
+    height: 38px;
+  }
+  .tree-sel-label {
+    font-size: 10.5px;
+  }
+}
+
+html.light .tree-sel-card {
+  border-color: #111827;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.22);
+}
+
+html.light .tree-sel-card.tree-sel-active {
+  border-color: #16a34a;
+  box-shadow:
+    0 0 0 2px rgba(34, 197, 94, 0.45),
+    0 4px 12px rgba(22, 163, 74, 0.3);
+}
+
+/* =========================================================================
+   RUNE POOL / FARM GUIDE TABS, HOVER PIN ICON & SMART GUIDE LIST (v7.17.0)
+   ========================================================================= */
+.rune-box-tab {
+  color: #9ca3af;
+  background: transparent;
+}
+.rune-box-tab:hover {
+  color: #f3f4f6;
+  background: rgba(255, 255, 255, 0.04);
+}
+.rune-box-tab.rune-box-tab-active {
+  color: #f3f4f6;
+  background: #252830;
+  box-shadow: inset 0 0 0 1px #363b47;
+}
+
+.rune-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6b7280;
+  opacity: 0;
+  transition:
+    opacity 0.14s ease,
+    color 0.14s ease,
+    background 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.12s ease;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.rune-pool-row:hover .rune-pin-btn,
+.farm-guide-row:hover .rune-pin-btn,
+.rune-pin-btn:focus-visible,
+.rune-pin-btn.is-pinned {
+  opacity: 1;
+}
+.rune-pin-btn:hover {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+.rune-pin-btn.is-pinned {
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.38);
+}
+.rune-pin-btn.is-pinned:hover {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+@media (hover: none) {
+  .rune-pin-btn {
+    opacity: 0.65;
+  }
+}
+
+.guide-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #101114;
+  color: #9ca3af;
+  border: 1px solid #282b33;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  user-select: none;
+}
+.guide-stat-pill:hover {
+  color: #f3f4f6;
+  border-color: #3f4452;
+  background: #1a1d24;
+}
+.guide-stat-pill.is-selected {
+  color: #f8fafc;
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.55);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2);
+}
+.guide-stat-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55));
+}
+.guide-stat-grad-text {
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  font-weight: 700;
+}
+
+.guide-horizon-btn {
+  color: #9ca3af;
+  background: transparent;
+}
+.guide-horizon-btn:hover {
+  color: #f3f4f6;
+}
+.guide-horizon-btn.guide-horizon-active {
+  color: #fbbf24;
+  background: #252830;
+}
+
+.farm-guide-row {
+  transition: background 0.12s ease;
+}
+.farm-guide-row:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+.farm-guide-row.is-unreachable {
+  opacity: 0.62;
+}
+.guide-pack-jump {
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease,
+    background 0.12s ease;
+}
+.guide-pack-jump:hover {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+html.light .rune-box-tab.rune-box-tab-active {
+  color: #111827;
+  background: #e5e7eb;
+  box-shadow: inset 0 0 0 1px #cbd5e1;
+}
+html.light .guide-stat-pill {
+  background: #f8fafc;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+html.light .guide-stat-pill.is-selected {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: #d97706;
+}

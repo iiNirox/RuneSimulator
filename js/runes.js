@@ -25,6 +25,12 @@ const state = {
   targetLevelByRune: {}, // { "pack::runeName": { currLvl, targetLvl, currCopies, targetCopies } }
   selectedSubruneByPack: {}, // { "realm::pack": "runeName" }
   sacrificeLevelsByRune: {}, // { "runeKey": { curr, want } }
+  runePoolPage: "pool", // "pool" | "guide"
+  pinnedRunes: [], // ["realm::pack::dropName", ...]
+  guidePrestige: "", // "" = auto latest non-event, or "0".."31"
+  guideStats: [], // selected stat keys
+  guideHorizonSec: 600, // smart RPS farm window in seconds (60 | 600 | 3600)
+  guideShowEventStats: false,
   rpsProfiles: {
     "Normal RPS": {
       bulk: "1",
@@ -163,6 +169,12 @@ function saveSettings() {
       viewRune: state.viewRune,
       selectedSubruneByPack: state.selectedSubruneByPack,
       targetLevelByRune: state.targetLevelByRune,
+      runePoolPage: state.runePoolPage,
+      pinnedRunes: state.pinnedRunes,
+      guidePrestige: state.guidePrestige,
+      guideStats: state.guideStats,
+      guideHorizonSec: state.guideHorizonSec,
+      guideShowEventStats: state.guideShowEventStats,
     };
     localStorage.setItem("noob_rune_sim_settings", JSON.stringify(settings));
   } catch (e) {}
@@ -228,6 +240,31 @@ function loadSettings() {
         typeof settings.targetLevelByRune === "object"
       ) {
         state.targetLevelByRune = settings.targetLevelByRune;
+      }
+      if (
+        settings.runePoolPage === "pool" ||
+        settings.runePoolPage === "guide"
+      ) {
+        state.runePoolPage = settings.runePoolPage;
+      }
+      if (Array.isArray(settings.pinnedRunes)) {
+        state.pinnedRunes = settings.pinnedRunes.filter(
+          (k) => typeof k === "string",
+        );
+      }
+      if (typeof settings.guidePrestige === "string") {
+        state.guidePrestige = settings.guidePrestige;
+      }
+      if (Array.isArray(settings.guideStats)) {
+        state.guideStats = settings.guideStats.filter(
+          (s) => typeof s === "string",
+        );
+      }
+      if ([60, 600, 3600].includes(Number(settings.guideHorizonSec))) {
+        state.guideHorizonSec = Number(settings.guideHorizonSec);
+      }
+      if (typeof settings.guideShowEventStats === "boolean") {
+        state.guideShowEventStats = settings.guideShowEventStats;
       }
       if (settings.rpsProfiles && typeof settings.rpsProfiles === "object") {
         [
@@ -1278,7 +1315,10 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
   return `
     <div class="rune-pool-row grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : ""}" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
-        <span class="rune-name-text text-base font-bold truncate max-w-full text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${!isNoob && maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
+        <div class="inline-flex items-center justify-center gap-1 max-w-full min-w-0">
+          ${renderPinButtonHtml(makeRunePinKey(state.realm, state.pack, drop.name))}
+          <span class="rune-name-text text-base font-bold truncate min-w-0 text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${!isNoob && maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
+        </div>
         ${maxLvlHtml}
       </div>
       <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${info.baseOddsText}">
@@ -2900,6 +2940,8 @@ function renderAll() {
 
   updateChanceCalculator();
   updateRuneSacrificeCalculator();
+  renderPinnedRunes();
+  renderFarmGuide();
   saveSettings(); // Automatically save settings on state change/render
 }
 
@@ -3023,6 +3065,7 @@ window.addEventListener("DOMContentLoaded", () => {
     });
   }
   updateChanceCalculator();
+  initFarmGuideControls();
 
   document.getElementById("realmSelect").addEventListener("change", (e) => {
     syncCurrentInputsToRpsProfile();
@@ -3209,3 +3252,2558 @@ window.addEventListener("DOMContentLoaded", () => {
     if (state.viewRune && cardEl) fitRuneViewerCard(cardEl);
   });
 });
+
+// =========================================================================
+// 8. SMART RUNE FARM GUIDE & PINNED RUNES (v7.17.0)
+// =========================================================================
+const RUNE_GUIDE_META = {
+  packs: {
+    Basic: { realm: "Realm 1", prestige: 1, isEvent: false, order: 1 },
+    Super: { realm: "Realm 1", prestige: 3, isEvent: false, order: 2 },
+    Advanced: { realm: "Realm 1", prestige: 6, isEvent: false, order: 3 },
+    "Cosmic Prism": {
+      realm: "Realm 1",
+      prestige: 2,
+      isEvent: false,
+      order: 10,
+    },
+    Hacker: { realm: "Realm 1", prestige: 8, isEvent: false, order: 999 },
+    "Pro Hacker": {
+      realm: "Realm 1",
+      prestige: 27,
+      isEvent: false,
+      order: 999.5,
+    },
+    Awakend: { realm: "Realm 1", prestige: 8, isEvent: false, order: 1000 },
+    Snowy: { realm: "Realm 2", prestige: 8, isEvent: false, order: 4 },
+    Deepcore: { realm: "Realm 2", prestige: 8, isEvent: false, order: 6 },
+    Shard: { realm: "Realm 2", prestige: 18, isEvent: false, order: 7 },
+    Winter: { realm: "Realm 2", prestige: 31, isEvent: false, order: 7.33 },
+    "Lumber Jack": {
+      realm: "Realm 2",
+      prestige: 31,
+      isEvent: false,
+      order: 7.66,
+    },
+    Dunes: { realm: "Realm 3", prestige: 12, isEvent: false, order: 8 },
+    Sunfire: { realm: "Realm 3", prestige: 14, isEvent: false, order: 9 },
+    "Sunstorm Prism": {
+      realm: "Realm 3",
+      prestige: 12,
+      isEvent: false,
+      order: 10,
+    },
+    "Mini Noobinial": {
+      realm: "Realm 3",
+      prestige: 14,
+      isEvent: false,
+      order: 10.5,
+    },
+    Starlight: { realm: "Realm 4", prestige: 15, isEvent: false, order: 11 },
+    Cosma: { realm: "Realm 4", prestige: 17, isEvent: false, order: 12 },
+    Light: { realm: "Realm 4", prestige: 19, isEvent: false, order: 13 },
+    Dark: { realm: "Realm 4", prestige: 19, isEvent: false, order: 14 },
+    Underwater: { realm: "Realm 5", prestige: 19, isEvent: false, order: 14 },
+    Atlantis: { realm: "Realm 5", prestige: 21, isEvent: false, order: 15 },
+    "Aquatic Prism": {
+      realm: "Realm 5",
+      prestige: 19,
+      isEvent: false,
+      order: 16,
+    },
+    "Mini Non Noobinial": {
+      realm: "Realm 5",
+      prestige: 19,
+      isEvent: false,
+      order: 17,
+    },
+    Ares: { realm: "Realm 6", prestige: 24, isEvent: false, order: 15 },
+    Apollo: { realm: "Realm 6", prestige: 25, isEvent: false, order: 16 },
+    Zeus: { realm: "Realm 6", prestige: 26, isEvent: false, order: 17 },
+    Colloseum: { realm: "Realm 6", prestige: 27, isEvent: false, order: 18 },
+    Sakura: { realm: "Realm 7", prestige: 27, isEvent: false, order: 19 },
+    Torii: { realm: "Realm 7", prestige: 27, isEvent: false, order: 20 },
+    Bushido: { realm: "Realm 7", prestige: 27, isEvent: false, order: 21 },
+    Oni: { realm: "Realm 7", prestige: 30, isEvent: false, order: 22 },
+    Football: { realm: "Events", prestige: 0, isEvent: true, order: 1000 },
+    Spooky: { realm: "Events", prestige: 0, isEvent: true, order: 1001 },
+    Pumpkin: { realm: "Events", prestige: 0, isEvent: true, order: 1002 },
+    Witch: { realm: "Events", prestige: 0, isEvent: true, order: 1003 },
+    Thanksgiving: { realm: "Events", prestige: 0, isEvent: true, order: 1004 },
+    Turkey: { realm: "Events", prestige: 0, isEvent: true, order: 1005 },
+    Snow: { realm: "Events", prestige: 0, isEvent: true, order: 1006 },
+    Jingle: { realm: "Events", prestige: 0, isEvent: true, order: 1007 },
+    Gift: { realm: "Events", prestige: 0, isEvent: true, order: 1008 },
+    Gears: { realm: "Events", prestige: 0, isEvent: true, order: 1009 },
+  },
+  boosts: {
+    Basic: {
+      Rookie: [["Oof", "x", 0.2]],
+      Learner: [["RuneLuck", "x", 0.05, 0.5]],
+      Trained: [
+        ["Oof", "x", 0.5],
+        ["RuneBulk", "+", 1, 5],
+      ],
+      Skilled: [
+        ["Oof", "x", 2.5],
+        ["RuneLuck", "x", 0.075, 0.75],
+      ],
+      Expert: [
+        ["Oof", "x", 5],
+        ["RuneBulk", "x", 0.1, 2],
+      ],
+      Master: [
+        ["Oof", "x", 15],
+        ["RuneBulk", "+", 1, 10],
+      ],
+      Grandmaster: [
+        ["Oof", "x", 50],
+        ["RuneBulk", "x", 1, 3],
+      ],
+      Celestial: [
+        ["Oof", "x", 750],
+        ["RuneBulk", "x", 5, 20],
+        ["RuneLuck", "x", 1, 3],
+      ],
+      Immortal: [
+        ["Oof", "x", 2500],
+        ["RuneBulk", "x", 1.5, 30],
+        ["RuneLuck", "x", 0.25, 5],
+      ],
+      Shadow: [
+        ["Oof", "x", 100],
+        ["Prism", "x", 0.05, 0.25],
+        ["RuneBulk", "x", 10, 50],
+      ],
+      Phantom: [
+        ["Oof", "x", 1000],
+        ["Prism", "x", 0.05, 0.35],
+        ["RuneLuck", "x", 0.4, 2],
+        ["RuneBulk", "x", 100, 500],
+      ],
+      Atomic: [
+        ["Oof", "x", 1000],
+        ["Prism", "x", 0.05, 0.25],
+        ["TierLuck", "x", 10, 50],
+        ["TierBulk", "x", 5, 25],
+      ],
+      "Chronos Core": [
+        ["Prism", "x", 0.05, 0.15],
+        ["RuneBulk", "x", 20, 40],
+        ["TierBulk", "x", 20, 60],
+      ],
+    },
+    Super: {
+      Initiate: [["Oof", "x", 1]],
+      Adept: [["RuneBulk", "x", 0.125, 1.5]],
+      Veteran: [
+        ["Oof", "x", 8.5],
+        ["RuneLuck", "x", 0.083, 1.5],
+      ],
+      Champion: [["Oof", "x", 15]],
+      Ascended: [
+        ["RuneLuck", "x", 0.15, 2],
+        ["RuneBulk", "+", 1, 3],
+      ],
+      Transcendent: [
+        ["Oof", "x", 30],
+        ["RuneLuck", "x", 0.3, 2],
+        ["RuneBulk", "x", 0.5, 5],
+      ],
+      Universal: [
+        ["Oof", "x", 12],
+        ["RuneLuck", "x", 0.5, 3.5],
+        ["RuneBulk", "x", 1, 7.5],
+        ["TierLuck", "x", 5, 50],
+      ],
+      Omnipotent: [
+        ["RuneLuck", "x", 0.5, 6],
+        ["RuneBulk", "x", 1.5, 15],
+      ],
+      Eclipse: [
+        ["Oof", "x", 100],
+        ["Prism", "x", 0.05, 0.25],
+        ["RuneBulk", "x", 25, 100],
+      ],
+      Void: [
+        ["Oof", "x", 1000],
+        ["Prism", "x", 0.05, 0.35],
+        ["RuneLuck", "x", 0.4, 2],
+        ["RuneBulk", "x", 62.5, 1000],
+      ],
+      Primordial: [
+        ["Oof", "x", 1000],
+        ["TierLuck", "x", 2],
+        ["TierBulk", "x", 0.5],
+      ],
+      "Oblivion Sigil": [
+        ["Oof", "x", 100000],
+        ["TierLuck", "x", 20],
+        ["Prism", "x", 0.01],
+        ["TierBulk", "x", 15],
+      ],
+    },
+    Advanced: {
+      Little: [["Oof", "x", 2]],
+      Standard: [["Oof", "x", 5]],
+      Superior: [["Oof", "x", 10]],
+      Prime: [["RuneLuck", "x", 0.15, 1.5]],
+      Apex: [
+        ["Oof", "x", 20],
+        ["RuneBulk", "x", 1, 3],
+        ["RuneLuck", "x", 0.25, 2],
+      ],
+      Ethereal: [
+        ["Oof", "x", 27.5],
+        ["RuneLuck", "x", 0.5, 3],
+      ],
+      Divine: [
+        ["Oof", "x", 35],
+        ["RuneBulk", "x", 2, 6],
+        ["RuneLuck", "x", 1, 4],
+      ],
+      Infinite: [
+        ["Oof", "x", 50],
+        ["RuneBulk", "x", 2, 10],
+        ["RuneLuck", "x", 2, 5],
+      ],
+      Abyss: [
+        ["Oof", "x", 100],
+        ["Prism", "x", 0.05, 0.25],
+        ["RuneLuck", "x", 0.4, 2],
+        ["RuneBulk", "x", 12.5, 200],
+      ],
+      Enigma: [
+        ["Oof", "x", 1000],
+        ["Prism", "x", 0.05, 0.35],
+        ["RuneBulk", "x", 125, 2500],
+      ],
+      "Seraphim\u2019s Tear": [
+        ["Oof", "x", 10000],
+        ["TierLuck", "x", 3],
+        ["TierBulk", "x", 2],
+      ],
+      Aetherion: [
+        ["Oof", "x", 10000],
+        ["Prism", "x", 0.05, 0.15],
+        ["TierBulk", "x", 25],
+        ["TierLuck", "x", 15],
+      ],
+    },
+    "Cosmic Prism": {
+      Lucent: [["Oof", "x", 50]],
+      Chroma: [
+        ["Oof", "x", 115],
+        ["TierBulk", "x", 1, 15],
+        ["RuneBulk", "x", 0.1, 10],
+      ],
+      Fractal: [["PrismRuneBulk", "+", 0.75, 100]],
+      Refraction: [
+        ["Oof", "x", 400],
+        ["TierLuck", "x", 0.25, 10],
+        ["RuneBulk", "x", 0.5, 10],
+      ],
+      Tessellation: [
+        ["PrismRuneBulk", "+", 1, 220],
+        ["Oof", "x", 600],
+        ["RuneBulk", "x", 0.65, 10],
+      ],
+      Hyperlight: [
+        ["Oof", "x", 2000],
+        ["TierBulk", "x", 0.5, 10],
+        ["RuneBulk", "x", 0.75, 10],
+      ],
+      "Prism God": [
+        ["PrismRuneBulk", "+", 2, 400],
+        ["Oof", "x", 5000],
+        ["RuneBulk", "x", 0.125, 1.5],
+      ],
+      Voidglass: [
+        ["PrismRuneBulk", "+", 5, 750],
+        ["Oof", "x", 10000],
+        ["TierBulk", "x", 0.75, 20],
+      ],
+      Godshard: [
+        ["PrismRuneBulk", "+", 156.25, 1250],
+        ["Oof", "x", 100000],
+      ],
+      "Ultimate Shard": [
+        ["Prism", "x", 0.05, 0.5],
+        ["Oof", "x", 1000000],
+        ["RuneBulk", "x", 1.025, 1.25],
+        ["TierLuck", "x", 10, 50],
+      ],
+    },
+    Hacker: {
+      Script: [["Oof", "x", 2]],
+      Protocol: [["Oof", "x", 5]],
+      Expliot: [["Oof", "x", 10]],
+      Root: [
+        ["Oof", "x", 25],
+        ["RuneBulk", "x", 0.05, 0.5],
+      ],
+      Rootkit: [
+        ["Oof", "x", 500],
+        ["RuneLuck", "x", 0.05, 1],
+        ["RuneBulk", "x", 0.05, 1],
+      ],
+      Masterkey: [
+        ["Oof", "x", 2000],
+        ["RuneBulk", "x", 0.08, 1.5],
+        ["RuneLuck", "x", 0.08, 1.5],
+      ],
+      Stuxnet: [
+        ["Oof", "x", 20000],
+        ["TierBulk", "x", 7],
+        ["TierLuck", "x", 5],
+        ["Prism", "x", 0.025, 0.25],
+      ],
+      Glitched: [["RuneLuck", "x", 0.01, 0.25]],
+      Firewall: [["RuneLuck", "x", 0.005, 0.3]],
+      "Connor Hacked it": [
+        ["Oof", "x", 1e-8],
+        ["RuneLuck", "x", 1e-5, 1.25],
+      ],
+      "Anti-Cheat": [
+        ["RuneLuck", "x", 0.01, 0.25],
+        ["Prism", "x", 0.002, 0.05],
+        ["RuneBulk", "x", 0.002, 0.25],
+      ],
+      "Unstoppable Virus": [
+        ["Oof", "x", 0.5],
+        ["TierLuck", "x", 0.25],
+        ["Prism", "x", 0.01, 0.3],
+        ["RuneBulk", "x", 0.05, 1.25],
+        ["PrismRuneBulk", "x", 0.05, 0.75],
+        ["PrismRuneLuck", "x", 0.5],
+      ],
+    },
+    "Pro Hacker": {
+      Ceasar: [["RuneLuck", "x", 0.025, 0.1]],
+      Affine: [["RuneLuck", "x", 0.03, 0.15]],
+      Hill: [
+        ["RuneLuck", "x", 0.04, 0.2],
+        ["TierLuck", "x", 0.02],
+      ],
+      "Brute Force": [
+        ["RuneBulk", "x", 0.08, 0.4],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["TierBulk", "x", 0.05, 0.5],
+        ["TierLuck", "x", 0.25],
+        ["Prism", "x", 0.01, 0.05],
+      ],
+      "DDOS Attack": [
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["RuneLuck", "x", 0.07, 0.35],
+        ["TierBulk", "x", 0.1, 1],
+        ["TierLuck", "x", 0.5],
+        ["Prism", "x", 0.01, 0.1],
+      ],
+      "SQL Injection": [
+        ["RuneBulk", "x", 0.150001, 0.75],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["TierBulk", "x", 0.2, 2],
+        ["TierLuck", "x", 1],
+        ["Prism", "x", 0.01, 0.15],
+      ],
+      "Unstoppable Hacker": [
+        ["RuneBulk", "x", 0.25, 0.75],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["TierBulk", "x", 0.25, 2.5],
+        ["TierLuck", "x", 1.5],
+        ["Prism", "x", 0.015, 0.15],
+      ],
+    },
+    Awakend: {
+      Potential: [
+        ["Oof", "x", 1, 50],
+        ["TierLuck", "x", 0.05],
+      ],
+      Limitless: [["Oof", "x", 1, 325]],
+      Incomparable: [["Oof", "x", 2, 690]],
+      Unfathomable: [["Oof", "x", 3, 1500]],
+      Unmatched: [["Oof", "x", 4, 2750]],
+      Unbelievable: [["Oof", "x", 5, 4500]],
+      Untouchable: [["Oof", "x", 7.5, 7500]],
+      Unstoppable: [["Oof", "x", 7.5, 15000]],
+      Unrivaled: [["Oof", "x", 10, 12500]],
+      Unconquerable: [
+        ["Oof", "x", 20, 2500],
+        ["RuneBulk", "x", 0.01, 0.05],
+        ["TierLuck", "x", 0.25, 2000],
+      ],
+      Unforgettable: [
+        ["Oof", "x", 25, 1500],
+        ["TierLuck", "x", 1, 10000],
+        ["TierBulk", "x", 0.01, 2],
+        ["RuneBulk", "x", 0.0125, 0.25],
+        ["RuneLuck", "x", 0.0125, 0.25],
+      ],
+      Otherworldly: [
+        ["Oof", "x", 100, 1000],
+        ["TierLuck", "x", 5, 10000],
+        ["TierBulk", "x", 0.125, 2.5],
+        ["RuneBulk", "x", 0.0175, 0.35],
+        ["RuneLuck", "x", 0.0175, 0.35],
+        ["PrismRuneBulk", "x", 0.025, 0.25],
+      ],
+      "Cosmic Origin": [
+        ["Oof", "x", 25, 100],
+        ["TierLuck", "x", 0.2, 100],
+        ["TierBulk", "x", 0.1, 0.5],
+        ["RuneBulk", "x", 0.25, 0.5],
+        ["RuneLuck", "x", 0.1, 0.5],
+      ],
+    },
+    Snowy: {
+      Snow: [["Oof", "x", 2]],
+      Frost: [["Oof", "x", 5]],
+      Ice: [
+        ["Oof", "x", 7.5],
+        ["RuneLuck", "x", 0.05, 1],
+      ],
+      Glacier: [
+        ["Oof", "x", 10],
+        ["RuneBulk", "x", 0.1, 1],
+        ["RuneLuck", "x", 0.05, 0.75],
+      ],
+      Blizzard: [["RuneBulk", "x", 0.1, 1]],
+      Tundra: [["Oof", "x", 12.5]],
+      Arctic: [
+        ["Oof", "x", 3],
+        ["RuneLuck", "x", 1, 2],
+      ],
+      Permafrost: [
+        ["Oof", "x", 15],
+        ["RuneLuck", "x", 0.25, 4],
+      ],
+      Whiteout: [
+        ["Oof", "x", 50],
+        ["RuneBulk", "x", 0.25, 4],
+      ],
+      Icebound: [
+        ["Oof", "x", 75],
+        ["TierLuck", "x", 10],
+      ],
+      Everfrost: [
+        ["Oof", "x", 100],
+        ["Prism", "x", 0.1, 0.5],
+        ["RuneBulk", "x", 0.325, 4],
+      ],
+    },
+    Deepcore: {
+      Dust: [["Oof", "x", 2]],
+      Pebble: [["Oof", "x", 2]],
+      Echo: [
+        ["Oof", "x", 4],
+        ["RuneLuck", "x", 0.025, 1],
+      ],
+      Stalagmite: [["Oof", "x", 4]],
+      Cavern: [
+        ["Oof", "x", 7.5],
+        ["RuneLuck", "x", 0.025, 1],
+      ],
+      Crystalborn: [["RuneLuck", "x", 0.05, 1.25]],
+      Earthshaker: [["RuneBulk", "x", 0.067, 5]],
+      Golemheart: [
+        ["Oof", "x", 10000],
+        ["RuneLuck", "x", 0.1, 5],
+      ],
+      "Stone Titan": [
+        ["Oof", "x", 50],
+        ["TierBulk", "x", 3],
+      ],
+      "Cave Guardian": [
+        ["Oof", "x", 250, 2500],
+        ["TierLuck", "x", 2],
+      ],
+      "Deep Spirit": [
+        ["Prism", "x", 0.02, 0.2],
+        ["TierBulk", "x", 1.5],
+        ["TierLuck", "x", 2.5],
+      ],
+    },
+    Shard: {
+      "Air Shard": [["Oof", "x", 0.04]],
+      "Water Shard": [["Oof", "x", 0.03]],
+      "Earth Shard": [["Oof", "x", 0.05]],
+      "Fire Shard": [["Oof", "x", 0.07]],
+      "Ice Shard": [
+        ["Oof", "x", 0.09],
+        ["RuneLuck", "x", 0.1, 0.5],
+      ],
+      "Poison Shard": [["Oof", "x", 0.09]],
+      "Metal Shard": [
+        ["Oof", "x", 0.1],
+        ["RuneLuck", "x", 0.125, 0.5],
+      ],
+      "Light Shard": [["Oof", "x", 0.15]],
+      "Shadow Shard": [
+        ["Oof", "x", 0.2],
+        ["RuneLuck", "x", 0.1],
+      ],
+      "Galactic Shard": [
+        ["Prism", "x", 0.01, 0.05],
+        ["Oof", "x", 1, 50],
+      ],
+      "Elemental Shard": [
+        ["TierLuck", "x", 0.05],
+        ["RuneBulk", "x", 0.1, 1],
+      ],
+      "Dragon Shard": [
+        ["TierLuck", "x", 0.5, 10],
+        ["Oof", "x", 12.5, 250],
+        ["RuneBulk", "x", 0.15, 0.75],
+      ],
+    },
+    Winter: {
+      Icey: [["Oof", "x", 0.25]],
+      Snowflake: [["Oof", "x", 0.5]],
+      Cold: [["Oof", "x", 0.75]],
+      Freezing: [["Oof", "x", 1]],
+      Frozen: [["Oof", "x", 1.25]],
+      "The North": [["Oof", "x", 1.5]],
+      Snowman: [["Oof", "x", 1.75]],
+      "Ice Age": [["Oof", "x", 2]],
+      "Frozen Water": [["Oof", "x", 2.5]],
+      "Winter Wonder": [
+        ["Oof", "x", 3],
+        ["TierBulk", "x", 0.02],
+        ["RuneBulk", "x", 0.01, 0.16],
+        ["RuneLuck", "x", 0.01, 0.16],
+      ],
+      Frostwave: [
+        ["TierLuck", "x", 0.25],
+        ["RuneLuck", "x", 0.04, 0.4],
+        ["RuneBulk", "x", 0.1, 0.5],
+      ],
+      "Absolute Zero": [
+        ["TierLuck", "x", 0.3],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["RuneBulk", "x", 0.15, 0.6],
+      ],
+    },
+    "Lumber Jack": {
+      Tree: [["Oof", "x", 0.1]],
+      Sap: [["Oof", "x", 0.2]],
+      Log: [["Oof", "x", 0.3]],
+      Timber: [["Oof", "x", 0.4]],
+      Stick: [["Oof", "x", 0.5]],
+      "Hard Wood": [["Oof", "x", 0.6]],
+      Forest: [["Oof", "x", 0.7]],
+      Woodland: [["Oof", "x", 0.8]],
+      Stump: [
+        ["Oof", "x", 0.9],
+        ["TierBulk", "x", 0.01],
+        ["RuneBulk", "x", 0.01, 0.1],
+      ],
+      Deepwood: [
+        ["Oof", "x", 1],
+        ["TierBulk", "x", 0.015],
+        ["RuneBulk", "x", 0.01, 0.1],
+      ],
+      "Legends of the Woods": [
+        ["TierLuck", "x", 0.5],
+        ["RuneLuck", "x", 0.05, 0.45],
+        ["RuneBulk", "x", 0.15, 0.75],
+      ],
+      "Ashes of a God": [
+        ["TierLuck", "x", 0.75],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["RuneBulk", "x", 0.2, 0.8],
+      ],
+    },
+    Dunes: {
+      Marrow: [["Oof", "x", 2.5]],
+      Skull: [["Oof", "x", 5]],
+      Dune: [
+        ["RuneLuck", "x", 0.15, 2.5],
+        ["Oof", "x", 7],
+      ],
+      Oasis: [["Oof", "x", 10]],
+      Mirage: [
+        ["Oof", "x", 15],
+        ["TierLuck", "x", 0.15],
+      ],
+      Sunspire: [
+        ["Oof", "x", 17.5],
+        ["RuneLuck", "x", 0.175, 1],
+      ],
+      "Eternal Sand": [["Oof", "x", 0.15]],
+      Sphinx: [
+        ["Oof", "x", 10],
+        ["TierLuck", "x", 0.05, 5],
+      ],
+      "Ancient Fragment": [
+        ["RuneBulk", "x", 0.25, 1.5],
+        ["Oof", "x", 15, 375],
+        ["TierLuck", "x", 0.25],
+      ],
+      Anubis: [
+        ["Oof", "x", 250, 5000],
+        ["TierLuck", "x", 0.5],
+      ],
+    },
+    Sunfire: {
+      Ashen: [["Oof", "x", 0.2]],
+      Parched: [["Oof", "x", 1]],
+      Cactus: [
+        ["Oof", "x", 0.6],
+        ["RuneLuck", "x", 0.05, 0.5],
+      ],
+      Scorch: [
+        ["Oof", "x", 0.75],
+        ["TierBulk", "x", 0.5, 99],
+      ],
+      Spark: [["Oof", "x", 1.25]],
+      Flare: [["Oof", "x", 1.5]],
+      "Desert Jewel": [
+        ["Oof", "x", 2],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["TierLuck", "x", 0.1, 5],
+      ],
+      "Solar Titan": [
+        ["Oof", "x", 4],
+        ["TierBulk", "x", 0.05, 5],
+        ["TierLuck", "x", 0.15, 15],
+        ["RuneLuck", "x", 0.02, 2],
+      ],
+      "Immortal Sun": [
+        ["Oof", "x", 100],
+        ["RuneBulk", "x", 0.02, 0.5],
+        ["RuneLuck", "x", 0.02, 2.5],
+      ],
+      Pharaoh: [
+        ["Oof", "x", 2500, 75000],
+        ["RuneBulk", "x", 0.25, 3],
+        ["Prism", "x", 0.01, 0.5],
+      ],
+      Horus: [
+        ["Oof", "x", 250000, 4000000],
+        ["RuneBulk", "x", 0.2, 3],
+        ["RuneLuck", "x", 0.2, 1],
+        ["TierLuck", "x", 0.5],
+      ],
+      "Secrets Of Egypt": [
+        ["RuneBulk", "x", 0.1, 1],
+        ["Oof", "x", 40, 600],
+        ["TierLuck", "x", 0.2],
+        ["TierBulk", "x", 0.1],
+      ],
+    },
+    "Sunstorm Prism": {
+      Cinderfall: [["Oof", "x", 0.01]],
+      Shadowflare: [
+        ["PrismRuneLuck", "x", 0.2, 10],
+        ["PrismRuneBulk", "+", 5, 1000],
+      ],
+      Dawnshard: [["PrismRuneBulk", "x", 0.1, 4]],
+      Lumina: [["PrismRuneLuck", "x", 0.05, 10]],
+      Pyrestone: [
+        ["PrismRuneLuck", "x", 0.25, 9],
+        ["Oof", "x", 0.02],
+      ],
+      Helios: [
+        ["PrismRuneLuck", "x", 0.4, 20],
+        ["PrismRuneBulk", "+", 10, 1500],
+      ],
+      Starforge: [
+        ["PrismRuneLuck", "x", 0.3, 75],
+        ["PrismRuneBulk", "+", 20, 2000],
+      ],
+      Celestia: [
+        ["PrismRuneBulk", "x", 0.2, 4],
+        ["TierLuck", "x", 0.05],
+        ["FootballRuneBulk", "x", 0.02, 0.5],
+        ["Oof", "x", 0.05],
+      ],
+      Eternis: [
+        ["PrismRuneBulk", "+", 100, 3000],
+        ["Oof", "x", 1.5, 45],
+        ["Prism", "x", 0.005, 0.1],
+        ["RuneBulk", "x", 0.05, 1.5],
+        ["FootballRuneBulk", "x", 0.1, 2.5],
+      ],
+      Omnira: [
+        ["PrismRuneBulk", "x", 0.2, 3],
+        ["PrismRuneLuck", "x", 0.5],
+        ["Prism", "x", 0.01, 0.25],
+        ["Oof", "x", 10, 70],
+        ["RuneBulk", "x", 0.05, 0.25],
+        ["TierLuck", "x", 2],
+      ],
+    },
+    "Mini Noobinial": {
+      "Mini Noob": [
+        ["RuneBulk", "x", 0.1, 0.1],
+        ["Oof", "x", 5, 90],
+      ],
+      Noob: [
+        ["TierLuck", "x", 0.25, 1],
+        ["RuneBulk", "x", 0.25, 0.25],
+        ["Oof", "x", 0.25, 15],
+      ],
+      "Big Noob": [["Oof", "x", 0.02, 200]],
+      "Huge Noob": [["Oof", "x", 0.05, 300]],
+      "Giant Noob": [
+        ["Oof", "x", 0.05, 250],
+        ["TierLuck", "x", 0.01, 35],
+      ],
+      "Colossal Noob": [
+        ["Oof", "x", 0.05, 175],
+        ["TierLuck", "x", 0.1, 200],
+        ["RuneBulk", "x", 0.05, 1],
+        ["RuneLuck", "x", 0.125, 6.5],
+      ],
+      "Biggest Noob of all time": [
+        ["Oof", "x", 0.1, 75],
+        ["TierLuck", "x", 0.25, 250],
+        ["RuneBulk", "x", 0.075, 1.5],
+        ["RuneLuck", "x", 0.5, 7.5],
+      ],
+      "The Ultimate Noob": [
+        ["Oof", "x", 10, 50],
+        ["TierBulk", "x", 0.01, 1],
+        ["TierLuck", "x", 0.01],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["Prism", "x", 0.01, 0.05],
+      ],
+      "The Worst": [
+        ["RuneBulk", "x", 0.025, 0.25],
+        ["RuneLuck", "x", 0.025, 0.35],
+        ["Oof", "x", 0.5, 5],
+        ["TierBulk", "x", 0.02, 2],
+        ["TierLuck", "x", 0.05],
+        ["Prism", "x", 0.01, 0.05],
+      ],
+    },
+    Starlight: {
+      Moonlight: [["Oof", "x", 0.45]],
+      Sunlight: [["Oof", "x", 0.25]],
+      Invasion: [
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["Oof", "x", 0.2],
+      ],
+      Alien: [["Oof", "x", 0.2]],
+      Universe: [["Oof", "x", 0.4]],
+      Gravity: [
+        ["Oof", "x", 0.25],
+        ["RuneLuck", "x", 0.05, 0.35],
+      ],
+      Dimensional: [
+        ["Oof", "x", 0.15],
+        ["TierLuck", "x", 0.1, 4.5],
+      ],
+      Meteor: [
+        ["Oof", "x", 0.15],
+        ["TierBulk", "x", 0.1, 1.5],
+        ["RuneLuck", "x", 0.25, 2],
+      ],
+      Nebula: [
+        ["TierLuck", "x", 0.3, 6],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["RuneLuck", "x", 0.15, 0.75],
+        ["Oof", "x", 0.1],
+      ],
+      Supernova: [
+        ["Oof", "x", 3],
+        ["RuneBulk", "x", 0.01, 0.5],
+        ["Prism", "x", 0.01, 0.05],
+        ["TierLuck", "x", 0.05],
+      ],
+      "Galactic Chaos": [
+        ["Prism", "x", 0.01, 0.1],
+        ["Oof", "x", 5],
+        ["RuneBulk", "x", 0.25, 2],
+        ["RuneLuck", "x", 0.02, 1],
+        ["TierLuck", "x", 0.1],
+      ],
+      "Chaotic Destruction": [
+        ["Oof", "x", 10],
+        ["RuneBulk", "x", 0.1, 1],
+        ["RuneLuck", "x", 0.25, 24],
+        ["TierLuck", "x", 0.3, 30],
+      ],
+    },
+    Cosma: {
+      Asteroid: [["Oof", "x", 0.01]],
+      Comet: [
+        ["RuneLuck", "x", 0.3, 1.5],
+        ["Oof", "x", 0.02],
+      ],
+      Satellite: [["Oof", "x", 0.03]],
+      Orbit: [
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["Prism", "x", 0.01, 0.05],
+        ["Oof", "x", 0.04],
+      ],
+      Cluster: [["Oof", "x", 0.05]],
+      Quasar: [
+        ["TierLuck", "x", 0.2, 5],
+        ["RuneBulk", "x", 0.15, 0.75],
+        ["Oof", "x", 0.06],
+      ],
+      Pulsar: [
+        ["RuneBulk", "x", 0.05, 0.5],
+        ["RuneLuck", "x", 0.12, 0.6],
+        ["Oof", "x", 0.07],
+      ],
+      "Black Hole": [
+        ["RuneBulk", "x", 0.01],
+        ["TierLuck", "x", 0.25, 3],
+        ["Oof", "x", 0.08],
+      ],
+      Magnetar: [
+        ["Oof", "x", 10],
+        ["RuneLuck", "x", 0.1],
+        ["TierLuck", "x", 0.2],
+      ],
+      "Event Horizon": [
+        ["RuneBulk", "x", 0.5, 3],
+        ["Prism", "x", 0.01, 0.25],
+        ["Oof", "x", 20],
+        ["TierLuck", "x", 0.3],
+        ["TierBulk", "x", 0.2, 40],
+      ],
+      "Elemental Creation": [
+        ["RuneBulk", "x", 0.2, 2],
+        ["Oof", "x", 25],
+        ["TierLuck", "x", 0.7, 35],
+        ["TierBulk", "x", 0.3, 15],
+      ],
+    },
+    Light: {
+      "Divine Light": [["Oof", "x", 0.03]],
+      Daylight: [["Oof", "x", 0.04]],
+      Protected: [["Oof", "x", 0.06]],
+      "Angelic Goodness": [
+        ["Oof", "x", 0.1],
+        ["TierLuck", "x", 0.1],
+        ["RuneLuck", "x", 0.05, 0.5],
+      ],
+      "Absolute Divinity": [
+        ["Oof", "x", 4, 200],
+        ["TierLuck", "x", 0.35],
+        ["RuneBulk", "x", 0.05, 0.25],
+        ["RuneLuck", "x", 0.5, 6.5],
+      ],
+      "Light Genesis": [
+        ["Oof", "x", 6, 300],
+        ["Prism", "x", 0.01, 0.2],
+        ["TierLuck", "x", 0.5],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["RuneLuck", "x", 0.25, 2.75],
+      ],
+      "Ultimate Light": [
+        ["Oof", "x", 0.4, 50],
+        ["Prism", "x", 0.01, 0.1],
+        ["TierLuck", "x", 0.625, 62.5],
+        ["TierBulk", "x", 0.1, 12.5],
+        ["RuneBulk", "x", 0.05, 0.2],
+        ["RuneLuck", "x", 0.2, 4],
+      ],
+    },
+    Dark: {
+      Black: [["Oof", "x", 0.03]],
+      Midnight: [["Oof", "x", 0.05]],
+      "Dark Elemental": [["Oof", "x", 0.08]],
+      Destruction: [["Oof", "x", 0.1]],
+      "Demonic Evil": [
+        ["Oof", "x", 0.2],
+        ["RuneBulk", "x", 0.01, 0.1],
+        ["TierLuck", "x", 0.2],
+      ],
+      "Absolute Darkness": [
+        ["Oof", "x", 20, 1000],
+        ["TierLuck", "x", 1],
+        ["TierBulk", "x", 0.25],
+        ["RuneBulk", "x", 0.2, 1],
+        ["RuneLuck", "x", 0.5, 6.5],
+      ],
+      "Dark Genesis": [
+        ["Oof", "x", 50, 1875],
+        ["Prism", "x", 0.02, 0.2],
+        ["TierLuck", "x", 0.75],
+        ["TierBulk", "x", 0.15],
+        ["RuneBulk", "x", 0.375, 1.5],
+        ["RuneLuck", "x", 0.75, 9],
+      ],
+      "Ultimate Darkness": [
+        ["Oof", "x", 2, 200],
+        ["Prism", "x", 0.01, 0.15],
+        ["TierLuck", "x", 2.5, 200],
+        ["TierBulk", "x", 0.2, 20],
+        ["RuneBulk", "x", 0.08, 0.4],
+        ["RuneLuck", "x", 0.25, 9],
+      ],
+    },
+    Underwater: {
+      "Tidal Wave": [
+        ["Oof", "x", 10],
+        ["RuneLuck", "x", 0.25, 4],
+        ["RuneBulk", "x", 1.8, 9],
+        ["Prism", "x", 0.002, 0.02],
+      ],
+      Tsunami: [
+        ["Oof", "x", 25],
+        ["RuneBulk", "x", 0.4, 4],
+        ["Prism", "x", 0.004, 0.04],
+      ],
+      "Infinite Flood": [
+        ["Oof", "x", 25, 5000],
+        ["TierLuck", "x", 2.5, 450],
+        ["TierBulk", "x", 0.05, 2.5],
+        ["RuneBulk", "x", 0.05, 0.35],
+        ["Prism", "x", 0.025, 0.25],
+      ],
+    },
+    Atlantis: {
+      Fish: [["Oof", "x", 1.5, 375]],
+      "Sea Shell": [["Oof", "x", 4, 1000]],
+      "Natural Disaster": [["Oof", "x", 10, 2500]],
+      "Secrets of Antlantis": [
+        ["Oof", "x", 50],
+        ["RuneLuck", "x", 0.75, 14],
+        ["RuneBulk", "x", 0.8, 4],
+        ["Prism", "x", 0.006, 0.06],
+      ],
+      Poseidon: [
+        ["Oof", "x", 100],
+        ["RuneLuck", "x", 1, 19],
+        ["RuneBulk", "x", 0.4, 2],
+        ["Prism", "x", 0.01, 0.08],
+      ],
+      "Lord of Atlantis": [
+        ["Oof", "x", 20, 3000],
+        ["TierLuck", "x", 5, 750],
+        ["TierBulk", "x", 0.1, 5],
+        ["PrismRuneBulk", "x", 0.25, 2],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["Prism", "x", 0.035, 0.35],
+      ],
+    },
+    "Aquatic Prism": {
+      "Water Molecule": [["Oof", "x", 0.05]],
+      Aqua: [
+        ["PrismRuneLuck", "x", 0.25, 2],
+        ["PrismRuneBulk", "+", 500, 7500],
+        ["Oof", "x", 0.04],
+      ],
+      Atlantic: [
+        ["PrismRuneBulk", "x", 0.2, 2],
+        ["Oof", "x", 0.03],
+      ],
+      "Take a shower": [
+        ["PrismRuneBulk", "+", 1500, 15000],
+        ["PrismRuneLuck", "x", 0.25, 5],
+        ["Oof", "x", 0.1],
+      ],
+      "Low Tide": [
+        ["PrismRuneLuck", "x", 0.3, 6],
+        ["Oof", "x", 0.02],
+      ],
+      "Underwater Crystal": [
+        ["PrismRuneLuck", "x", 0.4, 2],
+        ["Oof", "x", 0.2],
+        ["PrismRuneBulk", "+", 2000, 20000],
+      ],
+      "Oceanic Wonder": [
+        ["PrismRuneLuck", "x", 0.3, 7.5],
+        ["PrismRuneBulk", "+", 3000, 30000],
+        ["Prism", "x", 0.01, 0.1],
+      ],
+      Submerged: [
+        ["PrismRuneBulk", "x", 0.2, 4],
+        ["TierLuck", "x", 0.05],
+        ["Prism", "x", 0.02, 0.2],
+        ["Oof", "x", 0.5],
+      ],
+      "Water Elemental": [
+        ["PrismRuneBulk", "x", 0.02, 0.2],
+        ["TierLuck", "x", 0.05],
+        ["Oof", "x", 1, 1000],
+      ],
+      Whirlpool: [
+        ["PrismRuneBulk", "+", 5000, 75000],
+        ["Oof", "x", 5, 300],
+        ["Prism", "x", 0.035, 0.35],
+        ["RuneBulk", "x", 0.05, 1.5],
+        ["TierLuck", "x", 1.25, 150],
+      ],
+      "Prismatic Water": [
+        ["PrismRuneBulk", "x", 0.25, 3],
+        ["PrismRuneLuck", "x", 2],
+        ["Prism", "x", 0.05, 0.5],
+        ["Oof", "x", 10, 300],
+        ["RuneBulk", "x", 0.05, 0.5],
+        ["TierLuck", "x", 2.5, 262.5],
+      ],
+      "Prismatic Ocean": [
+        ["PrismRuneBulk", "x", 0.1, 1],
+        ["PrismRuneLuck", "x", 0.1, 1],
+        ["Prism", "x", 0.01, 0.1],
+        ["Oof", "x", 17.5, 350],
+        ["RuneBulk", "x", 0.02, 0.2],
+        ["TierLuck", "x", 1, 75],
+      ],
+    },
+    "Mini Non Noobinial": {
+      Pro: [["Oof", "x", 0.5, 4]],
+      "Very Pro": [["Oof", "x", 0.2, 500]],
+      "Insanely Pro": [["Oof", "x", 0.02, 1250]],
+      "Dedicated Pro": [["Oof", "x", 0.03, 1000]],
+      "Awakened Pro": [
+        ["TierLuck", "x", 0.05, 100],
+        ["Oof", "x", 0.04, 250],
+        ["RuneLuck", "x", 0.3, 9],
+      ],
+      "One of the Best": [
+        ["TierLuck", "x", 0.25, 200],
+        ["Oof", "x", 0.1, 125],
+        ["RuneLuck", "x", 0.3, 1.5],
+        ["RuneBulk", "x", 0.1, 1],
+      ],
+      "The Best": [
+        ["TierLuck", "x", 0.5, 500],
+        ["Oof", "x", 0.5, 75],
+        ["RuneLuck", "x", 0.375, 1.5],
+        ["RuneBulk", "x", 0.15, 0.75],
+      ],
+      "Infinite Skill": [
+        ["Oof", "x", 10, 50],
+        ["TierLuck", "x", 0.1],
+        ["TierBulk", "x", 0.01, 9],
+        ["RuneLuck", "x", 0.075, 0.75],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["Prism", "x", 0.01, 0.05],
+      ],
+      "The Absolute Best": [
+        ["RuneLuck", "x", 0.025, 0.35],
+        ["RuneBulk", "x", 0.025, 0.35],
+        ["Prism", "x", 0.002, 0.1],
+        ["PrismRuneBulk", "x", 0.01, 2],
+        ["TierLuck", "x", 0.05],
+        ["TierBulk", "x", 0.01, 4],
+      ],
+    },
+    Ares: {
+      Warrior: [["Oof", "x", 1, 1000]],
+      Clash: [["Oof", "x", 2, 2000]],
+      Bloodshed: [["Oof", "x", 3, 3000]],
+      Rage: [["Oof", "x", 4, 4000]],
+      Valor: [["Oof", "x", 5, 5000]],
+      Carnage: [["Oof", "x", 6, 6000]],
+      Dominion: [
+        ["Oof", "x", 7, 7000],
+        ["TierLuck", "x", 0.05, 25],
+      ],
+      Conquest: [
+        ["Oof", "x", 8, 8000],
+        ["RuneBulk", "x", 0.04, 0.2],
+        ["RuneLuck", "x", 0.04, 0.2],
+        ["TierLuck", "x", 0.1, 50],
+      ],
+      "War Eternal": [
+        ["Oof", "x", 9, 9000],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["TierLuck", "x", 0.2, 100],
+      ],
+      "War Immortal": [
+        ["Oof", "x", 10, 10000],
+        ["RuneBulk", "x", 0.15, 0.45],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["TierLuck", "x", 1, 500],
+      ],
+      "Wrath Eternal": [
+        ["Oof", "x", 12.5, 12500],
+        ["RuneBulk", "x", 0.05, 0.25],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["TierLuck", "x", 1.25, 625],
+      ],
+      "Wrath Immortal": [
+        ["Oof", "x", 15, 15000],
+        ["RuneBulk", "x", 0.2, 1],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["TierLuck", "x", 2, 1000],
+        ["TierBulk", "x", 0.25, 5],
+        ["Prism", "x", 0.02, 0.2],
+      ],
+    },
+    Apollo: {
+      Whisper: [["Oof", "x", 5, 5000]],
+      Glow: [["Oof", "x", 10, 10000]],
+      Lyric: [["Oof", "x", 15, 15000]],
+      Pulse: [["Oof", "x", 20, 20000]],
+      Harmony: [["Oof", "x", 25, 25000]],
+      Shine: [["Oof", "x", 30, 30000]],
+      Oracle: [
+        ["Oof", "x", 35, 35000],
+        ["TierLuck", "x", 0.02, 10],
+      ],
+      Divinity: [
+        ["Oof", "x", 40, 40000],
+        ["TierLuck", "x", 0.05, 25],
+      ],
+      "Solar Crown": [
+        ["Oof", "x", 45, 45000],
+        ["RuneBulk", "x", 0.15, 0.45],
+        ["TierLuck", "x", 0.25, 125],
+      ],
+      "Beyond The Stars": [
+        ["Oof", "x", 50, 50000],
+        ["RuneBulk", "x", 0.33334, 1],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["TierLuck", "x", 2, 2000],
+        ["TierBulk", "x", 0.1, 2],
+        ["PrismRuneBulk", "x", 0.2, 1],
+        ["Prism", "x", 0.05, 0.25],
+      ],
+      "Beyond The Galaxy": [
+        ["Oof", "x", 75, 75000],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["RuneLuck", "x", 0.05, 0.35],
+        ["TierLuck", "x", 1.5, 1500],
+        ["TierBulk", "x", 0.15, 3],
+      ],
+      "Beyond The Multiverse": [
+        ["Oof", "x", 100, 100000],
+        ["RuneBulk", "x", 0.25, 1],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["TierLuck", "x", 2, 2000],
+        ["TierBulk", "x", 0.2, 4],
+        ["Prism", "x", 0.025, 0.25],
+      ],
+    },
+    Zeus: {
+      Bolt: [
+        ["Oof", "x", 1, 1000],
+        ["TierLuck", "x", 0.001, 1],
+      ],
+      Cloud: [
+        ["Oof", "x", 2, 2000],
+        ["TierLuck", "x", 0.005, 2],
+      ],
+      Storm: [
+        ["Oof", "x", 3, 3000],
+        ["TierLuck", "x", 0.01, 3],
+      ],
+      Thunder: [
+        ["Oof", "x", 4, 4000],
+        ["TierLuck", "x", 0.01, 3],
+      ],
+      Charge: [
+        ["Oof", "x", 5, 5000],
+        ["TierLuck", "x", 0.05, 3],
+      ],
+      Strike: [["Oof", "x", 6, 6000]],
+      Tempest: [
+        ["Oof", "x", 7, 7000],
+        ["RuneLuck", "x", 0.02, 0.1],
+        ["Prism", "x", 0.01, 0.05],
+      ],
+      Skyking: [
+        ["Oof", "x", 8, 8000],
+        ["RuneLuck", "x", 0.025, 0.25],
+      ],
+      Olympian: [
+        ["Oof", "x", 9, 9000],
+        ["RuneLuck", "x", 0.02, 0.2],
+        ["RuneBulk", "x", 0.02, 0.2],
+      ],
+      "Thunder Lord": [
+        ["Oof", "x", 10, 10000],
+        ["TierLuck", "x", 2, 10000],
+        ["TierBulk", "x", 0.1, 2],
+        ["Prism", "x", 0.03, 0.3],
+        ["RuneLuck", "x", 0.05, 0.5],
+        ["RuneBulk", "x", 0.05, 0.5],
+      ],
+      "Eternal Thunder": [
+        ["Oof", "x", 20, 20000],
+        ["TierLuck", "x", 2.5, 10000],
+        ["TierBulk", "x", 0.25, 5],
+        ["Prism", "x", 0.035, 0.35],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["RuneBulk", "x", 0.2, 1],
+      ],
+      "Godlike Lightning": [
+        ["Oof", "x", 10, 100],
+        ["TierLuck", "x", 2, 10000],
+        ["TierBulk", "x", 0.5, 9],
+        ["Prism", "x", 0.02, 0.1],
+        ["RuneLuck", "x", 0.2, 1],
+        ["RuneBulk", "x", 0.25, 1],
+      ],
+    },
+    Colloseum: {
+      Strength: [["Oof", "x", 0.1, 4]],
+      Health: [["Oof", "x", 0.2, 9]],
+      Mobility: [["Oof", "x", 0.25, 14]],
+      Defence: [["Oof", "x", 0.5, 24]],
+      Combat: [
+        ["TierLuck", "x", 0.05],
+        ["TierBulk", "x", 0.02, 0.5],
+        ["RuneLuck", "x", 0.05, 2],
+      ],
+      Battle: [
+        ["TierLuck", "x", 0.1],
+        ["TierBulk", "x", 0.03, 0.75],
+        ["RuneLuck", "x", 0.05, 0.2],
+      ],
+      "Powerful Chakra": [
+        ["TierLuck", "x", 0.2],
+        ["TierBulk", "x", 0.05, 0.75],
+        ["RuneLuck", "x", 0.1, 1],
+        ["RuneBulk", "x", 0.15, 0.75],
+      ],
+      Showdown: [
+        ["TierLuck", "x", 0.125],
+        ["TierBulk", "x", 0.04, 0.1],
+        ["RuneLuck", "x", 0.05, 0.2],
+      ],
+      "Powerful Aura": [
+        ["TierLuck", "x", 0.25],
+        ["TierBulk", "x", 0.06, 0.9],
+        ["RuneLuck", "x", 0.25, 1.5],
+        ["RuneBulk", "x", 0.25, 1.25],
+      ],
+      "Powerful Duelist": [
+        ["TierLuck", "x", 0.3],
+        ["TierBulk", "x", 0.075, 1.5],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["RuneBulk", "x", 0.09, 0.45],
+      ],
+      "Powerful Champion": [
+        ["TierLuck", "x", 0.35],
+        ["TierBulk", "x", 0.1, 2],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["RuneBulk", "x", 0.25, 1],
+      ],
+    },
+    Sakura: {
+      Bud: [["Oof", "x", 1]],
+      Blossom: [["Oof", "x", 1.5]],
+      Petal: [["Oof", "x", 2]],
+      Bloom: [["Oof", "x", 2.5]],
+      Hanami: [["Oof", "x", 3]],
+      "Spring Breeze": [["Oof", "x", 3.5]],
+      "Cherry Spirit": [["Oof", "x", 4]],
+      "Eternal Sakura": [
+        ["Oof", "x", 4.5],
+        ["TierLuck", "x", 0.05],
+      ],
+      "Cherry Blossom": [
+        ["Oof", "x", 5],
+        ["TierBulk", "x", 0.03],
+      ],
+      "Divine Petals": [
+        ["Oof", "x", 10],
+        ["RuneBulk", "x", 0.055],
+        ["RuneLuck", "x", 0.015],
+      ],
+      "Untouchable Sakura": [
+        ["RuneBulk", "x", 0.25, 0.75],
+        ["RuneLuck", "x", 0.1, 0.5],
+        ["Prism", "x", 0.005, 0.15],
+        ["TierLuck", "x", 0.1],
+      ],
+    },
+    Torii: {
+      Gate: [["Oof", "x", 0.25]],
+      Shrine: [["Oof", "x", 0.5]],
+      Lantern: [["Oof", "x", 0.75]],
+      Offering: [["Oof", "x", 1]],
+      "Sacred Rope": [["Oof", "x", 1.25]],
+      Kami: [["Oof", "x", 1.5]],
+      "Divine Gate": [["Oof", "x", 1.75]],
+      "Torii Lord": [["Oof", "x", 2]],
+      Destiny: [["Oof", "x", 2.25]],
+      "The True Path": [
+        ["Oof", "x", 2.5],
+        ["Prism", "x", 0.001],
+      ],
+      "Divine Gates": [
+        ["RuneBulk", "x", 0.35, 1.05],
+        ["RuneLuck", "x", 0.12, 0.6],
+        ["Prism", "x", 0.0075, 0.2],
+        ["TierLuck", "x", 0.2],
+      ],
+    },
+    Bushido: {
+      Honor: [["Oof", "x", 1]],
+      Discipline: [["Oof", "x", 1.5]],
+      Courage: [["Oof", "x", 2]],
+      Loyalty: [["Oof", "x", 2.5]],
+      Katana: [["Oof", "x", 3]],
+      Ronin: [["Oof", "x", 3.5]],
+      Shogun: [["Oof", "x", 4]],
+      "Way of the Warrior": [["Oof", "x", 4.5]],
+      "Fight Strategy": [
+        ["Oof", "x", 5],
+        ["TierLuck", "x", 0.05],
+        ["Prism", "x", 0.002, 0.05],
+      ],
+      "Eternal Style": [
+        ["Oof", "x", 5.5],
+        ["TierLuck", "x", 0.075],
+        ["Prism", "x", 0.005, 0.1],
+      ],
+      "Ultimate Weapons": [
+        ["RuneBulk", "x", 0.4, 1.2],
+        ["RuneLuck", "x", 0.15, 0.75],
+        ["Prism", "x", 0.01, 0.25],
+        ["TierLuck", "x", 0.35],
+      ],
+    },
+    Oni: {
+      Horn: [["Oof", "x", 5]],
+      Club: [["Oof", "x", 7.5]],
+      Mask: [["Oof", "x", 10]],
+      Fury: [["Oof", "x", 12.5]],
+      Demon: [["Oof", "x", 15]],
+      Inferno: [["Oof", "x", 17.5]],
+      "Oni Lord": [["Oof", "x", 20]],
+      "Oni King": [["Oof", "x", 22.5]],
+      "Oni of Darkness": [
+        ["Oof", "x", 25],
+        ["Prism", "x", 0.005, 0.05],
+        ["TierBulk", "x", 0.01],
+        ["RuneLuck", "x", 0.15, 0.75],
+      ],
+      "Oni of Doom": [
+        ["Oof", "x", 27.5],
+        ["Prism", "x", 0.01, 0.1],
+        ["TierBulk", "x", 0.02],
+      ],
+      "Oni Supreme": [
+        ["RuneBulk", "x", 0.5, 1.5],
+        ["RuneLuck", "x", 0.2, 1],
+        ["Prism", "x", 0.02, 0.3],
+        ["TierLuck", "x", 0.5],
+      ],
+    },
+    Football: {
+      Scuff: [["Oof", "x", 0.1]],
+      Dribble: [["FootballRuneBulk", "+", 1]],
+      Tackle: [["FootballRuneLuck", "x", 0.02, 1]],
+      Corner: [["FootballRuneBulk", "+", 2]],
+      Volley: [["FootballRuneLuck", "x", 0.03, 3]],
+      Header: [
+        ["TierLuck", "x", 0.55, 41.25],
+        ["TierBulk", "x", 0.45, 33.75],
+        ["FootballRuneLuck", "x", 0.05, 3],
+        ["FootballRuneBulk", "x", 0.1, 8],
+      ],
+      Finale: [
+        ["Oof", "x", 1],
+        ["FootballRuneBulk", "x", 3.5],
+      ],
+      Victory: [["FootballRuneBulk", "x", 0.75]],
+      Iconic: [
+        ["Prism", "x", 0.01],
+        ["FootballRuneBulk", "x", 0.2],
+      ],
+    },
+    Spooky: {
+      Haunted: [["SpookyOof", "x", 0.25]],
+      Wicked: [
+        ["HalloweenRuneLuck", "x", 0.1, 1],
+        ["HalloweenRuneBulk", "+", 2, 10],
+        ["SpookyOof", "x", 0.4],
+      ],
+      Cursed: [
+        ["SpookyOof", "x", 0.8],
+        ["HalloweenRuneBulk", "+", 5, 25],
+      ],
+      Spectral: [["SpookyOof", "x", 1.5]],
+      Zombie: [
+        ["SpookyOof", "x", 0.75],
+        ["HalloweenRuneBulk", "+", 10, 50],
+      ],
+      Treats: [
+        ["SpookyOof", "x", 0.5],
+        ["HalloweenRuneBulk", "+", 20, 100],
+      ],
+      Spooky: [
+        ["SpookyOof", "x", 1.25],
+        ["HalloweenRuneBulk", "+", 25, 125],
+        ["HalloweenRuneLuck", "x", 0.05, 0.5],
+      ],
+      Revenant: [
+        ["SpookyOof", "x", 3],
+        ["HalloweenRuneBulk", "x", 0.5, 2.5],
+        ["HalloweenRuneLuck", "x", 0.05, 0.25],
+      ],
+      Lich: [
+        ["SpookyOof", "x", 4],
+        ["HalloweenRuneBulk", "x", 0.7001, 3.5],
+        ["HalloweenRuneLuck", "x", 0.05, 0.75],
+      ],
+      Necromancer: [
+        ["SpookyOof", "x", 5],
+        ["HalloweenRuneBulk", "x", 0.9, 4.5],
+        ["HalloweenRuneLuck", "x", 0.05, 1.25],
+      ],
+      Banshee: [
+        ["SpookyOof", "x", 10],
+        ["HalloweenRuneBulk", "x", 1.5, 10.5],
+        ["HalloweenRuneLuck", "x", 0.01, 2],
+      ],
+    },
+    Pumpkin: {
+      Nightfall: [["SpookyOof", "x", 0.15]],
+      "Black Cat": [["SpookyOof", "x", 0.75]],
+      Pumpkin: [["HalloweenRuneLuck", "x", 0.05, 0.25]],
+      Tombstone: [["HalloweenRuneBulk", "+", 200, 1000]],
+      Graveyard: [["HalloweenRuneLuck", "x", 0.05, 0.25]],
+      Coven: [
+        ["HalloweenRuneBulk", "x", 0.03, 0.3],
+        ["HalloweenRuneLuck", "x", 0.03, 0.3],
+      ],
+      Cobweb: [
+        ["SpookyOof", "x", 1],
+        ["HalloweenRuneBulk", "x", 0.075, 0.75],
+        ["HalloweenRuneLuck", "x", 0.075, 0.75],
+      ],
+      Scarecrow: [
+        ["HalloweenRuneBulk", "x", 0.2, 2],
+        ["HalloweenRuneLuck", "x", 0.2, 2],
+      ],
+      Coffin: [
+        ["SpookyOof", "x", 4],
+        ["HalloweenRuneBulk", "x", 0.6, 3],
+        ["HalloweenRuneLuck", "x", 0.05, 0.5],
+      ],
+      "Witch Fire": [
+        ["SpookyOof", "x", 5],
+        ["HalloweenRuneBulk", "x", 0.8, 4],
+        ["HalloweenRuneLuck", "x", 0.05, 1],
+      ],
+      "Ghost Rider": [
+        ["SpookyOof", "x", 12.5],
+        ["HalloweenRuneBulk", "x", 2.5, 10],
+        ["Prism", "x", 0.04, 0.2],
+      ],
+      "Headless Horseman": [
+        ["SpookyOof", "x", 50],
+        ["HalloweenRuneBulk", "x", 2.5, 17.5],
+        ["HalloweenRuneLuck", "x", 0.02, 9],
+      ],
+    },
+    Witch: {
+      Cauldron: [["SpookyOof", "x", 0.3]],
+      "Hex Dust": [["HalloweenRuneBulk", "+", 1000, 5000]],
+      Nightbrew: [["SpookyOof", "x", 0.4]],
+      Crow: [["SpookyOof", "x", 0.2]],
+      Spellbound: [
+        ["SpookyOof", "x", 1],
+        ["HalloweenRuneBulk", "+", 5000, 30000],
+      ],
+      Moonhex: [["SpookyOof", "x", 1]],
+      "Spell Book": [
+        ["SpookyOof", "x", 1],
+        ["HalloweenRuneBulk", "+", 10000, 60000],
+      ],
+      Covenmist: [
+        ["SpookyOof", "x", 2],
+        ["HalloweenRuneBulk", "+", 15000, 90000],
+      ],
+      Hagshadow: [
+        ["SpookyOof", "x", 15],
+        ["HalloweenRuneBulk", "x", 1, 7],
+      ],
+      Witchbane: [
+        ["SpookyOof", "x", 50],
+        ["HalloweenRuneBulk", "x", 2, 14],
+      ],
+      Eldritch: [["HalloweenRuneBulk", "x", 3.5, 35]],
+    },
+    Thanksgiving: {
+      Harvest: [["TurkeyOof", "x", 0.35]],
+      Cranberry: [["ThanksgivingRuneBulk", "+", 2, 14]],
+      Cornucopia: [
+        ["TurkeyOof", "x", 0.5],
+        ["ThanksgivingRuneBulk", "+", 5, 35],
+        ["ThanksgivingRuneLuck", "x", 0.25, 0.75],
+      ],
+      Gravy: [
+        ["ThanksgivingRuneBulk", "+", 5, 50],
+        ["TurkeyOof", "x", 10],
+      ],
+      Pilgrim: [
+        ["TurkeyOof", "x", 12],
+        ["ThanksgivingRuneBulk", "+", 10, 100],
+      ],
+      Maple: [
+        ["TurkeyOof", "x", 7],
+        ["ThanksgivingRuneBulk", "+", 10, 100],
+      ],
+      "Harvest King": [
+        ["TurkeyOof", "x", 5],
+        ["ThanksgivingRuneBulk", "x", 1, 5],
+        ["ThanksgivingRuneLuck", "x", 0.05, 0.25],
+      ],
+      "Harvest Lord": [
+        ["TurkeyOof", "x", 25],
+        ["ThanksgivingRuneBulk", "x", 1.5, 7.5],
+        ["ThanksgivingRuneLuck", "x", 0.15, 0.75],
+        ["Oof", "x", 0.05, 0.75],
+      ],
+    },
+    Turkey: {
+      Gobbler: [["TurkeyOof", "x", 1.2]],
+      Wishbone: [["TurkeyOof", "x", 6]],
+      Roasted: [["ThanksgivingRuneBulk", "+", 15, 150]],
+      "Turkey Lord": [
+        ["ThanksgivingRuneBulk", "+", 20, 200],
+        ["TurkeyOof", "x", 0.5],
+      ],
+      "Eternal Feast": [["TurkeyOof", "x", 1]],
+      "Harvest Crown": [
+        ["TurkeyOof", "x", 2.5],
+        ["ThanksgivingRuneBulk", "+", 35, 350],
+      ],
+      Thanksgiving: [
+        ["TurkeyOof", "x", 10],
+        ["ThanksgivingRuneBulk", "x", 1.25, 6.25],
+        ["ThanksgivingRuneLuck", "x", 0.1, 0.5],
+      ],
+      Gratitude: [
+        ["TurkeyOof", "x", 50],
+        ["ThanksgivingRuneBulk", "x", 2, 14],
+        ["ThanksgivingRuneLuck", "x", 0.2, 1],
+        ["Prism", "x", 0.01, 0.05],
+        ["RuneBulk", "x", 0.025, 0.2],
+      ],
+    },
+    Snow: {
+      Frost: [["ChristmasRuneLuck", "x", 0.5, 2.5]],
+      Avalanche: [
+        ["ChristmasRuneLuck", "x", 0.1, 0.5],
+        ["ChristmasRuneBulk", "+", 1, 5],
+      ],
+      "Polar Vortex": [
+        ["ChristmasRuneBulk", "x", 0.5, 1.5],
+        ["ChristmasRuneLuck", "x", 0.1, 0.5],
+      ],
+      "Snowy Nights": [["ChristmasRuneBulk", "x", 0.15, 0.75]],
+      Snowscape: [["ChristmasRuneBulk", "x", 0.35, 1.75]],
+      "Christmas Snow": [["ChristmasRuneBulk", "x", 0.55, 2.75]],
+    },
+    Jingle: {
+      Chime: [
+        ["ChristmasRuneBulk", "+", 1, 10],
+        ["ChristmasRuneLuck", "x", 0.5, 9],
+      ],
+      Carol: [
+        ["ChristmasRuneBulk", "+", 5, 25],
+        ["ChristmasRuneLuck", "x", 0.2, 2],
+      ],
+      Sleighbell: [["ChristmasRuneBulk", "+", 10, 50]],
+      Choir: [["ChristmasRuneLuck", "x", 0.1, 0.5]],
+      Harmony: [["ChristmasRuneBulk", "+", 30, 150]],
+      "Mega Bell": [
+        ["ChristmasRuneBulk", "x", 0.75, 2.25],
+        ["ChristmasRuneLuck", "x", 0.15, 0.75],
+      ],
+      "Jingle Bells": [["ChristmasRuneBulk", "x", 0.2, 1]],
+      "Divine Bell": [["ChristmasRuneBulk", "x", 0.4, 2]],
+      "Christmas Bells": [["ChristmasRuneBulk", "x", 0.6001, 3]],
+    },
+    Gift: {
+      Wrapping: [["ChristmasRuneBulk", "+", 50]],
+      Stocking: [["ChristmasRuneBulk", "+", 75]],
+      Present: [
+        ["ChristmasRuneLuck", "x", 0.15, 0.75],
+        ["ChristmasRuneBulk", "+", 150],
+      ],
+      Hamper: [
+        ["ChristmasRuneLuck", "x", 0.2, 1],
+        ["ChristmasRuneBulk", "+", 300],
+      ],
+      "Santa's Sack": [
+        ["ChristmasRuneBulk", "+", 500],
+        ["ChristmasRuneLuck", "x", 0.25, 1],
+      ],
+      "Christmas Miracle": [
+        ["ChristmasRuneBulk", "x", 1, 3],
+        ["ChristmasRuneLuck", "x", 0.2, 1],
+        ["RuneBulk", "x", 0.1, 0.5],
+      ],
+      "Biggest Present": [["ChristmasRuneBulk", "x", 0.25, 1.25]],
+      "Christmas Wonder": [["ChristmasRuneBulk", "x", 0.45, 2.25]],
+      "Santa's Wonder": [["ChristmasRuneBulk", "x", 0.65, 3.25]],
+    },
+    Gears: {
+      Laurel: [["ChristmasRuneBulk", "x", 0.25]],
+      "Winter Crest": [
+        ["ChristmasRuneBulk", "x", 1, 49],
+        ["ChristmasRuneLuck", "x", 0.25, 2],
+      ],
+      "North Star Medal": [["ChristmasRuneBulk", "x", 100]],
+      "Ancient Cogwheel": [["ChristmasRuneBulk", "x", 0.3, 1.5]],
+      "Christmas Endings": [["ChristmasRuneBulk", "x", 0.5, 2.5]],
+      "True Christmas Endings": [
+        ["ChristmasRuneBulk", "x", 0.70001, 3.5],
+        ["RuneBulk", "x", 0.1, 0.5],
+        ["RuneLuck", "x", 0.05, 0.25],
+        ["TierLuck", "x", 0.5, 2.5],
+        ["Prism", "x", 0.04, 0.2],
+      ],
+    },
+  },
+};
+const GUIDE_STAT_ICONS = {
+  RuneBulk:
+    "data:image/webp;base64,UklGRmgDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSO8AAAABkONse2pHf5iZmZmTHXDHzAxtlAUwZwOpuEvqu4IwU0/DzDPWL8v6Cp/rM0uIiAkgw/HfE/Q/vXfAmHaxl/YRDIENVzvtAAMQcHgYeW6AFXSBcx+DxGcIOGU8BjupBRiGjO8xFgtgBWMJFaFJVrD5F13aLqQdocq0drAdRrSWBmkH8Na8BWwqvHLV6ADSTMJBllNgM8aiVbkUZgINVrH4ayaxlp3rRUQuDvw1sjwnInJdhFBG/PX7B42oGUpaSAnLd1aUK8AAGIDCfmt7pBMKeQArhb1J9VPVkLH7OoA+KsRvtJoRDe8lEvmfPN6EawBWUDggUgIAAJAOAJ0BKhgAGAA+MRaIQyIhIRQFVCADBLYATpl2f8PQN5K7m5IHypsEW4A/XbJGvQA/TP0rf10+B39lvSdo4/4x4+ScFfsbow+pN/2/K7+if+X7gn8Y/n3+g/Mn4ZupA/Y4PLPq0Q+FhUmWfQ0qETW/ZEr3TRibc4VHNmMAAP79BbmpSS3cg3chzj/17ylnw++1En71vbxUwg1WG6Nr4Nw6fLtod+/tUMN/FCFXIE48Z1347wzCesSRGDgwgnO3VVOByZx91v8V+MSTTeuUG3cdEM+nb8/ibkisG6hTK3Iio4+k+UNl/RTCC6OEFYhscQZT/4CZoac0hHKjrHnnrY2M8E8n7z+9bXKPH/L5ahNn7U/9SyfLR7WUM5P10H7JdQHu3gfH4CrXZRZ3/8qguOm/1hX/zlAivTjqybP4VnKnLCF6zWjivpfcazf+TGVQvFZ/tKX/yGhMRE0f1X8K3/jK4mK601Htf9Ritd6rDkwN2iSRuNrgEqn9+C+Y/hE6e8sRfWUuBke5x6GM/N9Iv7rg+75wGNnKN6eA+Q2bIOyoH3jytYLXrI29LSFSoOvR+ZeBL//iXTnMBa+MgqWQ8f9P9H18WV1ZNxKE82z9sPURBCDe+B+MXw+Q6WjdN56xIoE3QHbN9TvxEPqtm8tIQj41J/1GmxcuttVbYSitf9w/7kd/4Nfn1qmFfQaZdR/VkHsOgftfrQmeztU/f6j8Qab6niUOg4p6LQNsSaIdh4p/7r/f5raDy+wUj9epgIv5a5qE/11rgmQifQYcuA9IAAAAAA==",
+  RuneLuck:
+    "data:image/webp;base64,UklGRkQDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNsAAAABgCNb2/Lkxd3d3d2hpHR3XYa7tNCnpE/HBhhaVuDuUEXf+eadp/iS72MJETEBZLji2qL/jHKAcRJiV/wKBsMZbjMJMAAfLqONIh1ggc64TjQouIcPQRk/WUGGAIahgioLcAwWGCuFYk2xwNIjq9oZlI0Pfdos2K5aK4OyUYjToj2wq9XoAspCROK1HbAFRP6qiahX+Wwg+COibHisACGikHN4bJSnkYgo9AAsFq4yjWgEoowErkBU5QKb+YJQ0hVYRCAARKEzGIWdwjSNjJechT0/z5VNn+/tRAQAVlA4IEICAABQDACdASoYABgAPjEUiEKiISEUBqggAwS2AE6Zdn/D0DewjEror6AP1ryQD0APLI9iX9r/SUo6rfRWoKSA/ID1ffQHsD/p3/pPzL+GbqE/1PDuidbYhYCesLf+U35pWDDPR4C6U1O9x5AkCAD+/Vbtvf03/HbN7ev+vfrB/zLfhqJU599TI8HWarZNw9rkjtXJBEag9BAOgiQ8Gq2CxhhvW/1gr6/dNfKJgeol59R3WzWIT8Z8L248UtNw/D1eewdyG8XJvt/SAyCyLFC24qQupv2OkS2ufZ03PMdJ9Fq6Zv5aAzOqCsfy2i0wnrEurvZW8RR8eeeto4zH/U7X2/p/0zSm+T7J7l6bP/t/6lt/UL9m/vCe/8vT9m6/G4qf1HTPtno16qG/X/w7bxXRPjOIVZA1BYMbq/98Toun/Rb1f3/v/zejkYeIPZQx6a/cFujGM5N0XChBrmF/YU4DYt9SaDnLhEEHYabO/TZ70/C3yTVigrBsEGGuJjEBNlWn8a0Z2V/UzVZ8lgJ339Sjm//jF6QfOBmtdoa3w1t8+05BbpN+aafNP7cUPtUD/ArGdsdOj5U//4POnuqD16whsNg5rrzoHO59jOAUl9x38vHSzcWtE9SBpvC7Ax81hNll/x0jXmduue2G40c3L8w8RpCMwzKgF+vl/zQZ/jf/z/DGe/lujy/u/7X8ae4PO8bH6OgZnvT8f4QNib/7QKksJ3kyCQP6lf2bq78K0xsDhj7mP/gzOFYXnD4ar7fzx/cG9TgAAA==",
+  TierLuck:
+    "data:image/webp;base64,UklGRpADAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSCEBAAABkDJt27KpI7rWd3F3d3f7D7CZ5nRoRCoki+7uLo1Gd3d3WHnmnXuuOcMr+0XEBKiHQ57/mqWaXoWPdbUYSJaYW4stTplP9qyt/Z/B3tS/2og9ptBwcnqF1sCpgCxgVK55+7FB/elILnL6x4rcbnhbtxVwzsDeeknNWfrHVPVf8wiD+bp5mCT12uaIuDtEqr/ssN83S1KfnWDyN6ZoESmxUvn7OACcQaO+4V+rL5wbK70nFSWoH56CDKC3Rt+j9P3iVdjgyOLXdNWNOeFwPJhf10SYQvNLUm9SB0vVvCMyyi1J56Crfj2Y0uiam+t/99HUPqSgQseknFSnXuAKpqNI0uRzuEqqILXTFRjjYGmlhg7KB6n6pHMHv72csOzH+wUSAFZQOCBIAgAA8A0AnQEqGAAYAD4xEodCoiEMBgMAEAGCWwArDKDyj3j+Wfk6fsBvuXWAegB5ZPsaftR+zPsgXLmur/ucy76MB+MGVMfyX2wewL5J/u/5YfQL/Jf5R/ovzA4zP9aw6ZzbcuJmu4e/+mJ7nc+hzfbI074nT/vQK9QAAP7/sNbi0jOZ1si9/l0Y0xCpcmwwpxKJW1iP/Mff7BvB1ZrjB0nZBF/t20t17f84f/9QQD6k0ewF7S9dMO70OmRB/H+3jFOrV5fWyvVXrI7P/j+zvldCVIaHZ6/3Uv+3wV5vI9DWwMXDbIRtQbs2+MbMhXYK/pcz0D/VbMvsXZ9tch/0h4d+b+V7Hu5PzNapVb1jWbGerrlZ35gvizCDufMGjfW8UDTozt1s8zUP8KWFZdpeNa8uybKbM2BwVgnKcND9o/oPR0FaGioKCqH/7BX+xD7fur/9v07GflrZNZ7e/qsRkJ+WwV//jmlv5WWymq7rZKnm4efv31uQq3pqP+0/1H9HWsTNO9NPTyukv+c965zp+E3ApHC+4Iydt/FOSAen+vwELskIR6zf34m4lqV3iJ//z76FojDJ0/Kf8n2bm9RiF6Q5dwpd3/9iO6Qq65qABw/fpRIVVvJRnjh5WvUE2Yz1cmHuU0X0rInYqS/IP/A9Tkc90l3/GZAW/NpqYf4sE5HPzGHqKkPG2n3yZ2f/U/+BjHtyX8SJhTOEZpVSKqcNRfLJssfuQ9z5vXH7v7aWpjzftjzhwiHIteCz0b/g0Ynco2fFt0VMAPcRgAA=",
+  TierBulk:
+    "data:image/webp;base64,UklGRrQDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSDgBAAABkDJt27KpQ7rW3X0Xd22aYBtO8uw0h+aQNDnNid/sD8Dd3d3d4ZlnnrnnDM/7SURMgLLseP2xl3J6AW7kpA3v6JGLDea9bc+uYrozMD+7MrOO3WS4v3sGFWAuyRnURCVbDtQ08MtZkrk/9I12w4O8dYBFBmzOk1QS3B96qG7uYwyM5/PqJal8o4UQuuql/JMWgl0skKTKHWDEqR7qxDnGK75ICADB8y8//0/wnwoSXuMS7B/kFyyBjxtXF0vqOEPa58Nm/jozdg0wRZLyuh+zYOH6cJXhmTKEj74zkqpw/xim0p3e2et9ODYPGlIsSV3wJX8xGBlejGqP3+lVhwuABcB9+/ExkvJUBRaR/D5J0sAURhw4MnN2UwbSHH6F43Pth41TlkUGY0bwh2nZaFBqhaqvPr9eJwlWUDggVgIAAJAPAJ0BKhgAGAA+MRaKQyIhIRQFVCADBLYAVI5k0bPh7/M/cBkAP1V80D9K8sA9ADynfYZ/bD0ZLlzyiB5T9N/FzRAf1H8T8lT/htIg/vX4ja7P/Ieb7/QeRT5i/3fuAfxX+Wf6n82eNA/ZUOmc23Mi97SZvOd9CxD+/KbmClzXICu7pnAA/v+w1u/zKghn/EivJq74KOWKvUs8uYJTYW3Zx1DMQx3JK8DOpvTFeHMDjuff9fH9P310C5oT4MGA0kodAea+3+mxn/bwWuTwA+vbfSUd5+4uFUQEkX3X/Td6LG+P4htfDnVmLbwP8Bbfely9/ffhmo3vg6F//kQ78a4O39+HLn/+bYyqqcT5qKIizeEPE7d+RQnnftb2YLOLuPLQUObHyxYiw5Vfz+gzXrvOjT3yDOlW0rPaQBKilf8061t78AmfWCf6snrYknR/5q8Ya9Cny31ZufzEzBz4tf2U8DlXmH9rrD/RWROlODRnBK3/iDfpwdnPO+GzQHCGQBvAVOddEHdmlrzDRrfuA+dtPOUR7jh3XTCG30Dzxi0n/+R7bOCz9R+zEs3DPoK/6Df+6keUs+/Iv5jZyMQLozq8VPHdOVaZfpRH1B0j8hS44ySX3n7i41u1/wzt6UJqnUh3yas62LNtz98gRH7r8rnTdXD6mfR6KpiQ+qwpbjHYj4o+svJQlTr/7XrALgc3ICuTPjfr/Yis0YG+azQ9l/vmXATWXD+V1mJw2B0yhrxWfRK9PRx/3jHuI1GVxgVPn+8dS09BJb//CcHulXLey6k3YIGAAAA=",
+  Prism:
+    "data:image/webp;base64,UklGRgYDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSN4AAAABgCNr27Hn+WN0tp0V2HY6dum4hWzATmuUWQC7dDYr2/nmnWeeuYNP2UFETAARkVNYZsf8Bb/enO+sLY65knEfzK95G8TiUykWACIiGjYcOo51Zpj+RKpOFTSYFzlwEJHbO4sFaMgnok4oWBW5cKIwMKxrqKANERtErlyWYQcYLU1QdkAQCbYF4nILsQU0BbZB8Eh1rNmgEEaRsEFDMZFjAcqKwjARkfsNiznmI+c/FAHNFDP8Sb8WnyIGDKSQ8QgAYaVYFG6CyKTz+N4r9Fe9yLyTu09CbnPX4rgL/TdWUDggAgIAANAMAJ0BKhgAGAA+MRSJQyIhIRQFVCADBLYATplCQWfAPxA/IDnz9ieyeGX/oPtm3iXcAfq7ux3WAegB0kP3AeyfcxuThtJrzF6jn83/33XV/VX2Of1uDVac9/IyLKQ1Of8jFK8cgnIYnaZ4XF1IAAD+7S98WOP2ujBFgQWM31X/3ij+vX+Jy301yXhKCHW79yGj4PCWoui+zNlebal0n6vDY9N5mzQ1x8saRtBKf/Ks3Z/chMx9d4TOxRtP+6LuD5V/+owp+03xMoV8ntBw6JLzNO+JEAirdZAUQ8/mh0WAMssj/zVjfrWjPLWvksXVp3BEwdoY+/+fTfekdqarfmv/bM0vOpf3GvvvHgZ+DkA9EJIG2Fi0kF3Nq4YLoKI9Ex0idX/olxfA2qfBxDabcSgJU6bZOEJ1e78oEivBlbY5+IU4yd+frKPmct9ucus/3/wwdtII9bw++bd/D9dFw1sJs5Wfw0Yf/e/5wdM73pO4fgf64Rm79xKAHbiXpcDk+v/uvvwFu/U2mHM7uBjXBdkOZfPXxyTX85yVa7onvBa3/jPcfhHDNcH00PieArFTnwGe+bMQmRv/t7yc13JlO5W4ZNFh6PIPz653//O/8EZtIsjounwi28EJPp82MUzFNpxixPkAF3HDyPsdHSG4vrSztVsLjgHcehZrYRh5qCFOAAA=",
+  Oof: "data:image/webp;base64,UklGRhwDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSK4AAAABgNvatqvokHkITQW+Aw8hRDThQg91eO9rYHwFaBqAkJwYPV093QjN0VQQEYrctm2kU0Z3XwEgkKwM5ufL7X6/Xc6zZinqAwDnUf9WNk44flTEGLEvijEi+oWwPpXwqcGiNQzGZhvKodWhCoPo+Estg9WvK8v1oaQPYRH9d/mAb+En+mL5HLP3P6zR75Vm3zcVYv9DiP0/Pw44T8RAe3QCgC9Sbs/Ov6//sxzxAQBWUDggSAIAAHAQAJ0BKhgAGAA+MRSIQqIhIRQGqCADBLYATplCOBvL/wd/YDmDNWe2H7O4hr+S+zP3q4YD9Sf8B/ZvZm/WbqAOAA/UDyQPhV8i3//3WPkm/WvJwbquOn/vG8A8lXWAP6P/dvJ08z3zv/p/cH/Ub++fl3xgH6gBqkpxBjDIK10BBXCkEX7B7ZXMxNDqAP77oUpf/xLhjJ3miGDEwoz+f4sb83tcqYOYni59vVRxtRLE3n8WyrJkuC4P/myTY9pB/tekHG0nLpP/DfP6t6LmSLsVw9qbr74DwhrLf/5VQ80UNusxhAwkAd2K3tzQdNrN663LVYAL8SNve/P/7q716CAp4PHb64Sf4HnY72AasOf23BDHAI1QdbtfH2L+5kDJvCgu5Q0t2WnU5HARgazP8xa/m+4VtwbsDH27EXWb+iosR6TVy7/MJMNESpWk+YnB1dBtfeG5sYHYoU0aoObbc2Yk1P7oatNm0B3/Tk/6/omDzt9z9s3F/BR+d/dth9bXvlTkU/OQh0/IXBsQOnLsURBUJ7E3hIb/5w5/Hi6HHoJPXCqWvDYpXbmwpW6W+Jfn/eb9CjoxfW/39FMPfMVmITO/zlX3CPAn2zhYTmE1bz/+j2iz/+VsEdTMftdSYNb29iFz58xF/4/NhbvCQWFrZPcTfUY/rlZw2FRdWJhn50/q1NfbHxjTWPo8ngs0u7ncQT92mDv/pcJN/3Q+mveTkVFb+Ri+RHqF8Yv/GAeNeoeTtIYMMAMojc5K1z5D/MLcgvYGiOLwyAAA",
+  PrismRuneBulk:
+    "data:image/webp;base64,UklGRkYDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSOgAAAABkCNrm6pFH+7uHlEsgcydiMxdl+ARpKQWkbnswSGziCKjiNxnpqurq+sJ+v59ZwkRMQHiOfS7IP8zfh3NclS48kc0mv2YMJ2gAcVRglfcCtriau5SPYrvUUTUPOVGaAGNp0FVBCxgLN7GUO5YbQn5l2lnExNG0eH0ocNVOZWYMIYsJ0kR0qLiHDnHhLmVwEW0n2ErqMkoP8VUUDF//QwbNQ3ZIhJ9yV+vQCMiEruOsl7689M6ImMYG2ANwUFSDRrQgOWwq688ghQ+oK3mapNf2sU7YQ9Yiu7gnW4/iZq/rhYpff/7XuwAVlA4IDgCAAAQDACdASoYABgAPjEWiUMiISEUBVQgAwS2AE6ZQdKDJA4AGYX/sdvqvAAfrB6TH7R/BR+0XovUcDHzmEtqCmLeMH6F9gT+L/zz/U8Ap+1QdxMu34CswLX/V6k3vBC8hKJT7VqLjmtQuAAA/v4W5jf235IUiH8rl/53ovW7h7Qx//LiPolCYH5JQuIqBNTexz5/Vwj+++LsnvVIGDO/M1xlxeazibmNzNYWVu3Xy3xang7yNRktEq6N/SL8fwClMlnkNGbXs38vqYsNmV1XL2mk/WgGMYJoshITx/5hhSKLskMYKbbChCPfsnxm4gE3bkC0Z3bQg/fFKSiemc8/3mr9qfIVOL3N/96+9wbc8EcYBv9/q9THb04/4t2/zz/Di5ZS2l/51wYSBfbXDxBzZ/EfR/iRXoWPu42+6ivPn774PWkN4Qb+zbyqZ5WUvevJInX24jAfMzFS6nZjJEscXalfIuPtGUBr+jWTyZATUAadthvZ/v+Y+3/3rs3efM5lb8YSRc6MvWU1SP8F83uocxU5xeL/F+OX5rgO7efk1l53GQXebOL0p4Iz//R1tf/5aY+7uDc5PH81/1ZU/0R78PgF0N4HlVxjfOrcj1LAWe/+RXxWssh54wj2uL3a04kNCUJ4mNttIRxbRQ9iZR3+gf/ws34Jq/zfD7urjuDn87/sLDS/JK/O/3Izp+9d7RbYfHVkZeKv4mJZN6EZL7fLckwmFaqZzr/IdlB1odbdz/w/9dXY5gV5gAAA",
+  PrismRuneLuck:
+    "data:image/webp;base64,UklGRjYDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNwAAAABgCJr27Llwd1dEzSiJu8kSAx70AW4bIBO0mhLcHdbgSf75p1nnrnCy/e9LCEiJkASDnwtp8o/pi+grKaHVd3gcBxkh/SDAxzPhYnSllDFd3xWJag4JyJWsaaYLnAkVKX1j0lUSWwRnZ45I9DprreOBjHljeBCIga9ZjSsxcuJCHU0erKHBpidp3ozuACMzTwR6bcoBMexiNTyE4QiIqk3RCGqQyIimatEIT/1nqSM4iyR8fKHSDe4GPOIkYZXHIqaYeboipOcLQwDIqBWkqYu/QyXrNz1luxcdIgIVlA4IDQCAAAwDQCdASoYABgAPjEWiEMiISEUBVQgAwS2AE6ZQd0fCydK8Yc4DxANpd9EnoZusA9ADpN/259G6jm4+H9dmjdNR86nNU8+ewN/EP53/jPza/vXfJ9BP9ig6Pq8sMl2RLJ/ye9U/Ikg0M8+Md/aOH6lC2AA/v4W8SpQc8X07EK6ReJk0J3OD9gx5X/4L0Qoy1pUIg+n727mb0GytbnP54/jC5z/jX6x79mvKlVZRGuXyOAvokZsuBN3OfVBlaXbu0HmkMKtH/OKVYM+9joP9C2hXHQv1l51NVc+U1RGh5oe+vuZRFLRGL1NxfJVHeMF9JqJs6aCXTm8mNEc+vlnyNAgOsQfN4Q+r1qf3TT5aSO1CyD/8oNvEBE1f4lqwunP8+P8fd2Wz/fr33H/a7A2L//L7oKxTxBqjmHhg7q0e9emf99CuAf8r6sbVk34cx+uUKHfc6rA8cnaZCOsK4rQTXibciRSztouW+Vjn/6loUZ+YBz06GHUdVGZgKUAX5PeP/78/sGkFs2oOPZ37eWlc36GzhiyS/3D+sVtM3aiYP/h3s1Ff9RWenBjnqX6/1iupAwynw4NWHsptm8FqDHzUcXKhccAGJd39cVv0z7mV727otpXs+Jn/+g0/xfe28cG/7Je/rlryW4J3WKl/DUToYAyf0pLwX/zaP9//Ts2J8ND/nCcYyD6Xfji7uvHG4eYQ7ZmHezmtTj84f4mdplfSDFzPQN/BZ8JO83fodYPiXN1LdruAAA=",
+  Football:
+    "data:image/webp;base64,UklGRg4DAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSLQAAAABcFXbtqocHIJ4Bft71gUnjwfTX3d4csbG7uFEiAhFbts20indw6+gX3PWcM48Hzk5Es20DjA8dTMC5Q3ghwxw6AO7ikEdeEDwATR+KOHBEOUHikSUOvmMP7J/ShENzF65s0fZG0Mh37IefA0+nBlCDSFmayhdsxbWoy/UQyaOdiFL+56XDPV079/R/tcuRURFzf/m6Wvtfx6qZn52cn42RSlvHSFvh2aaRHPO6JvPoWXkkwBWUDggNAIAAJANAJ0BKhgAGAA+MRaJQ6IhIRQEACADBKAJ0yg8f2gCaRf9VXonxjnyu7Xpzkz/uf4waIr+mfkpljvxz+uaLNxg0avmn/2nlH+ev+R7gf8T/mn+c/M7jRP2MDcdz2pll+dVfaj/4fFuCbBaEr5/bZ14Qzy7GAD++fK+vWyml3rTqbr+9Qteh5iGa7h7//+i0KMI/kzrgKJv+y0Bx0Z/qFkbTDxxgZgwYnzcEYgoQ/yLE9iPBqh8D+UVSs2XrNQIZJz/+3hJjbkd0q/MQenXLDcGuqhoyF/x8EqpcxpjuIv8kVV7/mc1jkhHYJNcVcQLKURA0PIgE31EJi/QAOqonu4G7GySYfzWtsIs2c1OgHsaVrDr88z0Iq6NQUttQvsZ/iTQbieDMjDClVmt+0tdK/4XPglqP0xUs1e+q+C+Oa5YMToiNKZkPuvrZgBzHYxW0aP/yIEkcZsqjsbozP0pn+TEM7GMsTYLgg1BlSH5fOCRo4sgWCATf/HoI9Ak5OGwBu/e/GHS0UmUQjYWoNOIgPRh1kT2k98ie8ws/W3+yQYcOW+M//Ja09ZNEEBBa0BjPdKYYaVvCO6bG+6z/69KpnahUPlYtHgofuKxP3V/w/eJFnP+bIoVSDi1hx3IwBjH9bKdz3/ycVp4y9f7pp1Q+z/onT2j+Pvv67u9tnMG28aZFHb6y7ad0QGR/WBYf/pl2YT/jcdz9sTiGeUlRI6TQXaJAg7ixkiWyAH+wl+RUFrtpzQAAA==",
+  Halloween:
+    "data:image/webp;base64,UklGRvICAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNYAAAABgBtJtmrn/P/FzFIY6LGCUAJyOQOmGMhlls0+W8zssXTq1K1TK7jvnhQiYgLIH6ufvT3qLiFz7hq8IzmGzDewQp0CzbGgJTC8ophLCygDI5pxXxTVrxIAAZf4kr9UQ+DwnOKpASNc0OqZgzOonvxLU4VZ/1WDbW//+iAWp6tEFDuEWhg1RJQDhVGwESOicohBcJ1BRNRiYRxl0v9RuCDGdip5d6AByphIkP8LgaJopWiJUsZXFQVOqngEmMyi0FKoKBzw0kTGCgcA2pVK5oL+08uhQrICVlA4IPYBAADQCwCdASoYABgAPjEUiUKiISEUBqggAwS2AE6ZQkFn0D8VaVnZum6zdYB6AHld+xN+zPpRXaJ9G5QE8oAs/OL/vPtA9sXzX7Af6kf7zpAPYv/TkOLPcaG/Tjoqlktf9laoy+XsucugAP79Bbokb7+gwwvXK2moa/3kuPfzrJQ2Jrv7sM/5NvvYmlxG+GKmpLjKalDhjat2KyXIe5HWNxJ/6FOC/x14cIgtn2Lt9RouQVz/HjjY01H383/1Bj0cG5f7LweTPuFzm8IZgNo2/Uvwyd6+43gAD6r0qn+DX4fLIyugh5/4Lb+EmOX+hVR/9N+YoHEaj/GPA0FDO/nvO4cIVv6WrzveGM5tP/Y/84LgftBIx++m4GzzBJodPjtvko6OT/88rQxzcam3Uwp6Wlc/Wyow6n/Ws2Wt3HujxOwecj2vtLT0dUzs2kINoIevdkgr3Qnxm5dUA+xv/DXeHhfprJROMEitdnjWOajfz5ZF0HtK8869iLVyYFB9q1m3//Bvw1a6U/IS6ANLKPRPBZutT0h+i3tZLuPT1ZlCKy42W5ff/9Qbfe8M8U4bx+JR9sZ34LSCoxns/3b6xj9n9QQYAczRTB8g1Pqxvhee3edDHcTZUEFSFMe/I3fzO8QC3m9S4cb+WkduCWDdjaxfCIyArc/8AAAA",
+  SpookyOof:
+    "data:image/webp;base64,UklGRtoCAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSLkAAAABgFtt27Lmwx1aGMBhBSqXjiXcfQqHeKps4DqALvBT5dCnRr7znjee52SCiGDgtm0jqXu3d68QQjhC2f7exctiuVw8nc4qCbdFfGo84b9dDbRCdc9SbjaSvvvtDJIPhYtXQEIbtkZoA8Ab8hcYg9MTlhiNWyYEybsKysUbQxIrkkFX/O/iFXwIvND5Dcp8Br9/Dv5eYYKQ5HHyCkus6P9z/PW/EZDPdOJTmzfT+vZ/vioPp7Pat/9TAABWUDgg+gEAANALAJ0BKhgAGAA+MRaIQyIhIRQFVCADBKAJ0yg8dzc10AegB+quWAbjM8fT2OaX/3LRdtR5/dvtu+ED+08Gn/Z/yX3Hv5x/iPy04zP9YA9y9b5JqAHvzU5eyHRg1XD14r0uL30TcAAA/vqeLf/jsIXY/83exBfDMQ3/nbpLraF+okZOta+CDPajuuamv/m1X6wFJLd1FHBQYwsXcze50P2l/qIUAt+Nv2FKMc73aIHxqhn8QI441v//nFVh6Wvb3iOXEr/2QwMUdekkmPpbRSRi6cvaa1xGKU4abNj38eeo0d19LiDPedmlStGslhaU02ryF1dYwEMVdOAvNLxFXw2VRhdLbRW7Ts1xkkcUITfEe/j7/bXJ9S/8qTF7v6yj/jeTv/2v+OlhQns7jiOZg4naeMTV/6smr6epCRbPxp+MBuIAjqhpgD+c2yzGkzqnHhHuI+XRJcDRCAXz80/8ksV1s/5n59z+8ufDcs3Cz33l38ysvYTwfLW5fVKx/txhfKsUIWVrqldvkiL/8fdPy3nPv6pUCLm/1HEg2+zZOuu814HxRQUjFf7S69T5psF1H/S/wWCiJz+KAeW7HYvFfCOLRKCog578M/3B4nPzyQJAzxb/mwftgdJ3waeVUpwWe0ZhzZ0P/EWjf9JBOhP5LUSH8Wyc8sFzbLAA",
+  Thanksgiving:
+    "data:image/webp;base64,UklGRqICAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSLcAAAABgBxr27HnibWzu7BtlZKljSb+AmI7HVgrr2znm3eeeeaZO85TQkRMABH5xZc1DW5eO2b3sDM1UJ/iT9+zV/HvvXwiqgaUWfQnFWEBGiiEWfBvYQnNBMOQkd+oRs0+iIVgdAVqodjeswGuT6zcE4zdmxV7VmL3ZsUvVu4UauPt2CiOpiAWgvk+ZQvWzjx4Fh5SA/YhLKK/qIqwYN2fIkZh6AslIoqt6h1bv3zznPNeTlaH24oiiQgAVlA4IMQBAADwCwCdASoYABgAPjEWiUOiISEUBAAgAwS2AE6ZQjzPzP8AOQM0v7gZOuiAfoBvAP0l9DP9QMsA8r32N6xfXXf3qZXd0ArvT0B5zP5VcYB+gAh9r/emP2W785tKB2L95iWExhEYjYFdeAD+/eaAXMdG//ZTvmb6nOxUOy7Rf34ocLZwgki94r8XvCJ3ktrmeOhNQ8XwvbjftR2ENryw63z8Hxwr8Ahbe0TA/o2byGuaXVZ+icFMpc7pXIN+bLg5l4eCboMl0ZSf/DUjcRtIaWPOsy+aUdlpbtuVkgV/9oUpO+nNgmyr3FtZDnCA0MMcBUCFlL9N3TtbwUssX+C/CF7+vccetlRJy/DX/7Wabprn9BTtL/gN7bU6VQy9l7Zijr7/aqVhGZLhuNL19lTK/QsH+QoYOu8etqWs7S+R+MbdE1SWPU/KCSJPBnCA6AwqZtt1+Hb2KSrXEksljdaJwzEI+t37Rrt2mVuTckJBpz1UqpIqNTSVCP3axbO4I8acBG5e2lysXbfpbMb1SRgcz/2bDdQKQQPxGMyDvh5JRlS6c/b5/pHX4fXTBeR8xw619Dz8DQpFqVnsdDpKP/h9ofhAgUkAAA==",
+  Christmas:
+    "data:image/webp;base64,UklGRiIDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNQAAAABgNtq27Llwd2l+ivcrbOWDVx6ZwJKFiG07qxAT+Xu7m+ePHlyF68xQkRMAAX2vC8m0z8mzUKwlhqXswcGYz8zpu4dBgDjMC9sDBDYjIeSgPQFsMIt+E14EmcwCBRFjaMCYAQro9Ka0F9EGp232tVEoc8qhMR1WMnP0AhGoUVLkAhBp2McJkIVxVZbFFS4lYgKVGKgeCWi5E/WuE8iomn8aoR811g0DJH/oXaAgxTfLio/gwl791DGNlhFFYCqSIuPkuYQWkTBfQe9DUd3zZVnV+1EBFZQOCAoAgAAcA0AnQEqGAAYAD4xFIhCoiEhFAaoIAMEtgBOmUHdHmF8IDbO+LB+s3sAdDd1gHoAfqr6Y/sZeS1cxuTpPVvveZJebDz6P7vyX/Pv+u9wb+Q/z//T/mFxnf6mh0/LHXg7L+xUn/FPV8gbQPT1PaL6lTflvQgA/vhWFJqkkaBCscGWjjyH48DBuHF4YF0jfO+45d6+8/HpidvBxDLayhsxb/f98kWouLJabuZmlqLmb3EixP9KVhGq9tNF/UwuPrtElCRoOkvsfj09Wkhtu+O35moLHlSjVJ//1SJmAxIivBhG2BwB5X9ppE9flvnXOq9urYpB67xUW3XZ18BXIdHHkDHFn737/S7w95BUTq1z2j/Wpz4OBF8Y63Rej64cHP+4Vf4vDmq76blqEwOeUP8itC0r5/X8Tf5XqC0Ech/vmcQp5PA4A3nvWsxa3gp3RxlBWkHycrHx5OfbnxxCsa+vXKooXr9i6IPOQikM/8Guk++kEvVwBOnvq5/OBffKgF5E//ho+4EtP0Esfj21W8a+62/S9OcEsBrLCAIQ6g16oiN//AdCOsd+T5Y1KlsLDXEf5Ol04CyLnMkM+yFA3MlxHlp7sor//jcDw8Pra2iYB5ETmDDCGf3lv4A7k4Nm0f/pLP+aL/82eEs/KFuva1e3I3ytiIf4ii49LLxv/MXo/Zusv54ZfNnd4g5jSVltSnHpgNmsu4HpstVnUJ/t6kDO9bjb/BvtKAAA",
+};
+const MAX_PINNED_RUNES = 15;
+const GUIDE_PAGE_SIZE = 9;
+const GUIDE_MIN_MAX_SECONDS = 3; // Hide runes maxable in < 3s
+let guideCurrentPage = 1;
+let pinnedLimitTimer = null;
+
+const GUIDE_CORE_STATS = [
+  { key: "RuneBulk", label: "Rune Bulk", icon: "RuneBulk", isEvent: false },
+  { key: "RuneLuck", label: "Rune Luck", icon: "RuneLuck", isEvent: false },
+  { key: "TierLuck", label: "Tier Luck", icon: "TierLuck", isEvent: false },
+  { key: "TierBulk", label: "Tier Bulk", icon: "TierBulk", isEvent: false },
+  { key: "Prism", label: "Prism", icon: "Prism", isEvent: false },
+  { key: "Oof", label: "Oofs", icon: "Oof", isEvent: false },
+];
+
+const GUIDE_EVENT_STATS = [
+  {
+    key: "PrismRuneBulk",
+    label: "Prism Bulk",
+    icon: "PrismRuneBulk",
+    isEvent: false,
+    rpsCat: "Prism RPS",
+  },
+  {
+    key: "PrismRuneLuck",
+    label: "Prism Luck",
+    icon: "PrismRuneLuck",
+    isEvent: false,
+    rpsCat: "Prism RPS",
+  },
+  {
+    key: "FootballRuneBulk",
+    label: "Football Bulk",
+    icon: "Football",
+    isEvent: true,
+    rpsCat: "Football RPS",
+  },
+  {
+    key: "FootballRuneLuck",
+    label: "Football Luck",
+    icon: "Football",
+    isEvent: true,
+    rpsCat: "Football RPS",
+  },
+  {
+    key: "HalloweenRuneBulk",
+    label: "Halloween Bulk",
+    icon: "Halloween",
+    isEvent: true,
+    rpsCat: "Halloween RPS",
+  },
+  {
+    key: "HalloweenRuneLuck",
+    label: "Halloween Luck",
+    icon: "Halloween",
+    isEvent: true,
+    rpsCat: "Halloween RPS",
+  },
+  {
+    key: "SpookyOof",
+    label: "Spooky Oofs",
+    icon: "SpookyOof",
+    isEvent: true,
+    rpsCat: "Halloween RPS",
+  },
+  {
+    key: "ThanksgivingRuneBulk",
+    label: "Thanksgiving Bulk",
+    icon: "Thanksgiving",
+    isEvent: true,
+    rpsCat: "Thanksgiving RPS",
+  },
+  {
+    key: "ThanksgivingRuneLuck",
+    label: "Thanksgiving Luck",
+    icon: "Thanksgiving",
+    isEvent: true,
+    rpsCat: "Thanksgiving RPS",
+  },
+  {
+    key: "TurkeyOof",
+    label: "Turkey Oofs",
+    icon: "Thanksgiving",
+    isEvent: true,
+    rpsCat: "Thanksgiving RPS",
+  },
+  {
+    key: "ChristmasRuneBulk",
+    label: "Christmas Bulk",
+    icon: "Christmas",
+    isEvent: true,
+    rpsCat: "Christmas RPS",
+  },
+  {
+    key: "ChristmasRuneLuck",
+    label: "Christmas Luck",
+    icon: "Christmas",
+    isEvent: true,
+    rpsCat: "Christmas RPS",
+  },
+];
+
+const GUIDE_STAT_BY_KEY = Object.fromEntries(
+  [...GUIDE_CORE_STATS, ...GUIDE_EVENT_STATS].map((s) => [s.key, s]),
+);
+
+function getGuideStatGradientStyle(statKey) {
+  const grad =
+    window.NIRuneSimBridge &&
+    typeof window.NIRuneSimBridge.getCurrencyGradient === "function"
+      ? window.NIRuneSimBridge.getCurrencyGradient(statKey)
+      : "linear-gradient(180deg, #f3f4f6, #9ca3af)";
+  return `background-image:${grad};`;
+}
+
+function makeRunePinKey(realm, pack, dropName) {
+  return `${realm}::${pack}::${dropName}`;
+}
+
+function parseRunePinKey(key) {
+  const parts = String(key || "").split("::");
+  if (parts.length < 3) return null;
+  return {
+    realm: parts[0],
+    pack: parts[1],
+    dropName: parts.slice(2).join("::"),
+  };
+}
+
+function isRunePinned(pinKey) {
+  return Array.isArray(state.pinnedRunes) && state.pinnedRunes.includes(pinKey);
+}
+
+function flashPinnedLimitNotice() {
+  const el = document.getElementById("pinnedLimitNotice");
+  if (!el) return;
+  el.classList.remove("hidden");
+  if (pinnedLimitTimer) clearTimeout(pinnedLimitTimer);
+  pinnedLimitTimer = setTimeout(() => {
+    el.classList.add("hidden");
+  }, 3000);
+}
+
+function toggleRunePin(pinKey) {
+  if (!pinKey) return;
+  if (!Array.isArray(state.pinnedRunes)) state.pinnedRunes = [];
+  const idx = state.pinnedRunes.indexOf(pinKey);
+  if (idx >= 0) {
+    state.pinnedRunes.splice(idx, 1);
+  } else {
+    if (state.pinnedRunes.length >= MAX_PINNED_RUNES) {
+      flashPinnedLimitNotice();
+      return;
+    }
+    state.pinnedRunes.push(pinKey);
+  }
+  renderAll();
+}
+
+function escapeHtmlAttr(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function renderPinButtonHtml(pinKey) {
+  const pinned = isRunePinned(pinKey);
+  const atLimit =
+    !pinned &&
+    Array.isArray(state.pinnedRunes) &&
+    state.pinnedRunes.length >= MAX_PINNED_RUNES;
+  const safeKey = escapeHtmlAttr(pinKey);
+  const title = pinned
+    ? "Unpin rune"
+    : atLimit
+      ? "Pin limit reached (15/15)"
+      : "Pin rune";
+  return `<button type="button" class="rune-pin-btn${pinned ? " is-pinned" : ""}" data-pin-key="${safeKey}" title="${title}" aria-label="${title}" aria-pressed="${pinned ? "true" : "false"}"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="${pinned ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>`;
+}
+
+function getProfileStatsForPack(packName) {
+  const cat = getRpsCategory(packName);
+  const profile = state.rpsProfiles[cat] || {
+    bulk: "1",
+    luck: "1",
+    speed: "0.05",
+  };
+  const isNormal = cat === "Normal RPS";
+  const rawLuck = parseBigGameNumber(profile.luck, 1);
+  const luck =
+    isNormal && state.forceLuckOne
+      ? new BigNumber(1)
+      : BigNumber.max(1, rawLuck);
+  const bulk = BigNumber.max(1, parseBigGameNumber(profile.bulk, 1));
+  const rawSpeed = parseFloat(profile.speed);
+  const speed =
+    Number.isFinite(rawSpeed) && rawSpeed > 0
+      ? Math.max(MIN_SPEED_SECONDS, rawSpeed)
+      : 0.05;
+  const runesPerSec = bulk.div(speed);
+  return { luck, bulk, speed, runesPerSec, rpsCategory: cat };
+}
+
+function formatGuideEtaOrRate(etaSeconds, dropsPerSec) {
+  if (etaSeconds.lt(0.5) && dropsPerSec.gte(1)) {
+    return {
+      text: `${formatGameNumber(dropsPerSec)}/s`,
+      title: `Instant — ${formatGameNumber(dropsPerSec)} copies/sec`,
+      colorClass: "text-emerald-400",
+    };
+  }
+  if (etaSeconds.lt(0.5)) {
+    return {
+      text: "Instant",
+      title: "Instant (< 0.5s)",
+      colorClass: "text-emerald-400",
+    };
+  }
+  let colorClass = "text-emerald-400";
+  if (etaSeconds.lt(3600)) colorClass = "text-emerald-400";
+  else if (etaSeconds.lt(86400)) colorClass = "text-amber-300";
+  else if (etaSeconds.lt(604800)) colorClass = "text-orange-400";
+  else colorClass = "text-red-400";
+  const text = formatEta(etaSeconds);
+  return { text, title: `Avg ${text} per copy`, colorClass };
+}
+
+function getGuideEffectiveMaxLevel(drop) {
+  if (drop && typeof drop.maxLevel === "number" && drop.maxLevel > 0) {
+    return { maxLevel: Math.floor(drop.maxLevel), isKnown: true };
+  }
+  const rawCurrMax =
+    drop && drop.currmax != null
+      ? Number(drop.currmax)
+      : drop && drop.currMax != null
+        ? Number(drop.currMax)
+        : NaN;
+  if (Number.isFinite(rawCurrMax) && rawCurrMax > 0) {
+    return { maxLevel: Math.floor(rawCurrMax), isKnown: false };
+  }
+  return { maxLevel: Infinity, isKnown: false };
+}
+
+function computeBoostValueAtLevel(tuple, level) {
+  if (!tuple || level <= 0)
+    return { value: 0, mult: 1, capped: false, text: "—" };
+  const op = tuple[1];
+  const per = Number(tuple[2]) || 0;
+  const cap = tuple.length >= 4 && tuple[3] != null ? Number(tuple[3]) : null;
+  let v = level * per;
+  const capped = cap !== null && v >= cap;
+  if (capped) v = cap;
+  if (op === "x") {
+    const mult = 1 + v;
+    return {
+      value: v,
+      mult,
+      capped,
+      text: `x${formatShortNumber(mult)}`,
+    };
+  }
+  return {
+    value: v,
+    mult: 1 + v,
+    capped,
+    text: `+${formatShortNumber(v)}`,
+  };
+}
+
+function getBoostCapLevel(tuple, effectiveMax) {
+  const per = Number(tuple && tuple[2]) || 0;
+  const cap =
+    tuple && tuple.length >= 4 && tuple[3] != null ? Number(tuple[3]) : null;
+  if (cap !== null && per > 0) {
+    const capLvl = Math.max(1, Math.ceil(cap / per));
+    return isFinite(effectiveMax) ? Math.min(capLvl, effectiveMax) : capLvl;
+  }
+  return effectiveMax;
+}
+
+function evaluateGuideRune(
+  realm,
+  packName,
+  packObj,
+  drop,
+  selectedStats,
+  horizonSec,
+) {
+  const prof = getProfileStatsForPack(packName);
+  const info = computeRuneChance(drop, prof.luck, packObj, prof.bulk);
+  const etaSeconds = prof.runesPerSec.gt(0)
+    ? info.expectedRolls.div(prof.runesPerSec)
+    : new BigNumber(Infinity);
+  const dropsPerSec =
+    prof.bulk && prof.bulk.gt(0) && info.hitsPerRoll
+      ? info.hitsPerRoll
+          .times(info.copiesPerSuccess)
+          .times(prof.runesPerSec)
+          .div(prof.bulk)
+      : info.expectedRolls.gt(0)
+        ? prof.runesPerSec.div(info.expectedRolls).times(info.copiesPerSuccess)
+        : new BigNumber(0);
+
+  const copiesInWindow = dropsPerSec.times(horizonSec);
+  const maxInfo = getGuideEffectiveMaxLevel(drop);
+  const maxLvl = maxInfo.maxLevel;
+  const rawReachable = getRuneLevelFromCopies(drop, copiesInWindow);
+  const reachableLevel = isFinite(maxLvl)
+    ? Math.min(rawReachable, maxLvl)
+    : rawReachable;
+
+  const packBoosts =
+    (RUNE_GUIDE_META.boosts && RUNE_GUIDE_META.boosts[packName]) || {};
+  const allBoosts = packBoosts[drop.name] || [];
+  const relevantBoosts =
+    selectedStats.length > 0
+      ? allBoosts.filter((b) => selectedStats.includes(b[0]))
+      : allBoosts;
+
+  // Highest level needed to max the selected stat(s) (or rune max if no stats selected)
+  let statTargetMaxLvl = maxLvl;
+  if (selectedStats.length > 0 && relevantBoosts.length > 0) {
+    statTargetMaxLvl = Math.max(
+      ...relevantBoosts.map((b) => getBoostCapLevel(b, maxLvl)),
+    );
+  }
+  const copiesForStatMax = isFinite(statTargetMaxLvl)
+    ? getCopiesForRuneLevel(drop, statTargetMaxLvl)
+    : new BigNumber(Infinity);
+  const timeToStatMaxSec =
+    dropsPerSec.gt(0) && copiesForStatMax.isFinite()
+      ? copiesForStatMax.div(dropsPerSec)
+      : new BigNumber(Infinity);
+
+  // If max level is unknown ("???") and the stat has no finite cap, it's NOT insta-maxable
+  const isInstantMax =
+    isFinite(statTargetMaxLvl) && timeToStatMaxSec.lt(GUIDE_MIN_MAX_SECONDS);
+  const isMaxableInWindow =
+    isFinite(statTargetMaxLvl) &&
+    reachableLevel >= statTargetMaxLvl &&
+    timeToStatMaxSec.lte(horizonSec);
+  const isFarmable = reachableLevel >= 1;
+
+  const displayLvl = isFarmable ? reachableLevel : 1;
+  const statDetails = relevantBoosts.map((b) => {
+    const statDef = GUIDE_STAT_BY_KEY[b[0]] || {
+      key: b[0],
+      label: b[0],
+      icon: null,
+    };
+    const capLevel = getBoostCapLevel(b, maxLvl);
+    const atReach = computeBoostValueAtLevel(b, displayLvl);
+    const atMax = isFinite(capLevel)
+      ? computeBoostValueAtLevel(b, capLevel)
+      : computeBoostValueAtLevel(b, Math.max(displayLvl, 100));
+    return {
+      statKey: b[0],
+      label: statDef.label,
+      icon: statDef.icon,
+      atReach,
+      atMax,
+      capLevel,
+    };
+  });
+
+  const pm = (RUNE_GUIDE_META.packs && RUNE_GUIDE_META.packs[packName]) || {
+    prestige: 1,
+    isEvent: false,
+    order: 999,
+  };
+
+  return {
+    realm,
+    packName,
+    drop,
+    pinKey: makeRunePinKey(realm, packName, drop.name),
+    prestige: pm.prestige,
+    isEvent: Boolean(pm.isEvent),
+    packOrder: pm.order,
+    rpsCategory: prof.rpsCategory,
+    etaSeconds,
+    dropsPerSec,
+    etaBadge: formatGuideEtaOrRate(etaSeconds, dropsPerSec),
+    reachableLevel,
+    maxLvl,
+    maxKnown: maxInfo.isKnown,
+    statTargetMaxLvl,
+    timeToStatMaxSec,
+    isInstantMax,
+    isMaxableInWindow,
+    isFarmable,
+    statDetails,
+  };
+}
+
+function setRunePoolPage(page) {
+  state.runePoolPage = page === "guide" ? "guide" : "pool";
+  const isGuide = state.runePoolPage === "guide";
+
+  const poolBtn = document.getElementById("runePoolTabBtn");
+  const guideBtn = document.getElementById("farmGuideTabBtn");
+  const poolPanel = document.getElementById("runePoolTabPanel");
+  const guidePanel = document.getElementById("farmGuideTabPanel");
+  const subtitle = document.getElementById("runePoolPackSubtitle");
+  const poolNote = document.getElementById("runePoolHeaderNote");
+  const rpsSummary = document.getElementById("farmGuideRpsSummary");
+
+  if (poolBtn) {
+    poolBtn.classList.toggle("rune-box-tab-active", !isGuide);
+    poolBtn.setAttribute("aria-selected", String(!isGuide));
+  }
+  if (guideBtn) {
+    guideBtn.classList.toggle("rune-box-tab-active", isGuide);
+    guideBtn.setAttribute("aria-selected", String(isGuide));
+  }
+  if (poolPanel) poolPanel.classList.toggle("hidden", isGuide);
+  if (guidePanel) guidePanel.classList.toggle("hidden", !isGuide);
+  if (subtitle) subtitle.classList.toggle("hidden", isGuide);
+  if (poolNote) poolNote.classList.toggle("hidden", isGuide);
+  if (rpsSummary) rpsSummary.classList.toggle("hidden", !isGuide);
+
+  if (isGuide) {
+    renderPinnedRunes();
+    renderFarmGuide();
+  }
+  saveSettings();
+}
+
+function jumpToRunePack(realm, packName) {
+  if (
+    typeof RUNE_DATABASE === "undefined" ||
+    !RUNE_DATABASE[realm] ||
+    !RUNE_DATABASE[realm].packs[packName]
+  )
+    return;
+  syncCurrentInputsToRpsProfile();
+  state.realm = realm;
+  state.pack = packName;
+  const realmSel = document.getElementById("realmSelect");
+  const packSel = document.getElementById("runePackSelect");
+  if (realmSel) realmSel.value = realm;
+  populatePackDropdown();
+  if (packSel) packSel.value = packName;
+  applyRpsProfileForCurrentPack();
+  setRunePoolPage("pool");
+  resetSession();
+}
+
+function renderPinnedRunes() {
+  const listEl = document.getElementById("pinnedRunesList");
+  const countEl = document.getElementById("pinnedRunesCount");
+  const badgeEl = document.getElementById("farmGuidePinBadge");
+  const clearBtn = document.getElementById("clearPinnedRunesBtn");
+  if (!listEl) return;
+
+  if (
+    Array.isArray(state.pinnedRunes) &&
+    state.pinnedRunes.length > MAX_PINNED_RUNES
+  ) {
+    state.pinnedRunes = state.pinnedRunes.slice(0, MAX_PINNED_RUNES);
+  }
+  const keys = Array.isArray(state.pinnedRunes) ? state.pinnedRunes : [];
+  const validItems = [];
+
+  keys.forEach((pinKey) => {
+    const parsed = parseRunePinKey(pinKey);
+    if (!parsed) return;
+    const packObj =
+      RUNE_DATABASE[parsed.realm] &&
+      RUNE_DATABASE[parsed.realm].packs[parsed.pack];
+    if (!packObj) return;
+    const drop = packObj.drops.find((d) => d.name === parsed.dropName);
+    if (!drop) return;
+    const prof = getProfileStatsForPack(parsed.pack);
+    const info = computeRuneChance(drop, prof.luck, packObj, prof.bulk);
+    const etaSeconds = prof.runesPerSec.gt(0)
+      ? info.expectedRolls.div(prof.runesPerSec)
+      : new BigNumber(Infinity);
+    const dropsPerSec =
+      prof.bulk && prof.bulk.gt(0) && info.hitsPerRoll
+        ? info.hitsPerRoll
+            .times(info.copiesPerSuccess)
+            .times(prof.runesPerSec)
+            .div(prof.bulk)
+        : info.expectedRolls.gt(0)
+          ? prof.runesPerSec
+              .div(info.expectedRolls)
+              .times(info.copiesPerSuccess)
+          : new BigNumber(0);
+    validItems.push({
+      pinKey,
+      realm: parsed.realm,
+      packName: parsed.pack,
+      drop,
+      etaSeconds,
+      dropsPerSec,
+      rpsCategory: prof.rpsCategory,
+      etaBadge: formatGuideEtaOrRate(etaSeconds, dropsPerSec),
+    });
+  });
+
+  // Sort by easiest to get: smallest etaSeconds first, tie-break by highest dropsPerSec
+  validItems.sort((a, b) => {
+    const cmpEta = a.etaSeconds.cmp(b.etaSeconds);
+    if (cmpEta !== 0) return cmpEta;
+    return b.dropsPerSec.cmp(a.dropsPerSec);
+  });
+
+  if (countEl) countEl.textContent = `${validItems.length}/${MAX_PINNED_RUNES}`;
+  if (badgeEl) {
+    badgeEl.textContent = String(validItems.length);
+    badgeEl.classList.toggle("hidden", validItems.length === 0);
+  }
+  if (clearBtn) clearBtn.classList.toggle("hidden", validItems.length === 0);
+
+  if (validItems.length === 0) {
+    listEl.innerHTML = `<div class="px-3 py-2.5 text-[11px] text-[#6b7280] text-center">No pinned runes yet (max ${MAX_PINNED_RUNES}). Hover any rune in Rune Pool or Farm Guide and click the pin icon to track it here.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = validItems
+    .map((item) => {
+      const packBadge = `<button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(item.realm)}" data-jump-pack="${escapeHtmlAttr(item.packName)}" title="Open ${escapeHtmlAttr(item.packName)} in Rune Pool">${escapeHtmlText(item.packName)}</button>`;
+      return `
+        <div class="farm-guide-row flex items-center justify-between gap-2 px-3 py-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            ${renderPinButtonHtml(item.pinKey)}
+            <span class="font-bold text-sm truncate" style="${getRuneColorStyle(item.drop)}">${escapeHtmlText(item.drop.name)}</span>
+            ${packBadge}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-mono text-xs font-semibold tabular-nums ${item.etaBadge.colorClass}" title="${escapeHtmlAttr(item.etaBadge.title)}">${item.etaBadge.text}</span>
+          </div>
+        </div>`;
+    })
+    .join("");
+}
+
+function renderGuideStatPills() {
+  const coreEl = document.getElementById("guideCoreStatPills");
+  const eventEl = document.getElementById("guideEventStatPills");
+  const clearStatsBtn = document.getElementById("guideClearStatsBtn");
+  const toggleEvBtn = document.getElementById("guideToggleEventStatsBtn");
+  if (!coreEl || !eventEl) return;
+
+  const selected = Array.isArray(state.guideStats) ? state.guideStats : [];
+  const makePill = (s) => {
+    const active = selected.includes(s.key);
+    const iconSrc =
+      s.icon && GUIDE_STAT_ICONS[s.icon] ? GUIDE_STAT_ICONS[s.icon] : "";
+    const iconImg = iconSrc
+      ? `<img src="${iconSrc}" alt="" class="guide-stat-icon" />`
+      : "";
+    const gradStyle = getGuideStatGradientStyle(s.key);
+    return `<button type="button" class="guide-stat-pill${active ? " is-selected" : ""}" data-guide-stat="${s.key}" aria-pressed="${active ? "true" : "false"}">${iconImg}<span class="guide-stat-grad-text" style="${gradStyle}">${s.label}</span></button>`;
+  };
+
+  coreEl.innerHTML = GUIDE_CORE_STATS.map(makePill).join("");
+  eventEl.innerHTML = GUIDE_EVENT_STATS.map(makePill).join("");
+
+  const hasEventSelected = selected.some((k) =>
+    GUIDE_EVENT_STATS.some((e) => e.key === k),
+  );
+  const showEv = Boolean(state.guideShowEventStats || hasEventSelected);
+  eventEl.classList.toggle("hidden", !showEv);
+  if (toggleEvBtn) {
+    toggleEvBtn.textContent = showEv ? "− Event Stats" : "+ Event Stats";
+  }
+  if (clearStatsBtn) {
+    clearStatsBtn.classList.toggle("hidden", selected.length === 0);
+  }
+}
+
+function renderFarmGuide() {
+  renderGuideStatPills();
+  const listEl = document.getElementById("farmGuideList");
+  const scopeEl = document.getElementById("guideScopeLabel");
+  const orderEl = document.getElementById("farmGuideOrderLabel");
+  const countEl = document.getElementById("farmGuideResultCount");
+  const rpsSummaryEl = document.getElementById("farmGuideRpsSummary");
+  const clearPrestBtn = document.getElementById("guidePrestigeClearBtn");
+  const pagEl = document.getElementById("farmGuidePagination");
+  const pageInfoEl = document.getElementById("farmGuidePageInfo");
+  const prevBtn = document.getElementById("farmGuidePrevBtn");
+  const nextBtn = document.getElementById("farmGuideNextBtn");
+  if (!listEl || typeof RUNE_DATABASE === "undefined") return;
+
+  syncCurrentInputsToRpsProfile();
+
+  const rawPrest = String(state.guidePrestige || "").trim();
+  const hasPrestige = rawPrest !== "" && Number.isFinite(Number(rawPrest));
+  const prestigeVal = hasPrestige
+    ? Math.max(0, Math.min(31, Math.floor(Number(rawPrest))))
+    : null;
+  if (clearPrestBtn) clearPrestBtn.classList.toggle("hidden", !hasPrestige);
+
+  const selectedStats = Array.isArray(state.guideStats) ? state.guideStats : [];
+  const hasEventStatSelected = selectedStats.some(
+    (k) => GUIDE_STAT_BY_KEY[k] && GUIDE_STAT_BY_KEY[k].isEvent,
+  );
+  const hasPrismStatSelected = selectedStats.some(
+    (k) => GUIDE_STAT_BY_KEY[k] && GUIDE_STAT_BY_KEY[k].rpsCat === "Prism RPS",
+  );
+  const horizonSec = [60, 600, 3600].includes(Number(state.guideHorizonSec))
+    ? Number(state.guideHorizonSec)
+    : 600;
+  const horizonLabel =
+    horizonSec === 60 ? "1m" : horizonSec === 3600 ? "1h" : "10m";
+
+  document.querySelectorAll(".guide-horizon-btn").forEach((btn) => {
+    btn.classList.toggle(
+      "guide-horizon-active",
+      Number(btn.dataset.horizon) === horizonSec,
+    );
+  });
+
+  if (rpsSummaryEl) {
+    let summaryCat = "Normal RPS";
+    if (hasEventStatSelected) {
+      const firstEv = selectedStats.find(
+        (k) => GUIDE_STAT_BY_KEY[k] && GUIDE_STAT_BY_KEY[k].rpsCat,
+      );
+      summaryCat =
+        (firstEv && GUIDE_STAT_BY_KEY[firstEv].rpsCat) || "Normal RPS";
+    } else if (hasPrismStatSelected) {
+      summaryCat = "Prism RPS";
+    }
+    const p = state.rpsProfiles[summaryCat] || {
+      bulk: "1",
+      luck: "1",
+      speed: "0.05",
+    };
+    const bulkBN = BigNumber.max(1, parseBigGameNumber(p.bulk, 1));
+    const spd = Math.max(MIN_SPEED_SECONDS, parseFloat(p.speed) || 0.05);
+    const rpsBN = bulkBN.div(spd);
+    rpsSummaryEl.textContent = `${summaryCat}: ${formatGameNumber(rpsBN)}/s · Luck ${p.luck || "1"}x`;
+  }
+
+  // Build candidate pack list:
+  // - Empty prestige: ALL non-event packs (so non-maxable rare runes like Infinite Skill / The Absolute Best are included too!)
+  //   plus event packs when an event stat is selected.
+  // - Set prestige: all non-event packs with prestige <= prestigeVal (+ event packs if an event stat is selected).
+  const candidatePacks = [];
+  for (const [realm, rdata] of Object.entries(RUNE_DATABASE)) {
+    for (const [packName, packObj] of Object.entries(rdata.packs || {})) {
+      const pm = (RUNE_GUIDE_META.packs && RUNE_GUIDE_META.packs[packName]) || {
+        prestige: 1,
+        isEvent: realm === "Events",
+        order: 999,
+      };
+      if (pm.isEvent) {
+        if (hasEventStatSelected) {
+          candidatePacks.push({ realm, packName, packObj, pm });
+        }
+        continue;
+      }
+      if (hasPrestige) {
+        if (pm.prestige <= prestigeVal) {
+          candidatePacks.push({ realm, packName, packObj, pm });
+        }
+      } else {
+        candidatePacks.push({ realm, packName, packObj, pm });
+      }
+    }
+  }
+
+  // Evaluate candidate runes & filter out any rune maxable in < 3 seconds
+  let results = [];
+  let hiddenFastCount = 0;
+  candidatePacks.forEach(({ realm, packName, packObj }) => {
+    (packObj.drops || []).forEach((drop) => {
+      const ev = evaluateGuideRune(
+        realm,
+        packName,
+        packObj,
+        drop,
+        selectedStats,
+        horizonSec,
+      );
+      if (selectedStats.length > 0 && ev.statDetails.length === 0) return;
+      if (ev.isInstantMax) {
+        hiddenFastCount += 1;
+        return;
+      }
+      results.push(ev);
+    });
+  });
+
+  // Always sort by Easiest to Get (ascending etaSeconds, tie-break by highest dropsPerSec)
+  results.sort((a, b) => {
+    const cmpEta = a.etaSeconds.cmp(b.etaSeconds);
+    if (cmpEta !== 0) return cmpEta;
+    const cmpDps = b.dropsPerSec.cmp(a.dropsPerSec);
+    if (cmpDps !== 0) return cmpDps;
+    return b.prestige - a.prestige;
+  });
+
+  const scopeText = hasPrestige
+    ? `Prestige ≤ ${prestigeVal} (${candidatePacks.length} packs)${hasEventStatSelected ? " + Events" : ""} · hiding ${hiddenFastCount} maxed &lt;3s`
+    : `All Non-Event (${candidatePacks.length} packs)${hasEventStatSelected ? " + Events" : ""} · hiding ${hiddenFastCount} maxed &lt;3s`;
+  const orderTitle =
+    selectedStats.length > 0
+      ? `Sorted by Easiest to Get (Smart RPS · ${horizonLabel})`
+      : `Sorted by Easiest to Get (hiding &lt;3s max)`;
+
+  if (scopeEl) scopeEl.innerHTML = scopeText;
+  if (orderEl) orderEl.innerHTML = orderTitle;
+  if (countEl)
+    countEl.textContent = `${results.length} rune${results.length === 1 ? "" : "s"}`;
+
+  if (results.length === 0) {
+    listEl.innerHTML = `<div class="px-3 py-6 text-xs text-[#6b7280] text-center">No matching runes found (all matching runes are already maxable in &lt;3s at your current RPS).</div>`;
+    if (pagEl) pagEl.classList.add("hidden");
+    return;
+  }
+
+  // Paginate: show 9 runes at a time
+  const totalPages = Math.max(1, Math.ceil(results.length / GUIDE_PAGE_SIZE));
+  if (guideCurrentPage > totalPages) guideCurrentPage = totalPages;
+  if (guideCurrentPage < 1) guideCurrentPage = 1;
+  const startIdx = (guideCurrentPage - 1) * GUIDE_PAGE_SIZE;
+  const pageItems = results.slice(startIdx, startIdx + GUIDE_PAGE_SIZE);
+
+  if (pagEl) {
+    pagEl.classList.toggle("hidden", totalPages <= 1);
+    if (pageInfoEl)
+      pageInfoEl.textContent = `Page ${guideCurrentPage} / ${totalPages}`;
+    if (prevBtn) prevBtn.disabled = guideCurrentPage <= 1;
+    if (nextBtn) nextBtn.disabled = guideCurrentPage >= totalPages;
+  }
+
+  const htmlRows = pageItems.map((ev, i) => {
+    const rank = startIdx + i + 1;
+    const rankBadge = `<span class="w-6 text-center font-mono text-[11px] font-bold ${rank <= 3 ? "text-amber-400" : "text-[#6b7280]"} shrink-0">#${rank}</span>`;
+
+    // Smart RPS reachability pill
+    let statusPill = "";
+    if (ev.isMaxableInWindow) {
+      const tMax = ev.timeToStatMaxSec.lt(0.5)
+        ? "Instant"
+        : formatEta(ev.timeToStatMaxSec);
+      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 whitespace-nowrap" title="Reaches effective max Lv. ${ev.statTargetMaxLvl} in ${tMax}">Maxes in ${tMax}</span>`;
+    } else if (ev.isFarmable) {
+      const maxStr = isFinite(ev.maxLvl)
+        ? formatGameNumber(ev.maxLvl, 0)
+        : "???";
+      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/35 whitespace-nowrap" title="Not maxable yet at current RPS — estimated Lv. ${ev.reachableLevel} in ${horizonLabel}">Lv. ${formatGameNumber(ev.reachableLevel, 0)}/${maxStr} in ${horizonLabel}</span>`;
+    } else {
+      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-red-500/10 text-red-300/90 border border-red-500/30 whitespace-nowrap" title="Less than 1 expected copy in ${horizonLabel} at current RPS">Too rare for RPS</span>`;
+    }
+
+    // Stat boost pills colored by their official stat gradient
+    const displayStats = ev.statDetails.slice(0, 3);
+    const boostHtml =
+      displayStats.length > 0
+        ? displayStats
+            .map((sd) => {
+              const shownBoost = ev.isFarmable
+                ? sd.atReach.text
+                : sd.atMax.text;
+              const subTip =
+                ev.isFarmable &&
+                isFinite(sd.capLevel) &&
+                ev.reachableLevel < sd.capLevel
+                  ? ` (Max ${sd.atMax.text})`
+                  : "";
+              const gradStyle = getGuideStatGradientStyle(sd.statKey);
+              return `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] border border-[#282b33]" title="${sd.label}: ${shownBoost}${subTip}"><span class="guide-stat-grad-text" style="${gradStyle}">${shownBoost} ${sd.label}</span></span>`;
+            })
+            .join("")
+        : `<span class="text-[10px] text-[#6b7280] font-mono">Other stats</span>`;
+
+    const prestTag = ev.isEvent ? "Event" : `P${ev.prestige}`;
+
+    return `
+      <div class="farm-guide-row${!ev.isFarmable ? " is-unreachable" : ""} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2">
+        <div class="flex items-start sm:items-center gap-1.5 min-w-0">
+          ${rankBadge}
+          ${renderPinButtonHtml(ev.pinKey)}
+          <div class="min-w-0 flex flex-col gap-0.5">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span class="font-bold text-sm truncate" style="${getRuneColorStyle(ev.drop)}">${escapeHtmlText(ev.drop.name)}</span>
+              <button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(ev.realm)}" data-jump-pack="${escapeHtmlAttr(ev.packName)}" title="Open ${escapeHtmlAttr(ev.packName)} in Rune Pool">${escapeHtmlText(ev.packName)} · ${prestTag}</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">${boostHtml}</div>
+          </div>
+        </div>
+        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-7 sm:pl-0">
+          ${statusPill}
+          <span class="font-mono text-xs font-semibold tabular-nums min-w-[62px] text-right ${ev.etaBadge.colorClass}" title="${escapeHtmlAttr(ev.etaBadge.title)}">${ev.etaBadge.text}</span>
+        </div>
+      </div>`;
+  });
+
+  listEl.innerHTML = htmlRows.join("");
+}
+
+function initFarmGuideControls() {
+  const poolBtn = document.getElementById("runePoolTabBtn");
+  const guideBtn = document.getElementById("farmGuideTabBtn");
+  if (poolBtn) poolBtn.addEventListener("click", () => setRunePoolPage("pool"));
+  if (guideBtn)
+    guideBtn.addEventListener("click", () => setRunePoolPage("guide"));
+
+  const prestInput = document.getElementById("guidePrestigeInput");
+  if (prestInput) {
+    prestInput.value = state.guidePrestige || "";
+    prestInput.addEventListener("input", () => {
+      state.guidePrestige = prestInput.value.trim();
+      guideCurrentPage = 1;
+      renderFarmGuide();
+      saveSettings();
+    });
+  }
+
+  const prestClearBtn = document.getElementById("guidePrestigeClearBtn");
+  if (prestClearBtn) {
+    prestClearBtn.addEventListener("click", () => {
+      state.guidePrestige = "";
+      if (prestInput) prestInput.value = "";
+      guideCurrentPage = 1;
+      renderFarmGuide();
+      saveSettings();
+    });
+  }
+
+  const horizonGroup = document.getElementById("guideHorizonGroup");
+  if (horizonGroup) {
+    horizonGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest(".guide-horizon-btn[data-horizon]");
+      if (!btn) return;
+      const sec = Number(btn.dataset.horizon);
+      if ([60, 600, 3600].includes(sec)) {
+        state.guideHorizonSec = sec;
+        guideCurrentPage = 1;
+        renderFarmGuide();
+        saveSettings();
+      }
+    });
+  }
+
+  const toggleEvBtn = document.getElementById("guideToggleEventStatsBtn");
+  if (toggleEvBtn) {
+    toggleEvBtn.addEventListener("click", () => {
+      state.guideShowEventStats = !state.guideShowEventStats;
+      renderGuideStatPills();
+      saveSettings();
+    });
+  }
+
+  const clearStatsBtn = document.getElementById("guideClearStatsBtn");
+  if (clearStatsBtn) {
+    clearStatsBtn.addEventListener("click", () => {
+      state.guideStats = [];
+      guideCurrentPage = 1;
+      renderFarmGuide();
+      saveSettings();
+    });
+  }
+
+  const clearPinnedBtn = document.getElementById("clearPinnedRunesBtn");
+  if (clearPinnedBtn) {
+    clearPinnedBtn.addEventListener("click", () => {
+      state.pinnedRunes = [];
+      renderAll();
+    });
+  }
+
+  const prevBtn = document.getElementById("farmGuidePrevBtn");
+  const nextBtn = document.getElementById("farmGuideNextBtn");
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      if (guideCurrentPage > 1) {
+        guideCurrentPage -= 1;
+        renderFarmGuide();
+      }
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      guideCurrentPage += 1;
+      renderFarmGuide();
+    });
+  }
+
+  // Delegated stat pill clicks
+  ["guideCoreStatPills", "guideEventStatPills"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("click", (e) => {
+      const btn = e.target.closest(".guide-stat-pill[data-guide-stat]");
+      if (!btn) return;
+      const statKey = btn.dataset.guideStat;
+      if (!Array.isArray(state.guideStats)) state.guideStats = [];
+      const idx = state.guideStats.indexOf(statKey);
+      if (idx >= 0) state.guideStats.splice(idx, 1);
+      else state.guideStats.push(statKey);
+      guideCurrentPage = 1;
+      renderFarmGuide();
+      saveSettings();
+    });
+  });
+
+  // Delegated pin/unpin & pack-jump clicks across Rune Pool, Pinned Runes, and Farm Guide
+  ["combinedRunesList", "pinnedRunesList", "farmGuideList"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("click", (e) => {
+      const pinBtn = e.target.closest(".rune-pin-btn[data-pin-key]");
+      if (pinBtn) {
+        e.stopPropagation();
+        toggleRunePin(pinBtn.dataset.pinKey);
+        return;
+      }
+      const jumpBtn = e.target.closest(".guide-pack-jump[data-jump-pack]");
+      if (jumpBtn) {
+        e.stopPropagation();
+        jumpToRunePack(jumpBtn.dataset.jumpRealm, jumpBtn.dataset.jumpPack);
+      }
+    });
+  });
+
+  setRunePoolPage(state.runePoolPage || "pool");
+}
