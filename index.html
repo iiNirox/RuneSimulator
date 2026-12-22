@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index v7170</title>
+    <title>Index v7163</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -1074,8 +1074,37 @@
                   </div>
                 </div>
                 <div
+                  id="pinnedRunesTableHeaders"
+                  class="hidden grid px-2.5 py-1.5 text-[11px] font-medium text-[#9ca3af] gap-2 items-center border-b border-[#282b33] bg-[#14161a] text-center"
+                  style="
+                    grid-template-columns:
+                      minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.25fr)
+                      minmax(0, 1.05fr) minmax(0, 1.1fr);
+                  "
+                >
+                  <div class="text-center">Rune</div>
+                  <div class="text-center">Base Chance</div>
+                  <div class="text-center">Current Chance</div>
+                  <div
+                    class="flex items-center justify-center gap-1.5 text-center"
+                  >
+                    <span>ETA</span>
+                    <button
+                      id="pinnedEtaModeToggleBtn"
+                      type="button"
+                      title="Toggle between single expected ETA and Lucky / Median / Unlucky percentiles"
+                      class="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#101114] hover:bg-[#252830] text-[#d1d5db] border border-[#323640] transition cursor-pointer select-none"
+                    >
+                      <span id="pinnedEtaModeBtnText">Math</span>
+                    </button>
+                  </div>
+                  <div class="text-center" title="Expected drops per second">
+                    Drops/s
+                  </div>
+                </div>
+                <div
                   id="pinnedRunesList"
-                  class="divide-y divide-[#22252c] text-xs"
+                  class="divide-y divide-[#22252c] bg-[#14161a] text-center"
                 ></div>
               </div>
 
@@ -2748,7 +2777,7 @@
           <span
             id="footerVersionLabel"
             class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] text-[11px] font-mono text-[#d1d5db] select-none"
-            >v7.17.0</span
+            >v7.16.3</span
           >
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"

@@ -1196,7 +1196,7 @@ function populatePackDropdown() {
   renderPackPills();
 }
 
-function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
+function renderRuneRow(drop, luck, runesPerSec, packObj, bulk, opts = null) {
   const info = computeRuneChance(drop, luck, packObj, bulk);
   const isNoob = info.isNoobinial;
 
@@ -1316,8 +1316,9 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk) {
     <div class="rune-pool-row grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : ""}" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
         <div class="inline-flex items-center justify-center gap-1 max-w-full min-w-0">
-          ${renderPinButtonHtml(makeRunePinKey(state.realm, state.pack, drop.name))}
+          ${renderPinButtonHtml(makeRunePinKey(opts && opts.realm ? opts.realm : state.realm, opts && opts.packName ? opts.packName : state.pack, drop.name))}
           <span class="rune-name-text text-base font-bold truncate min-w-0 text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${!isNoob && maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
+          ${opts && opts.showPackBadge ? `<button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(opts.realm)}" data-jump-pack="${escapeHtmlAttr(opts.packName)}" title="Open ${escapeHtmlAttr(opts.packName)} in Rune Pool">${escapeHtmlText(opts.packName)}</button>` : ""}
         </div>
         ${maxLvlHtml}
       </div>
@@ -3254,7 +3255,7 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // =========================================================================
-// 8. SMART RUNE FARM GUIDE & PINNED RUNES (v7.17.0)
+// 8. SMART RUNE FARM GUIDE & PINNED RUNES (v7.16.3)
 // =========================================================================
 const RUNE_GUIDE_META = {
   packs: {
@@ -3336,1520 +3337,712 @@ const RUNE_GUIDE_META = {
     Gift: { realm: "Events", prestige: 0, isEvent: true, order: 1008 },
     Gears: { realm: "Events", prestige: 0, isEvent: true, order: 1009 },
   },
-  boosts: {
+  tags: {
     Basic: {
-      Rookie: [["Oof", "x", 0.2]],
-      Learner: [["RuneLuck", "x", 0.05, 0.5]],
-      Trained: [
-        ["Oof", "x", 0.5],
-        ["RuneBulk", "+", 1, 5],
-      ],
-      Skilled: [
-        ["Oof", "x", 2.5],
-        ["RuneLuck", "x", 0.075, 0.75],
-      ],
-      Expert: [
-        ["Oof", "x", 5],
-        ["RuneBulk", "x", 0.1, 2],
-      ],
-      Master: [
-        ["Oof", "x", 15],
-        ["RuneBulk", "+", 1, 10],
-      ],
-      Grandmaster: [
-        ["Oof", "x", 50],
-        ["RuneBulk", "x", 1, 3],
-      ],
-      Celestial: [
-        ["Oof", "x", 750],
-        ["RuneBulk", "x", 5, 20],
-        ["RuneLuck", "x", 1, 3],
-      ],
-      Immortal: [
-        ["Oof", "x", 2500],
-        ["RuneBulk", "x", 1.5, 30],
-        ["RuneLuck", "x", 0.25, 5],
-      ],
-      Shadow: [
-        ["Oof", "x", 100],
-        ["Prism", "x", 0.05, 0.25],
-        ["RuneBulk", "x", 10, 50],
-      ],
-      Phantom: [
-        ["Oof", "x", 1000],
-        ["Prism", "x", 0.05, 0.35],
-        ["RuneLuck", "x", 0.4, 2],
-        ["RuneBulk", "x", 100, 500],
-      ],
-      Atomic: [
-        ["Oof", "x", 1000],
-        ["Prism", "x", 0.05, 0.25],
-        ["TierLuck", "x", 10, 50],
-        ["TierBulk", "x", 5, 25],
-      ],
-      "Chronos Core": [
-        ["Prism", "x", 0.05, 0.15],
-        ["RuneBulk", "x", 20, 40],
-        ["TierBulk", "x", 20, 60],
-      ],
+      Rookie: ["Oof"],
+      Learner: ["RuneLuck"],
+      Trained: ["Oof", "RuneBulk"],
+      Skilled: ["Oof", "RuneLuck"],
+      Expert: ["Oof", "RuneBulk"],
+      Master: ["Oof", "RuneBulk"],
+      Grandmaster: ["Oof", "RuneBulk"],
+      Celestial: ["Oof", "RuneBulk", "RuneLuck"],
+      Immortal: ["Oof", "RuneBulk", "RuneLuck"],
+      Shadow: ["Oof", "Prism", "RuneBulk"],
+      Phantom: ["Oof", "Prism", "RuneLuck", "RuneBulk"],
+      Atomic: ["Oof", "Prism", "TierLuck", "TierBulk"],
+      "Chronos Core": ["Prism", "RuneBulk", "TierBulk"],
     },
     Super: {
-      Initiate: [["Oof", "x", 1]],
-      Adept: [["RuneBulk", "x", 0.125, 1.5]],
-      Veteran: [
-        ["Oof", "x", 8.5],
-        ["RuneLuck", "x", 0.083, 1.5],
-      ],
-      Champion: [["Oof", "x", 15]],
-      Ascended: [
-        ["RuneLuck", "x", 0.15, 2],
-        ["RuneBulk", "+", 1, 3],
-      ],
-      Transcendent: [
-        ["Oof", "x", 30],
-        ["RuneLuck", "x", 0.3, 2],
-        ["RuneBulk", "x", 0.5, 5],
-      ],
-      Universal: [
-        ["Oof", "x", 12],
-        ["RuneLuck", "x", 0.5, 3.5],
-        ["RuneBulk", "x", 1, 7.5],
-        ["TierLuck", "x", 5, 50],
-      ],
-      Omnipotent: [
-        ["RuneLuck", "x", 0.5, 6],
-        ["RuneBulk", "x", 1.5, 15],
-      ],
-      Eclipse: [
-        ["Oof", "x", 100],
-        ["Prism", "x", 0.05, 0.25],
-        ["RuneBulk", "x", 25, 100],
-      ],
-      Void: [
-        ["Oof", "x", 1000],
-        ["Prism", "x", 0.05, 0.35],
-        ["RuneLuck", "x", 0.4, 2],
-        ["RuneBulk", "x", 62.5, 1000],
-      ],
-      Primordial: [
-        ["Oof", "x", 1000],
-        ["TierLuck", "x", 2],
-        ["TierBulk", "x", 0.5],
-      ],
-      "Oblivion Sigil": [
-        ["Oof", "x", 100000],
-        ["TierLuck", "x", 20],
-        ["Prism", "x", 0.01],
-        ["TierBulk", "x", 15],
-      ],
+      Initiate: ["Oof"],
+      Adept: ["RuneBulk"],
+      Veteran: ["Oof", "RuneLuck"],
+      Champion: ["Oof"],
+      Ascended: ["RuneLuck", "RuneBulk"],
+      Transcendent: ["Oof", "RuneLuck", "RuneBulk"],
+      Universal: ["Oof", "RuneLuck", "RuneBulk", "TierLuck"],
+      Omnipotent: ["RuneLuck", "RuneBulk"],
+      Eclipse: ["Oof", "Prism", "RuneBulk"],
+      Void: ["Oof", "Prism", "RuneLuck", "RuneBulk"],
+      Primordial: ["Oof", "TierLuck", "TierBulk"],
+      "Oblivion Sigil": ["Oof", "TierLuck", "Prism", "TierBulk"],
     },
     Advanced: {
-      Little: [["Oof", "x", 2]],
-      Standard: [["Oof", "x", 5]],
-      Superior: [["Oof", "x", 10]],
-      Prime: [["RuneLuck", "x", 0.15, 1.5]],
-      Apex: [
-        ["Oof", "x", 20],
-        ["RuneBulk", "x", 1, 3],
-        ["RuneLuck", "x", 0.25, 2],
-      ],
-      Ethereal: [
-        ["Oof", "x", 27.5],
-        ["RuneLuck", "x", 0.5, 3],
-      ],
-      Divine: [
-        ["Oof", "x", 35],
-        ["RuneBulk", "x", 2, 6],
-        ["RuneLuck", "x", 1, 4],
-      ],
-      Infinite: [
-        ["Oof", "x", 50],
-        ["RuneBulk", "x", 2, 10],
-        ["RuneLuck", "x", 2, 5],
-      ],
-      Abyss: [
-        ["Oof", "x", 100],
-        ["Prism", "x", 0.05, 0.25],
-        ["RuneLuck", "x", 0.4, 2],
-        ["RuneBulk", "x", 12.5, 200],
-      ],
-      Enigma: [
-        ["Oof", "x", 1000],
-        ["Prism", "x", 0.05, 0.35],
-        ["RuneBulk", "x", 125, 2500],
-      ],
-      "Seraphim\u2019s Tear": [
-        ["Oof", "x", 10000],
-        ["TierLuck", "x", 3],
-        ["TierBulk", "x", 2],
-      ],
-      Aetherion: [
-        ["Oof", "x", 10000],
-        ["Prism", "x", 0.05, 0.15],
-        ["TierBulk", "x", 25],
-        ["TierLuck", "x", 15],
-      ],
+      Little: ["Oof"],
+      Standard: ["Oof"],
+      Superior: ["Oof"],
+      Prime: ["RuneLuck"],
+      Apex: ["Oof", "RuneBulk", "RuneLuck"],
+      Ethereal: ["Oof", "RuneLuck"],
+      Divine: ["Oof", "RuneBulk", "RuneLuck"],
+      Infinite: ["Oof", "RuneBulk", "RuneLuck"],
+      Abyss: ["Oof", "Prism", "RuneLuck", "RuneBulk"],
+      Enigma: ["Oof", "Prism", "RuneBulk"],
+      "Seraphim’s Tear": ["Oof", "TierLuck", "TierBulk"],
+      Aetherion: ["Oof", "Prism", "TierBulk", "TierLuck"],
     },
     "Cosmic Prism": {
-      Lucent: [["Oof", "x", 50]],
-      Chroma: [
-        ["Oof", "x", 115],
-        ["TierBulk", "x", 1, 15],
-        ["RuneBulk", "x", 0.1, 10],
-      ],
-      Fractal: [["PrismRuneBulk", "+", 0.75, 100]],
-      Refraction: [
-        ["Oof", "x", 400],
-        ["TierLuck", "x", 0.25, 10],
-        ["RuneBulk", "x", 0.5, 10],
-      ],
-      Tessellation: [
-        ["PrismRuneBulk", "+", 1, 220],
-        ["Oof", "x", 600],
-        ["RuneBulk", "x", 0.65, 10],
-      ],
-      Hyperlight: [
-        ["Oof", "x", 2000],
-        ["TierBulk", "x", 0.5, 10],
-        ["RuneBulk", "x", 0.75, 10],
-      ],
-      "Prism God": [
-        ["PrismRuneBulk", "+", 2, 400],
-        ["Oof", "x", 5000],
-        ["RuneBulk", "x", 0.125, 1.5],
-      ],
-      Voidglass: [
-        ["PrismRuneBulk", "+", 5, 750],
-        ["Oof", "x", 10000],
-        ["TierBulk", "x", 0.75, 20],
-      ],
-      Godshard: [
-        ["PrismRuneBulk", "+", 156.25, 1250],
-        ["Oof", "x", 100000],
-      ],
-      "Ultimate Shard": [
-        ["Prism", "x", 0.05, 0.5],
-        ["Oof", "x", 1000000],
-        ["RuneBulk", "x", 1.025, 1.25],
-        ["TierLuck", "x", 10, 50],
-      ],
+      Lucent: ["Oof"],
+      Chroma: ["Oof", "TierBulk", "RuneBulk"],
+      Fractal: ["PrismRuneBulk"],
+      Refraction: ["Oof", "TierLuck", "RuneBulk"],
+      Tessellation: ["PrismRuneBulk", "Oof", "RuneBulk"],
+      Hyperlight: ["Oof", "TierBulk", "RuneBulk"],
+      "Prism God": ["PrismRuneBulk", "Oof", "RuneBulk"],
+      Voidglass: ["PrismRuneBulk", "Oof", "TierBulk"],
+      Godshard: ["PrismRuneBulk", "Oof"],
+      "Ultimate Shard": ["Prism", "Oof", "RuneBulk", "TierLuck"],
     },
     Hacker: {
-      Script: [["Oof", "x", 2]],
-      Protocol: [["Oof", "x", 5]],
-      Expliot: [["Oof", "x", 10]],
-      Root: [
-        ["Oof", "x", 25],
-        ["RuneBulk", "x", 0.05, 0.5],
-      ],
-      Rootkit: [
-        ["Oof", "x", 500],
-        ["RuneLuck", "x", 0.05, 1],
-        ["RuneBulk", "x", 0.05, 1],
-      ],
-      Masterkey: [
-        ["Oof", "x", 2000],
-        ["RuneBulk", "x", 0.08, 1.5],
-        ["RuneLuck", "x", 0.08, 1.5],
-      ],
-      Stuxnet: [
-        ["Oof", "x", 20000],
-        ["TierBulk", "x", 7],
-        ["TierLuck", "x", 5],
-        ["Prism", "x", 0.025, 0.25],
-      ],
-      Glitched: [["RuneLuck", "x", 0.01, 0.25]],
-      Firewall: [["RuneLuck", "x", 0.005, 0.3]],
-      "Connor Hacked it": [
-        ["Oof", "x", 1e-8],
-        ["RuneLuck", "x", 1e-5, 1.25],
-      ],
-      "Anti-Cheat": [
-        ["RuneLuck", "x", 0.01, 0.25],
-        ["Prism", "x", 0.002, 0.05],
-        ["RuneBulk", "x", 0.002, 0.25],
-      ],
+      Script: ["Oof"],
+      Protocol: ["Oof"],
+      Expliot: ["Oof"],
+      Root: ["Oof", "RuneBulk"],
+      Rootkit: ["Oof", "RuneLuck", "RuneBulk"],
+      Masterkey: ["Oof", "RuneBulk", "RuneLuck"],
+      Stuxnet: ["Oof", "TierBulk", "TierLuck", "Prism"],
+      Glitched: ["RuneLuck"],
+      Firewall: ["RuneLuck"],
+      "Connor Hacked it": ["Oof", "RuneLuck"],
+      "Anti-Cheat": ["RuneLuck", "Prism", "RuneBulk"],
       "Unstoppable Virus": [
-        ["Oof", "x", 0.5],
-        ["TierLuck", "x", 0.25],
-        ["Prism", "x", 0.01, 0.3],
-        ["RuneBulk", "x", 0.05, 1.25],
-        ["PrismRuneBulk", "x", 0.05, 0.75],
-        ["PrismRuneLuck", "x", 0.5],
+        "Oof",
+        "TierLuck",
+        "Prism",
+        "RuneBulk",
+        "PrismRuneBulk",
+        "PrismRuneLuck",
       ],
     },
     "Pro Hacker": {
-      Ceasar: [["RuneLuck", "x", 0.025, 0.1]],
-      Affine: [["RuneLuck", "x", 0.03, 0.15]],
-      Hill: [
-        ["RuneLuck", "x", 0.04, 0.2],
-        ["TierLuck", "x", 0.02],
-      ],
-      "Brute Force": [
-        ["RuneBulk", "x", 0.08, 0.4],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["TierBulk", "x", 0.05, 0.5],
-        ["TierLuck", "x", 0.25],
-        ["Prism", "x", 0.01, 0.05],
-      ],
-      "DDOS Attack": [
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["RuneLuck", "x", 0.07, 0.35],
-        ["TierBulk", "x", 0.1, 1],
-        ["TierLuck", "x", 0.5],
-        ["Prism", "x", 0.01, 0.1],
-      ],
+      Ceasar: ["RuneLuck"],
+      Affine: ["RuneLuck"],
+      Hill: ["RuneLuck", "TierLuck"],
+      "Brute Force": ["RuneBulk", "RuneLuck", "TierBulk", "TierLuck", "Prism"],
+      "DDOS Attack": ["RuneBulk", "RuneLuck", "TierBulk", "TierLuck", "Prism"],
       "SQL Injection": [
-        ["RuneBulk", "x", 0.150001, 0.75],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["TierBulk", "x", 0.2, 2],
-        ["TierLuck", "x", 1],
-        ["Prism", "x", 0.01, 0.15],
+        "RuneBulk",
+        "RuneLuck",
+        "TierBulk",
+        "TierLuck",
+        "Prism",
       ],
       "Unstoppable Hacker": [
-        ["RuneBulk", "x", 0.25, 0.75],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["TierBulk", "x", 0.25, 2.5],
-        ["TierLuck", "x", 1.5],
-        ["Prism", "x", 0.015, 0.15],
+        "RuneBulk",
+        "RuneLuck",
+        "TierBulk",
+        "TierLuck",
+        "Prism",
       ],
     },
     Awakend: {
-      Potential: [
-        ["Oof", "x", 1, 50],
-        ["TierLuck", "x", 0.05],
-      ],
-      Limitless: [["Oof", "x", 1, 325]],
-      Incomparable: [["Oof", "x", 2, 690]],
-      Unfathomable: [["Oof", "x", 3, 1500]],
-      Unmatched: [["Oof", "x", 4, 2750]],
-      Unbelievable: [["Oof", "x", 5, 4500]],
-      Untouchable: [["Oof", "x", 7.5, 7500]],
-      Unstoppable: [["Oof", "x", 7.5, 15000]],
-      Unrivaled: [["Oof", "x", 10, 12500]],
-      Unconquerable: [
-        ["Oof", "x", 20, 2500],
-        ["RuneBulk", "x", 0.01, 0.05],
-        ["TierLuck", "x", 0.25, 2000],
-      ],
-      Unforgettable: [
-        ["Oof", "x", 25, 1500],
-        ["TierLuck", "x", 1, 10000],
-        ["TierBulk", "x", 0.01, 2],
-        ["RuneBulk", "x", 0.0125, 0.25],
-        ["RuneLuck", "x", 0.0125, 0.25],
-      ],
+      Potential: ["Oof", "TierLuck"],
+      Limitless: ["Oof"],
+      Incomparable: ["Oof"],
+      Unfathomable: ["Oof"],
+      Unmatched: ["Oof"],
+      Unbelievable: ["Oof"],
+      Untouchable: ["Oof"],
+      Unstoppable: ["Oof"],
+      Unrivaled: ["Oof"],
+      Unconquerable: ["Oof", "RuneBulk", "TierLuck"],
+      Unforgettable: ["Oof", "TierLuck", "TierBulk", "RuneBulk", "RuneLuck"],
       Otherworldly: [
-        ["Oof", "x", 100, 1000],
-        ["TierLuck", "x", 5, 10000],
-        ["TierBulk", "x", 0.125, 2.5],
-        ["RuneBulk", "x", 0.0175, 0.35],
-        ["RuneLuck", "x", 0.0175, 0.35],
-        ["PrismRuneBulk", "x", 0.025, 0.25],
+        "Oof",
+        "TierLuck",
+        "TierBulk",
+        "RuneBulk",
+        "RuneLuck",
+        "PrismRuneBulk",
       ],
-      "Cosmic Origin": [
-        ["Oof", "x", 25, 100],
-        ["TierLuck", "x", 0.2, 100],
-        ["TierBulk", "x", 0.1, 0.5],
-        ["RuneBulk", "x", 0.25, 0.5],
-        ["RuneLuck", "x", 0.1, 0.5],
-      ],
+      "Cosmic Origin": ["Oof", "TierLuck", "TierBulk", "RuneBulk", "RuneLuck"],
     },
     Snowy: {
-      Snow: [["Oof", "x", 2]],
-      Frost: [["Oof", "x", 5]],
-      Ice: [
-        ["Oof", "x", 7.5],
-        ["RuneLuck", "x", 0.05, 1],
-      ],
-      Glacier: [
-        ["Oof", "x", 10],
-        ["RuneBulk", "x", 0.1, 1],
-        ["RuneLuck", "x", 0.05, 0.75],
-      ],
-      Blizzard: [["RuneBulk", "x", 0.1, 1]],
-      Tundra: [["Oof", "x", 12.5]],
-      Arctic: [
-        ["Oof", "x", 3],
-        ["RuneLuck", "x", 1, 2],
-      ],
-      Permafrost: [
-        ["Oof", "x", 15],
-        ["RuneLuck", "x", 0.25, 4],
-      ],
-      Whiteout: [
-        ["Oof", "x", 50],
-        ["RuneBulk", "x", 0.25, 4],
-      ],
-      Icebound: [
-        ["Oof", "x", 75],
-        ["TierLuck", "x", 10],
-      ],
-      Everfrost: [
-        ["Oof", "x", 100],
-        ["Prism", "x", 0.1, 0.5],
-        ["RuneBulk", "x", 0.325, 4],
-      ],
+      Snow: ["Oof"],
+      Frost: ["Oof"],
+      Ice: ["Oof", "RuneLuck"],
+      Glacier: ["Oof", "RuneBulk", "RuneLuck"],
+      Blizzard: ["RuneBulk"],
+      Tundra: ["Oof"],
+      Arctic: ["Oof", "RuneLuck"],
+      Permafrost: ["Oof", "RuneLuck"],
+      Whiteout: ["Oof", "RuneBulk"],
+      Icebound: ["Oof", "TierLuck"],
+      Everfrost: ["Oof", "Prism", "RuneBulk"],
     },
     Deepcore: {
-      Dust: [["Oof", "x", 2]],
-      Pebble: [["Oof", "x", 2]],
-      Echo: [
-        ["Oof", "x", 4],
-        ["RuneLuck", "x", 0.025, 1],
-      ],
-      Stalagmite: [["Oof", "x", 4]],
-      Cavern: [
-        ["Oof", "x", 7.5],
-        ["RuneLuck", "x", 0.025, 1],
-      ],
-      Crystalborn: [["RuneLuck", "x", 0.05, 1.25]],
-      Earthshaker: [["RuneBulk", "x", 0.067, 5]],
-      Golemheart: [
-        ["Oof", "x", 10000],
-        ["RuneLuck", "x", 0.1, 5],
-      ],
-      "Stone Titan": [
-        ["Oof", "x", 50],
-        ["TierBulk", "x", 3],
-      ],
-      "Cave Guardian": [
-        ["Oof", "x", 250, 2500],
-        ["TierLuck", "x", 2],
-      ],
-      "Deep Spirit": [
-        ["Prism", "x", 0.02, 0.2],
-        ["TierBulk", "x", 1.5],
-        ["TierLuck", "x", 2.5],
-      ],
+      Dust: ["Oof"],
+      Pebble: ["Oof"],
+      Echo: ["Oof", "RuneLuck"],
+      Stalagmite: ["Oof"],
+      Cavern: ["Oof", "RuneLuck"],
+      Crystalborn: ["RuneLuck"],
+      Earthshaker: ["RuneBulk"],
+      Golemheart: ["Oof", "RuneLuck"],
+      "Stone Titan": ["Oof", "TierBulk"],
+      "Cave Guardian": ["Oof", "TierLuck"],
+      "Deep Spirit": ["Prism", "TierBulk", "TierLuck"],
     },
     Shard: {
-      "Air Shard": [["Oof", "x", 0.04]],
-      "Water Shard": [["Oof", "x", 0.03]],
-      "Earth Shard": [["Oof", "x", 0.05]],
-      "Fire Shard": [["Oof", "x", 0.07]],
-      "Ice Shard": [
-        ["Oof", "x", 0.09],
-        ["RuneLuck", "x", 0.1, 0.5],
-      ],
-      "Poison Shard": [["Oof", "x", 0.09]],
-      "Metal Shard": [
-        ["Oof", "x", 0.1],
-        ["RuneLuck", "x", 0.125, 0.5],
-      ],
-      "Light Shard": [["Oof", "x", 0.15]],
-      "Shadow Shard": [
-        ["Oof", "x", 0.2],
-        ["RuneLuck", "x", 0.1],
-      ],
-      "Galactic Shard": [
-        ["Prism", "x", 0.01, 0.05],
-        ["Oof", "x", 1, 50],
-      ],
-      "Elemental Shard": [
-        ["TierLuck", "x", 0.05],
-        ["RuneBulk", "x", 0.1, 1],
-      ],
-      "Dragon Shard": [
-        ["TierLuck", "x", 0.5, 10],
-        ["Oof", "x", 12.5, 250],
-        ["RuneBulk", "x", 0.15, 0.75],
-      ],
+      "Air Shard": ["Oof"],
+      "Water Shard": ["Oof"],
+      "Earth Shard": ["Oof"],
+      "Fire Shard": ["Oof"],
+      "Ice Shard": ["Oof", "RuneLuck"],
+      "Poison Shard": ["Oof"],
+      "Metal Shard": ["Oof", "RuneLuck"],
+      "Light Shard": ["Oof"],
+      "Shadow Shard": ["Oof", "RuneLuck"],
+      "Galactic Shard": ["Prism", "Oof"],
+      "Elemental Shard": ["TierLuck", "RuneBulk"],
+      "Dragon Shard": ["TierLuck", "Oof", "RuneBulk"],
     },
     Winter: {
-      Icey: [["Oof", "x", 0.25]],
-      Snowflake: [["Oof", "x", 0.5]],
-      Cold: [["Oof", "x", 0.75]],
-      Freezing: [["Oof", "x", 1]],
-      Frozen: [["Oof", "x", 1.25]],
-      "The North": [["Oof", "x", 1.5]],
-      Snowman: [["Oof", "x", 1.75]],
-      "Ice Age": [["Oof", "x", 2]],
-      "Frozen Water": [["Oof", "x", 2.5]],
-      "Winter Wonder": [
-        ["Oof", "x", 3],
-        ["TierBulk", "x", 0.02],
-        ["RuneBulk", "x", 0.01, 0.16],
-        ["RuneLuck", "x", 0.01, 0.16],
-      ],
-      Frostwave: [
-        ["TierLuck", "x", 0.25],
-        ["RuneLuck", "x", 0.04, 0.4],
-        ["RuneBulk", "x", 0.1, 0.5],
-      ],
-      "Absolute Zero": [
-        ["TierLuck", "x", 0.3],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["RuneBulk", "x", 0.15, 0.6],
-      ],
+      Icey: ["Oof"],
+      Snowflake: ["Oof"],
+      Cold: ["Oof"],
+      Freezing: ["Oof"],
+      Frozen: ["Oof"],
+      "The North": ["Oof"],
+      Snowman: ["Oof"],
+      "Ice Age": ["Oof"],
+      "Frozen Water": ["Oof"],
+      "Winter Wonder": ["Oof", "TierBulk", "RuneBulk", "RuneLuck"],
+      Frostwave: ["TierLuck", "RuneLuck", "RuneBulk"],
+      "Absolute Zero": ["TierLuck", "RuneLuck", "RuneBulk"],
     },
     "Lumber Jack": {
-      Tree: [["Oof", "x", 0.1]],
-      Sap: [["Oof", "x", 0.2]],
-      Log: [["Oof", "x", 0.3]],
-      Timber: [["Oof", "x", 0.4]],
-      Stick: [["Oof", "x", 0.5]],
-      "Hard Wood": [["Oof", "x", 0.6]],
-      Forest: [["Oof", "x", 0.7]],
-      Woodland: [["Oof", "x", 0.8]],
-      Stump: [
-        ["Oof", "x", 0.9],
-        ["TierBulk", "x", 0.01],
-        ["RuneBulk", "x", 0.01, 0.1],
-      ],
-      Deepwood: [
-        ["Oof", "x", 1],
-        ["TierBulk", "x", 0.015],
-        ["RuneBulk", "x", 0.01, 0.1],
-      ],
-      "Legends of the Woods": [
-        ["TierLuck", "x", 0.5],
-        ["RuneLuck", "x", 0.05, 0.45],
-        ["RuneBulk", "x", 0.15, 0.75],
-      ],
-      "Ashes of a God": [
-        ["TierLuck", "x", 0.75],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["RuneBulk", "x", 0.2, 0.8],
-      ],
+      Tree: ["Oof"],
+      Sap: ["Oof"],
+      Log: ["Oof"],
+      Timber: ["Oof"],
+      Stick: ["Oof"],
+      "Hard Wood": ["Oof"],
+      Forest: ["Oof"],
+      Woodland: ["Oof"],
+      Stump: ["Oof", "TierBulk", "RuneBulk"],
+      Deepwood: ["Oof", "TierBulk", "RuneBulk"],
+      "Legends of the Woods": ["TierLuck", "RuneLuck", "RuneBulk"],
+      "Ashes of a God": ["TierLuck", "RuneLuck", "RuneBulk"],
     },
     Dunes: {
-      Marrow: [["Oof", "x", 2.5]],
-      Skull: [["Oof", "x", 5]],
-      Dune: [
-        ["RuneLuck", "x", 0.15, 2.5],
-        ["Oof", "x", 7],
-      ],
-      Oasis: [["Oof", "x", 10]],
-      Mirage: [
-        ["Oof", "x", 15],
-        ["TierLuck", "x", 0.15],
-      ],
-      Sunspire: [
-        ["Oof", "x", 17.5],
-        ["RuneLuck", "x", 0.175, 1],
-      ],
-      "Eternal Sand": [["Oof", "x", 0.15]],
-      Sphinx: [
-        ["Oof", "x", 10],
-        ["TierLuck", "x", 0.05, 5],
-      ],
-      "Ancient Fragment": [
-        ["RuneBulk", "x", 0.25, 1.5],
-        ["Oof", "x", 15, 375],
-        ["TierLuck", "x", 0.25],
-      ],
-      Anubis: [
-        ["Oof", "x", 250, 5000],
-        ["TierLuck", "x", 0.5],
-      ],
+      Marrow: ["Oof"],
+      Skull: ["Oof"],
+      Dune: ["RuneLuck", "Oof"],
+      Oasis: ["Oof"],
+      Mirage: ["Oof", "TierLuck"],
+      Sunspire: ["Oof", "RuneLuck"],
+      "Eternal Sand": ["Oof"],
+      Sphinx: ["Oof", "TierLuck"],
+      "Ancient Fragment": ["RuneBulk", "Oof", "TierLuck"],
+      Anubis: ["Oof", "TierLuck"],
     },
     Sunfire: {
-      Ashen: [["Oof", "x", 0.2]],
-      Parched: [["Oof", "x", 1]],
-      Cactus: [
-        ["Oof", "x", 0.6],
-        ["RuneLuck", "x", 0.05, 0.5],
-      ],
-      Scorch: [
-        ["Oof", "x", 0.75],
-        ["TierBulk", "x", 0.5, 99],
-      ],
-      Spark: [["Oof", "x", 1.25]],
-      Flare: [["Oof", "x", 1.5]],
-      "Desert Jewel": [
-        ["Oof", "x", 2],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["TierLuck", "x", 0.1, 5],
-      ],
-      "Solar Titan": [
-        ["Oof", "x", 4],
-        ["TierBulk", "x", 0.05, 5],
-        ["TierLuck", "x", 0.15, 15],
-        ["RuneLuck", "x", 0.02, 2],
-      ],
-      "Immortal Sun": [
-        ["Oof", "x", 100],
-        ["RuneBulk", "x", 0.02, 0.5],
-        ["RuneLuck", "x", 0.02, 2.5],
-      ],
-      Pharaoh: [
-        ["Oof", "x", 2500, 75000],
-        ["RuneBulk", "x", 0.25, 3],
-        ["Prism", "x", 0.01, 0.5],
-      ],
-      Horus: [
-        ["Oof", "x", 250000, 4000000],
-        ["RuneBulk", "x", 0.2, 3],
-        ["RuneLuck", "x", 0.2, 1],
-        ["TierLuck", "x", 0.5],
-      ],
-      "Secrets Of Egypt": [
-        ["RuneBulk", "x", 0.1, 1],
-        ["Oof", "x", 40, 600],
-        ["TierLuck", "x", 0.2],
-        ["TierBulk", "x", 0.1],
-      ],
+      Ashen: ["Oof"],
+      Parched: ["Oof"],
+      Cactus: ["Oof", "RuneLuck"],
+      Scorch: ["Oof", "TierBulk"],
+      Spark: ["Oof"],
+      Flare: ["Oof"],
+      "Desert Jewel": ["Oof", "RuneBulk", "TierLuck"],
+      "Solar Titan": ["Oof", "TierBulk", "TierLuck", "RuneLuck"],
+      "Immortal Sun": ["Oof", "RuneBulk", "RuneLuck"],
+      Pharaoh: ["Oof", "RuneBulk", "Prism"],
+      Horus: ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
+      "Secrets Of Egypt": ["RuneBulk", "Oof", "TierLuck", "TierBulk"],
     },
     "Sunstorm Prism": {
-      Cinderfall: [["Oof", "x", 0.01]],
-      Shadowflare: [
-        ["PrismRuneLuck", "x", 0.2, 10],
-        ["PrismRuneBulk", "+", 5, 1000],
-      ],
-      Dawnshard: [["PrismRuneBulk", "x", 0.1, 4]],
-      Lumina: [["PrismRuneLuck", "x", 0.05, 10]],
-      Pyrestone: [
-        ["PrismRuneLuck", "x", 0.25, 9],
-        ["Oof", "x", 0.02],
-      ],
-      Helios: [
-        ["PrismRuneLuck", "x", 0.4, 20],
-        ["PrismRuneBulk", "+", 10, 1500],
-      ],
-      Starforge: [
-        ["PrismRuneLuck", "x", 0.3, 75],
-        ["PrismRuneBulk", "+", 20, 2000],
-      ],
-      Celestia: [
-        ["PrismRuneBulk", "x", 0.2, 4],
-        ["TierLuck", "x", 0.05],
-        ["FootballRuneBulk", "x", 0.02, 0.5],
-        ["Oof", "x", 0.05],
-      ],
+      Cinderfall: ["Oof"],
+      Shadowflare: ["PrismRuneLuck", "PrismRuneBulk"],
+      Dawnshard: ["PrismRuneBulk"],
+      Lumina: ["PrismRuneLuck"],
+      Pyrestone: ["PrismRuneLuck", "Oof"],
+      Helios: ["PrismRuneLuck", "PrismRuneBulk"],
+      Starforge: ["PrismRuneLuck", "PrismRuneBulk"],
+      Celestia: ["PrismRuneBulk", "TierLuck", "FootballRuneBulk", "Oof"],
       Eternis: [
-        ["PrismRuneBulk", "+", 100, 3000],
-        ["Oof", "x", 1.5, 45],
-        ["Prism", "x", 0.005, 0.1],
-        ["RuneBulk", "x", 0.05, 1.5],
-        ["FootballRuneBulk", "x", 0.1, 2.5],
+        "PrismRuneBulk",
+        "Oof",
+        "Prism",
+        "RuneBulk",
+        "FootballRuneBulk",
       ],
       Omnira: [
-        ["PrismRuneBulk", "x", 0.2, 3],
-        ["PrismRuneLuck", "x", 0.5],
-        ["Prism", "x", 0.01, 0.25],
-        ["Oof", "x", 10, 70],
-        ["RuneBulk", "x", 0.05, 0.25],
-        ["TierLuck", "x", 2],
+        "PrismRuneBulk",
+        "PrismRuneLuck",
+        "Prism",
+        "Oof",
+        "RuneBulk",
+        "TierLuck",
       ],
     },
     "Mini Noobinial": {
-      "Mini Noob": [
-        ["RuneBulk", "x", 0.1, 0.1],
-        ["Oof", "x", 5, 90],
-      ],
-      Noob: [
-        ["TierLuck", "x", 0.25, 1],
-        ["RuneBulk", "x", 0.25, 0.25],
-        ["Oof", "x", 0.25, 15],
-      ],
-      "Big Noob": [["Oof", "x", 0.02, 200]],
-      "Huge Noob": [["Oof", "x", 0.05, 300]],
-      "Giant Noob": [
-        ["Oof", "x", 0.05, 250],
-        ["TierLuck", "x", 0.01, 35],
-      ],
-      "Colossal Noob": [
-        ["Oof", "x", 0.05, 175],
-        ["TierLuck", "x", 0.1, 200],
-        ["RuneBulk", "x", 0.05, 1],
-        ["RuneLuck", "x", 0.125, 6.5],
-      ],
-      "Biggest Noob of all time": [
-        ["Oof", "x", 0.1, 75],
-        ["TierLuck", "x", 0.25, 250],
-        ["RuneBulk", "x", 0.075, 1.5],
-        ["RuneLuck", "x", 0.5, 7.5],
-      ],
+      "Mini Noob": ["RuneBulk", "Oof"],
+      Noob: ["TierLuck", "RuneBulk", "Oof"],
+      "Big Noob": ["Oof"],
+      "Huge Noob": ["Oof"],
+      "Giant Noob": ["Oof", "TierLuck"],
+      "Colossal Noob": ["Oof", "TierLuck", "RuneBulk", "RuneLuck"],
+      "Biggest Noob of all time": ["Oof", "TierLuck", "RuneBulk", "RuneLuck"],
       "The Ultimate Noob": [
-        ["Oof", "x", 10, 50],
-        ["TierBulk", "x", 0.01, 1],
-        ["TierLuck", "x", 0.01],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["Prism", "x", 0.01, 0.05],
+        "Oof",
+        "TierBulk",
+        "TierLuck",
+        "RuneBulk",
+        "RuneLuck",
+        "Prism",
       ],
       "The Worst": [
-        ["RuneBulk", "x", 0.025, 0.25],
-        ["RuneLuck", "x", 0.025, 0.35],
-        ["Oof", "x", 0.5, 5],
-        ["TierBulk", "x", 0.02, 2],
-        ["TierLuck", "x", 0.05],
-        ["Prism", "x", 0.01, 0.05],
+        "RuneBulk",
+        "RuneLuck",
+        "Oof",
+        "TierBulk",
+        "TierLuck",
+        "Prism",
       ],
     },
     Starlight: {
-      Moonlight: [["Oof", "x", 0.45]],
-      Sunlight: [["Oof", "x", 0.25]],
-      Invasion: [
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["Oof", "x", 0.2],
-      ],
-      Alien: [["Oof", "x", 0.2]],
-      Universe: [["Oof", "x", 0.4]],
-      Gravity: [
-        ["Oof", "x", 0.25],
-        ["RuneLuck", "x", 0.05, 0.35],
-      ],
-      Dimensional: [
-        ["Oof", "x", 0.15],
-        ["TierLuck", "x", 0.1, 4.5],
-      ],
-      Meteor: [
-        ["Oof", "x", 0.15],
-        ["TierBulk", "x", 0.1, 1.5],
-        ["RuneLuck", "x", 0.25, 2],
-      ],
-      Nebula: [
-        ["TierLuck", "x", 0.3, 6],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["RuneLuck", "x", 0.15, 0.75],
-        ["Oof", "x", 0.1],
-      ],
-      Supernova: [
-        ["Oof", "x", 3],
-        ["RuneBulk", "x", 0.01, 0.5],
-        ["Prism", "x", 0.01, 0.05],
-        ["TierLuck", "x", 0.05],
-      ],
-      "Galactic Chaos": [
-        ["Prism", "x", 0.01, 0.1],
-        ["Oof", "x", 5],
-        ["RuneBulk", "x", 0.25, 2],
-        ["RuneLuck", "x", 0.02, 1],
-        ["TierLuck", "x", 0.1],
-      ],
-      "Chaotic Destruction": [
-        ["Oof", "x", 10],
-        ["RuneBulk", "x", 0.1, 1],
-        ["RuneLuck", "x", 0.25, 24],
-        ["TierLuck", "x", 0.3, 30],
-      ],
+      Moonlight: ["Oof"],
+      Sunlight: ["Oof"],
+      Invasion: ["RuneLuck", "Oof"],
+      Alien: ["Oof"],
+      Universe: ["Oof"],
+      Gravity: ["Oof", "RuneLuck"],
+      Dimensional: ["Oof", "TierLuck"],
+      Meteor: ["Oof", "TierBulk", "RuneLuck"],
+      Nebula: ["TierLuck", "RuneBulk", "RuneLuck", "Oof"],
+      Supernova: ["Oof", "RuneBulk", "Prism", "TierLuck"],
+      "Galactic Chaos": ["Prism", "Oof", "RuneBulk", "RuneLuck", "TierLuck"],
+      "Chaotic Destruction": ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
     },
     Cosma: {
-      Asteroid: [["Oof", "x", 0.01]],
-      Comet: [
-        ["RuneLuck", "x", 0.3, 1.5],
-        ["Oof", "x", 0.02],
-      ],
-      Satellite: [["Oof", "x", 0.03]],
-      Orbit: [
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["Prism", "x", 0.01, 0.05],
-        ["Oof", "x", 0.04],
-      ],
-      Cluster: [["Oof", "x", 0.05]],
-      Quasar: [
-        ["TierLuck", "x", 0.2, 5],
-        ["RuneBulk", "x", 0.15, 0.75],
-        ["Oof", "x", 0.06],
-      ],
-      Pulsar: [
-        ["RuneBulk", "x", 0.05, 0.5],
-        ["RuneLuck", "x", 0.12, 0.6],
-        ["Oof", "x", 0.07],
-      ],
-      "Black Hole": [
-        ["RuneBulk", "x", 0.01],
-        ["TierLuck", "x", 0.25, 3],
-        ["Oof", "x", 0.08],
-      ],
-      Magnetar: [
-        ["Oof", "x", 10],
-        ["RuneLuck", "x", 0.1],
-        ["TierLuck", "x", 0.2],
-      ],
-      "Event Horizon": [
-        ["RuneBulk", "x", 0.5, 3],
-        ["Prism", "x", 0.01, 0.25],
-        ["Oof", "x", 20],
-        ["TierLuck", "x", 0.3],
-        ["TierBulk", "x", 0.2, 40],
-      ],
-      "Elemental Creation": [
-        ["RuneBulk", "x", 0.2, 2],
-        ["Oof", "x", 25],
-        ["TierLuck", "x", 0.7, 35],
-        ["TierBulk", "x", 0.3, 15],
-      ],
+      Asteroid: ["Oof"],
+      Comet: ["RuneLuck", "Oof"],
+      Satellite: ["Oof"],
+      Orbit: ["RuneLuck", "Prism", "Oof"],
+      Cluster: ["Oof"],
+      Quasar: ["TierLuck", "RuneBulk", "Oof"],
+      Pulsar: ["RuneBulk", "RuneLuck", "Oof"],
+      "Black Hole": ["RuneBulk", "TierLuck", "Oof"],
+      Magnetar: ["Oof", "RuneLuck", "TierLuck"],
+      "Event Horizon": ["RuneBulk", "Prism", "Oof", "TierLuck", "TierBulk"],
+      "Elemental Creation": ["RuneBulk", "Oof", "TierLuck", "TierBulk"],
     },
     Light: {
-      "Divine Light": [["Oof", "x", 0.03]],
-      Daylight: [["Oof", "x", 0.04]],
-      Protected: [["Oof", "x", 0.06]],
-      "Angelic Goodness": [
-        ["Oof", "x", 0.1],
-        ["TierLuck", "x", 0.1],
-        ["RuneLuck", "x", 0.05, 0.5],
-      ],
-      "Absolute Divinity": [
-        ["Oof", "x", 4, 200],
-        ["TierLuck", "x", 0.35],
-        ["RuneBulk", "x", 0.05, 0.25],
-        ["RuneLuck", "x", 0.5, 6.5],
-      ],
-      "Light Genesis": [
-        ["Oof", "x", 6, 300],
-        ["Prism", "x", 0.01, 0.2],
-        ["TierLuck", "x", 0.5],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["RuneLuck", "x", 0.25, 2.75],
-      ],
+      "Divine Light": ["Oof"],
+      Daylight: ["Oof"],
+      Protected: ["Oof"],
+      "Angelic Goodness": ["Oof", "TierLuck", "RuneLuck"],
+      "Absolute Divinity": ["Oof", "TierLuck", "RuneBulk", "RuneLuck"],
+      "Light Genesis": ["Oof", "Prism", "TierLuck", "RuneBulk", "RuneLuck"],
       "Ultimate Light": [
-        ["Oof", "x", 0.4, 50],
-        ["Prism", "x", 0.01, 0.1],
-        ["TierLuck", "x", 0.625, 62.5],
-        ["TierBulk", "x", 0.1, 12.5],
-        ["RuneBulk", "x", 0.05, 0.2],
-        ["RuneLuck", "x", 0.2, 4],
+        "Oof",
+        "Prism",
+        "TierLuck",
+        "TierBulk",
+        "RuneBulk",
+        "RuneLuck",
       ],
     },
     Dark: {
-      Black: [["Oof", "x", 0.03]],
-      Midnight: [["Oof", "x", 0.05]],
-      "Dark Elemental": [["Oof", "x", 0.08]],
-      Destruction: [["Oof", "x", 0.1]],
-      "Demonic Evil": [
-        ["Oof", "x", 0.2],
-        ["RuneBulk", "x", 0.01, 0.1],
-        ["TierLuck", "x", 0.2],
-      ],
+      Black: ["Oof"],
+      Midnight: ["Oof"],
+      "Dark Elemental": ["Oof"],
+      Destruction: ["Oof"],
+      "Demonic Evil": ["Oof", "RuneBulk", "TierLuck"],
       "Absolute Darkness": [
-        ["Oof", "x", 20, 1000],
-        ["TierLuck", "x", 1],
-        ["TierBulk", "x", 0.25],
-        ["RuneBulk", "x", 0.2, 1],
-        ["RuneLuck", "x", 0.5, 6.5],
+        "Oof",
+        "TierLuck",
+        "TierBulk",
+        "RuneBulk",
+        "RuneLuck",
       ],
       "Dark Genesis": [
-        ["Oof", "x", 50, 1875],
-        ["Prism", "x", 0.02, 0.2],
-        ["TierLuck", "x", 0.75],
-        ["TierBulk", "x", 0.15],
-        ["RuneBulk", "x", 0.375, 1.5],
-        ["RuneLuck", "x", 0.75, 9],
+        "Oof",
+        "Prism",
+        "TierLuck",
+        "TierBulk",
+        "RuneBulk",
+        "RuneLuck",
       ],
       "Ultimate Darkness": [
-        ["Oof", "x", 2, 200],
-        ["Prism", "x", 0.01, 0.15],
-        ["TierLuck", "x", 2.5, 200],
-        ["TierBulk", "x", 0.2, 20],
-        ["RuneBulk", "x", 0.08, 0.4],
-        ["RuneLuck", "x", 0.25, 9],
+        "Oof",
+        "Prism",
+        "TierLuck",
+        "TierBulk",
+        "RuneBulk",
+        "RuneLuck",
       ],
     },
     Underwater: {
-      "Tidal Wave": [
-        ["Oof", "x", 10],
-        ["RuneLuck", "x", 0.25, 4],
-        ["RuneBulk", "x", 1.8, 9],
-        ["Prism", "x", 0.002, 0.02],
-      ],
-      Tsunami: [
-        ["Oof", "x", 25],
-        ["RuneBulk", "x", 0.4, 4],
-        ["Prism", "x", 0.004, 0.04],
-      ],
-      "Infinite Flood": [
-        ["Oof", "x", 25, 5000],
-        ["TierLuck", "x", 2.5, 450],
-        ["TierBulk", "x", 0.05, 2.5],
-        ["RuneBulk", "x", 0.05, 0.35],
-        ["Prism", "x", 0.025, 0.25],
-      ],
+      "Tidal Wave": ["Oof", "RuneLuck", "RuneBulk", "Prism"],
+      Tsunami: ["Oof", "RuneBulk", "Prism"],
+      "Infinite Flood": ["Oof", "TierLuck", "TierBulk", "RuneBulk", "Prism"],
     },
     Atlantis: {
-      Fish: [["Oof", "x", 1.5, 375]],
-      "Sea Shell": [["Oof", "x", 4, 1000]],
-      "Natural Disaster": [["Oof", "x", 10, 2500]],
-      "Secrets of Antlantis": [
-        ["Oof", "x", 50],
-        ["RuneLuck", "x", 0.75, 14],
-        ["RuneBulk", "x", 0.8, 4],
-        ["Prism", "x", 0.006, 0.06],
-      ],
-      Poseidon: [
-        ["Oof", "x", 100],
-        ["RuneLuck", "x", 1, 19],
-        ["RuneBulk", "x", 0.4, 2],
-        ["Prism", "x", 0.01, 0.08],
-      ],
+      Fish: ["Oof"],
+      "Sea Shell": ["Oof"],
+      "Natural Disaster": ["Oof"],
+      "Secrets of Antlantis": ["Oof", "RuneLuck", "RuneBulk", "Prism"],
+      Poseidon: ["Oof", "RuneLuck", "RuneBulk", "Prism"],
       "Lord of Atlantis": [
-        ["Oof", "x", 20, 3000],
-        ["TierLuck", "x", 5, 750],
-        ["TierBulk", "x", 0.1, 5],
-        ["PrismRuneBulk", "x", 0.25, 2],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["Prism", "x", 0.035, 0.35],
+        "Oof",
+        "TierLuck",
+        "TierBulk",
+        "PrismRuneBulk",
+        "RuneBulk",
+        "Prism",
       ],
     },
     "Aquatic Prism": {
-      "Water Molecule": [["Oof", "x", 0.05]],
-      Aqua: [
-        ["PrismRuneLuck", "x", 0.25, 2],
-        ["PrismRuneBulk", "+", 500, 7500],
-        ["Oof", "x", 0.04],
-      ],
-      Atlantic: [
-        ["PrismRuneBulk", "x", 0.2, 2],
-        ["Oof", "x", 0.03],
-      ],
-      "Take a shower": [
-        ["PrismRuneBulk", "+", 1500, 15000],
-        ["PrismRuneLuck", "x", 0.25, 5],
-        ["Oof", "x", 0.1],
-      ],
-      "Low Tide": [
-        ["PrismRuneLuck", "x", 0.3, 6],
-        ["Oof", "x", 0.02],
-      ],
-      "Underwater Crystal": [
-        ["PrismRuneLuck", "x", 0.4, 2],
-        ["Oof", "x", 0.2],
-        ["PrismRuneBulk", "+", 2000, 20000],
-      ],
-      "Oceanic Wonder": [
-        ["PrismRuneLuck", "x", 0.3, 7.5],
-        ["PrismRuneBulk", "+", 3000, 30000],
-        ["Prism", "x", 0.01, 0.1],
-      ],
-      Submerged: [
-        ["PrismRuneBulk", "x", 0.2, 4],
-        ["TierLuck", "x", 0.05],
-        ["Prism", "x", 0.02, 0.2],
-        ["Oof", "x", 0.5],
-      ],
-      "Water Elemental": [
-        ["PrismRuneBulk", "x", 0.02, 0.2],
-        ["TierLuck", "x", 0.05],
-        ["Oof", "x", 1, 1000],
-      ],
-      Whirlpool: [
-        ["PrismRuneBulk", "+", 5000, 75000],
-        ["Oof", "x", 5, 300],
-        ["Prism", "x", 0.035, 0.35],
-        ["RuneBulk", "x", 0.05, 1.5],
-        ["TierLuck", "x", 1.25, 150],
-      ],
+      "Water Molecule": ["Oof"],
+      Aqua: ["PrismRuneLuck", "PrismRuneBulk", "Oof"],
+      Atlantic: ["PrismRuneBulk", "Oof"],
+      "Take a shower": ["PrismRuneBulk", "PrismRuneLuck", "Oof"],
+      "Low Tide": ["PrismRuneLuck", "Oof"],
+      "Underwater Crystal": ["PrismRuneLuck", "Oof", "PrismRuneBulk"],
+      "Oceanic Wonder": ["PrismRuneLuck", "PrismRuneBulk", "Prism"],
+      Submerged: ["PrismRuneBulk", "TierLuck", "Prism", "Oof"],
+      "Water Elemental": ["PrismRuneBulk", "TierLuck", "Oof"],
+      Whirlpool: ["PrismRuneBulk", "Oof", "Prism", "RuneBulk", "TierLuck"],
       "Prismatic Water": [
-        ["PrismRuneBulk", "x", 0.25, 3],
-        ["PrismRuneLuck", "x", 2],
-        ["Prism", "x", 0.05, 0.5],
-        ["Oof", "x", 10, 300],
-        ["RuneBulk", "x", 0.05, 0.5],
-        ["TierLuck", "x", 2.5, 262.5],
+        "PrismRuneBulk",
+        "PrismRuneLuck",
+        "Prism",
+        "Oof",
+        "RuneBulk",
+        "TierLuck",
       ],
       "Prismatic Ocean": [
-        ["PrismRuneBulk", "x", 0.1, 1],
-        ["PrismRuneLuck", "x", 0.1, 1],
-        ["Prism", "x", 0.01, 0.1],
-        ["Oof", "x", 17.5, 350],
-        ["RuneBulk", "x", 0.02, 0.2],
-        ["TierLuck", "x", 1, 75],
+        "PrismRuneBulk",
+        "PrismRuneLuck",
+        "Prism",
+        "Oof",
+        "RuneBulk",
+        "TierLuck",
       ],
     },
     "Mini Non Noobinial": {
-      Pro: [["Oof", "x", 0.5, 4]],
-      "Very Pro": [["Oof", "x", 0.2, 500]],
-      "Insanely Pro": [["Oof", "x", 0.02, 1250]],
-      "Dedicated Pro": [["Oof", "x", 0.03, 1000]],
-      "Awakened Pro": [
-        ["TierLuck", "x", 0.05, 100],
-        ["Oof", "x", 0.04, 250],
-        ["RuneLuck", "x", 0.3, 9],
-      ],
-      "One of the Best": [
-        ["TierLuck", "x", 0.25, 200],
-        ["Oof", "x", 0.1, 125],
-        ["RuneLuck", "x", 0.3, 1.5],
-        ["RuneBulk", "x", 0.1, 1],
-      ],
-      "The Best": [
-        ["TierLuck", "x", 0.5, 500],
-        ["Oof", "x", 0.5, 75],
-        ["RuneLuck", "x", 0.375, 1.5],
-        ["RuneBulk", "x", 0.15, 0.75],
-      ],
+      Pro: ["Oof"],
+      "Very Pro": ["Oof"],
+      "Insanely Pro": ["Oof"],
+      "Dedicated Pro": ["Oof"],
+      "Awakened Pro": ["TierLuck", "Oof", "RuneLuck"],
+      "One of the Best": ["TierLuck", "Oof", "RuneLuck", "RuneBulk"],
+      "The Best": ["TierLuck", "Oof", "RuneLuck", "RuneBulk"],
       "Infinite Skill": [
-        ["Oof", "x", 10, 50],
-        ["TierLuck", "x", 0.1],
-        ["TierBulk", "x", 0.01, 9],
-        ["RuneLuck", "x", 0.075, 0.75],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["Prism", "x", 0.01, 0.05],
+        "Oof",
+        "TierLuck",
+        "TierBulk",
+        "RuneLuck",
+        "RuneBulk",
+        "Prism",
       ],
       "The Absolute Best": [
-        ["RuneLuck", "x", 0.025, 0.35],
-        ["RuneBulk", "x", 0.025, 0.35],
-        ["Prism", "x", 0.002, 0.1],
-        ["PrismRuneBulk", "x", 0.01, 2],
-        ["TierLuck", "x", 0.05],
-        ["TierBulk", "x", 0.01, 4],
+        "RuneLuck",
+        "RuneBulk",
+        "Prism",
+        "PrismRuneBulk",
+        "TierLuck",
+        "TierBulk",
       ],
     },
     Ares: {
-      Warrior: [["Oof", "x", 1, 1000]],
-      Clash: [["Oof", "x", 2, 2000]],
-      Bloodshed: [["Oof", "x", 3, 3000]],
-      Rage: [["Oof", "x", 4, 4000]],
-      Valor: [["Oof", "x", 5, 5000]],
-      Carnage: [["Oof", "x", 6, 6000]],
-      Dominion: [
-        ["Oof", "x", 7, 7000],
-        ["TierLuck", "x", 0.05, 25],
-      ],
-      Conquest: [
-        ["Oof", "x", 8, 8000],
-        ["RuneBulk", "x", 0.04, 0.2],
-        ["RuneLuck", "x", 0.04, 0.2],
-        ["TierLuck", "x", 0.1, 50],
-      ],
-      "War Eternal": [
-        ["Oof", "x", 9, 9000],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["TierLuck", "x", 0.2, 100],
-      ],
-      "War Immortal": [
-        ["Oof", "x", 10, 10000],
-        ["RuneBulk", "x", 0.15, 0.45],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["TierLuck", "x", 1, 500],
-      ],
-      "Wrath Eternal": [
-        ["Oof", "x", 12.5, 12500],
-        ["RuneBulk", "x", 0.05, 0.25],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["TierLuck", "x", 1.25, 625],
-      ],
+      Warrior: ["Oof"],
+      Clash: ["Oof"],
+      Bloodshed: ["Oof"],
+      Rage: ["Oof"],
+      Valor: ["Oof"],
+      Carnage: ["Oof"],
+      Dominion: ["Oof", "TierLuck"],
+      Conquest: ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
+      "War Eternal": ["Oof", "RuneLuck", "TierLuck"],
+      "War Immortal": ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
+      "Wrath Eternal": ["Oof", "RuneBulk", "RuneLuck", "TierLuck"],
       "Wrath Immortal": [
-        ["Oof", "x", 15, 15000],
-        ["RuneBulk", "x", 0.2, 1],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["TierLuck", "x", 2, 1000],
-        ["TierBulk", "x", 0.25, 5],
-        ["Prism", "x", 0.02, 0.2],
+        "Oof",
+        "RuneBulk",
+        "RuneLuck",
+        "TierLuck",
+        "TierBulk",
+        "Prism",
       ],
     },
     Apollo: {
-      Whisper: [["Oof", "x", 5, 5000]],
-      Glow: [["Oof", "x", 10, 10000]],
-      Lyric: [["Oof", "x", 15, 15000]],
-      Pulse: [["Oof", "x", 20, 20000]],
-      Harmony: [["Oof", "x", 25, 25000]],
-      Shine: [["Oof", "x", 30, 30000]],
-      Oracle: [
-        ["Oof", "x", 35, 35000],
-        ["TierLuck", "x", 0.02, 10],
-      ],
-      Divinity: [
-        ["Oof", "x", 40, 40000],
-        ["TierLuck", "x", 0.05, 25],
-      ],
-      "Solar Crown": [
-        ["Oof", "x", 45, 45000],
-        ["RuneBulk", "x", 0.15, 0.45],
-        ["TierLuck", "x", 0.25, 125],
-      ],
+      Whisper: ["Oof"],
+      Glow: ["Oof"],
+      Lyric: ["Oof"],
+      Pulse: ["Oof"],
+      Harmony: ["Oof"],
+      Shine: ["Oof"],
+      Oracle: ["Oof", "TierLuck"],
+      Divinity: ["Oof", "TierLuck"],
+      "Solar Crown": ["Oof", "RuneBulk", "TierLuck"],
       "Beyond The Stars": [
-        ["Oof", "x", 50, 50000],
-        ["RuneBulk", "x", 0.33334, 1],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["TierLuck", "x", 2, 2000],
-        ["TierBulk", "x", 0.1, 2],
-        ["PrismRuneBulk", "x", 0.2, 1],
-        ["Prism", "x", 0.05, 0.25],
+        "Oof",
+        "RuneBulk",
+        "RuneLuck",
+        "TierLuck",
+        "TierBulk",
+        "PrismRuneBulk",
+        "Prism",
       ],
       "Beyond The Galaxy": [
-        ["Oof", "x", 75, 75000],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["RuneLuck", "x", 0.05, 0.35],
-        ["TierLuck", "x", 1.5, 1500],
-        ["TierBulk", "x", 0.15, 3],
+        "Oof",
+        "RuneBulk",
+        "RuneLuck",
+        "TierLuck",
+        "TierBulk",
       ],
       "Beyond The Multiverse": [
-        ["Oof", "x", 100, 100000],
-        ["RuneBulk", "x", 0.25, 1],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["TierLuck", "x", 2, 2000],
-        ["TierBulk", "x", 0.2, 4],
-        ["Prism", "x", 0.025, 0.25],
+        "Oof",
+        "RuneBulk",
+        "RuneLuck",
+        "TierLuck",
+        "TierBulk",
+        "Prism",
       ],
     },
     Zeus: {
-      Bolt: [
-        ["Oof", "x", 1, 1000],
-        ["TierLuck", "x", 0.001, 1],
-      ],
-      Cloud: [
-        ["Oof", "x", 2, 2000],
-        ["TierLuck", "x", 0.005, 2],
-      ],
-      Storm: [
-        ["Oof", "x", 3, 3000],
-        ["TierLuck", "x", 0.01, 3],
-      ],
-      Thunder: [
-        ["Oof", "x", 4, 4000],
-        ["TierLuck", "x", 0.01, 3],
-      ],
-      Charge: [
-        ["Oof", "x", 5, 5000],
-        ["TierLuck", "x", 0.05, 3],
-      ],
-      Strike: [["Oof", "x", 6, 6000]],
-      Tempest: [
-        ["Oof", "x", 7, 7000],
-        ["RuneLuck", "x", 0.02, 0.1],
-        ["Prism", "x", 0.01, 0.05],
-      ],
-      Skyking: [
-        ["Oof", "x", 8, 8000],
-        ["RuneLuck", "x", 0.025, 0.25],
-      ],
-      Olympian: [
-        ["Oof", "x", 9, 9000],
-        ["RuneLuck", "x", 0.02, 0.2],
-        ["RuneBulk", "x", 0.02, 0.2],
-      ],
+      Bolt: ["Oof", "TierLuck"],
+      Cloud: ["Oof", "TierLuck"],
+      Storm: ["Oof", "TierLuck"],
+      Thunder: ["Oof", "TierLuck"],
+      Charge: ["Oof", "TierLuck"],
+      Strike: ["Oof"],
+      Tempest: ["Oof", "RuneLuck", "Prism"],
+      Skyking: ["Oof", "RuneLuck"],
+      Olympian: ["Oof", "RuneLuck", "RuneBulk"],
       "Thunder Lord": [
-        ["Oof", "x", 10, 10000],
-        ["TierLuck", "x", 2, 10000],
-        ["TierBulk", "x", 0.1, 2],
-        ["Prism", "x", 0.03, 0.3],
-        ["RuneLuck", "x", 0.05, 0.5],
-        ["RuneBulk", "x", 0.05, 0.5],
+        "Oof",
+        "TierLuck",
+        "TierBulk",
+        "Prism",
+        "RuneLuck",
+        "RuneBulk",
       ],
       "Eternal Thunder": [
-        ["Oof", "x", 20, 20000],
-        ["TierLuck", "x", 2.5, 10000],
-        ["TierBulk", "x", 0.25, 5],
-        ["Prism", "x", 0.035, 0.35],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["RuneBulk", "x", 0.2, 1],
+        "Oof",
+        "TierLuck",
+        "TierBulk",
+        "Prism",
+        "RuneLuck",
+        "RuneBulk",
       ],
       "Godlike Lightning": [
-        ["Oof", "x", 10, 100],
-        ["TierLuck", "x", 2, 10000],
-        ["TierBulk", "x", 0.5, 9],
-        ["Prism", "x", 0.02, 0.1],
-        ["RuneLuck", "x", 0.2, 1],
-        ["RuneBulk", "x", 0.25, 1],
+        "Oof",
+        "TierLuck",
+        "TierBulk",
+        "Prism",
+        "RuneLuck",
+        "RuneBulk",
       ],
     },
     Colloseum: {
-      Strength: [["Oof", "x", 0.1, 4]],
-      Health: [["Oof", "x", 0.2, 9]],
-      Mobility: [["Oof", "x", 0.25, 14]],
-      Defence: [["Oof", "x", 0.5, 24]],
-      Combat: [
-        ["TierLuck", "x", 0.05],
-        ["TierBulk", "x", 0.02, 0.5],
-        ["RuneLuck", "x", 0.05, 2],
-      ],
-      Battle: [
-        ["TierLuck", "x", 0.1],
-        ["TierBulk", "x", 0.03, 0.75],
-        ["RuneLuck", "x", 0.05, 0.2],
-      ],
-      "Powerful Chakra": [
-        ["TierLuck", "x", 0.2],
-        ["TierBulk", "x", 0.05, 0.75],
-        ["RuneLuck", "x", 0.1, 1],
-        ["RuneBulk", "x", 0.15, 0.75],
-      ],
-      Showdown: [
-        ["TierLuck", "x", 0.125],
-        ["TierBulk", "x", 0.04, 0.1],
-        ["RuneLuck", "x", 0.05, 0.2],
-      ],
-      "Powerful Aura": [
-        ["TierLuck", "x", 0.25],
-        ["TierBulk", "x", 0.06, 0.9],
-        ["RuneLuck", "x", 0.25, 1.5],
-        ["RuneBulk", "x", 0.25, 1.25],
-      ],
-      "Powerful Duelist": [
-        ["TierLuck", "x", 0.3],
-        ["TierBulk", "x", 0.075, 1.5],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["RuneBulk", "x", 0.09, 0.45],
-      ],
-      "Powerful Champion": [
-        ["TierLuck", "x", 0.35],
-        ["TierBulk", "x", 0.1, 2],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["RuneBulk", "x", 0.25, 1],
-      ],
+      Strength: ["Oof"],
+      Health: ["Oof"],
+      Mobility: ["Oof"],
+      Defence: ["Oof"],
+      Combat: ["TierLuck", "TierBulk", "RuneLuck"],
+      Battle: ["TierLuck", "TierBulk", "RuneLuck"],
+      "Powerful Chakra": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
+      Showdown: ["TierLuck", "TierBulk", "RuneLuck"],
+      "Powerful Aura": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
+      "Powerful Duelist": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
+      "Powerful Champion": ["TierLuck", "TierBulk", "RuneLuck", "RuneBulk"],
     },
     Sakura: {
-      Bud: [["Oof", "x", 1]],
-      Blossom: [["Oof", "x", 1.5]],
-      Petal: [["Oof", "x", 2]],
-      Bloom: [["Oof", "x", 2.5]],
-      Hanami: [["Oof", "x", 3]],
-      "Spring Breeze": [["Oof", "x", 3.5]],
-      "Cherry Spirit": [["Oof", "x", 4]],
-      "Eternal Sakura": [
-        ["Oof", "x", 4.5],
-        ["TierLuck", "x", 0.05],
-      ],
-      "Cherry Blossom": [
-        ["Oof", "x", 5],
-        ["TierBulk", "x", 0.03],
-      ],
-      "Divine Petals": [
-        ["Oof", "x", 10],
-        ["RuneBulk", "x", 0.055],
-        ["RuneLuck", "x", 0.015],
-      ],
-      "Untouchable Sakura": [
-        ["RuneBulk", "x", 0.25, 0.75],
-        ["RuneLuck", "x", 0.1, 0.5],
-        ["Prism", "x", 0.005, 0.15],
-        ["TierLuck", "x", 0.1],
-      ],
+      Bud: ["Oof"],
+      Blossom: ["Oof"],
+      Petal: ["Oof"],
+      Bloom: ["Oof"],
+      Hanami: ["Oof"],
+      "Spring Breeze": ["Oof"],
+      "Cherry Spirit": ["Oof"],
+      "Eternal Sakura": ["Oof", "TierLuck"],
+      "Cherry Blossom": ["Oof", "TierBulk"],
+      "Divine Petals": ["Oof", "RuneBulk", "RuneLuck"],
+      "Untouchable Sakura": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
     },
     Torii: {
-      Gate: [["Oof", "x", 0.25]],
-      Shrine: [["Oof", "x", 0.5]],
-      Lantern: [["Oof", "x", 0.75]],
-      Offering: [["Oof", "x", 1]],
-      "Sacred Rope": [["Oof", "x", 1.25]],
-      Kami: [["Oof", "x", 1.5]],
-      "Divine Gate": [["Oof", "x", 1.75]],
-      "Torii Lord": [["Oof", "x", 2]],
-      Destiny: [["Oof", "x", 2.25]],
-      "The True Path": [
-        ["Oof", "x", 2.5],
-        ["Prism", "x", 0.001],
-      ],
-      "Divine Gates": [
-        ["RuneBulk", "x", 0.35, 1.05],
-        ["RuneLuck", "x", 0.12, 0.6],
-        ["Prism", "x", 0.0075, 0.2],
-        ["TierLuck", "x", 0.2],
-      ],
+      Gate: ["Oof"],
+      Shrine: ["Oof"],
+      Lantern: ["Oof"],
+      Offering: ["Oof"],
+      "Sacred Rope": ["Oof"],
+      Kami: ["Oof"],
+      "Divine Gate": ["Oof"],
+      "Torii Lord": ["Oof"],
+      Destiny: ["Oof"],
+      "The True Path": ["Oof", "Prism"],
+      "Divine Gates": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
     },
     Bushido: {
-      Honor: [["Oof", "x", 1]],
-      Discipline: [["Oof", "x", 1.5]],
-      Courage: [["Oof", "x", 2]],
-      Loyalty: [["Oof", "x", 2.5]],
-      Katana: [["Oof", "x", 3]],
-      Ronin: [["Oof", "x", 3.5]],
-      Shogun: [["Oof", "x", 4]],
-      "Way of the Warrior": [["Oof", "x", 4.5]],
-      "Fight Strategy": [
-        ["Oof", "x", 5],
-        ["TierLuck", "x", 0.05],
-        ["Prism", "x", 0.002, 0.05],
-      ],
-      "Eternal Style": [
-        ["Oof", "x", 5.5],
-        ["TierLuck", "x", 0.075],
-        ["Prism", "x", 0.005, 0.1],
-      ],
-      "Ultimate Weapons": [
-        ["RuneBulk", "x", 0.4, 1.2],
-        ["RuneLuck", "x", 0.15, 0.75],
-        ["Prism", "x", 0.01, 0.25],
-        ["TierLuck", "x", 0.35],
-      ],
+      Honor: ["Oof"],
+      Discipline: ["Oof"],
+      Courage: ["Oof"],
+      Loyalty: ["Oof"],
+      Katana: ["Oof"],
+      Ronin: ["Oof"],
+      Shogun: ["Oof"],
+      "Way of the Warrior": ["Oof"],
+      "Fight Strategy": ["Oof", "TierLuck", "Prism"],
+      "Eternal Style": ["Oof", "TierLuck", "Prism"],
+      "Ultimate Weapons": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
     },
     Oni: {
-      Horn: [["Oof", "x", 5]],
-      Club: [["Oof", "x", 7.5]],
-      Mask: [["Oof", "x", 10]],
-      Fury: [["Oof", "x", 12.5]],
-      Demon: [["Oof", "x", 15]],
-      Inferno: [["Oof", "x", 17.5]],
-      "Oni Lord": [["Oof", "x", 20]],
-      "Oni King": [["Oof", "x", 22.5]],
-      "Oni of Darkness": [
-        ["Oof", "x", 25],
-        ["Prism", "x", 0.005, 0.05],
-        ["TierBulk", "x", 0.01],
-        ["RuneLuck", "x", 0.15, 0.75],
-      ],
-      "Oni of Doom": [
-        ["Oof", "x", 27.5],
-        ["Prism", "x", 0.01, 0.1],
-        ["TierBulk", "x", 0.02],
-      ],
-      "Oni Supreme": [
-        ["RuneBulk", "x", 0.5, 1.5],
-        ["RuneLuck", "x", 0.2, 1],
-        ["Prism", "x", 0.02, 0.3],
-        ["TierLuck", "x", 0.5],
-      ],
+      Horn: ["Oof"],
+      Club: ["Oof"],
+      Mask: ["Oof"],
+      Fury: ["Oof"],
+      Demon: ["Oof"],
+      Inferno: ["Oof"],
+      "Oni Lord": ["Oof"],
+      "Oni King": ["Oof"],
+      "Oni of Darkness": ["Oof", "Prism", "TierBulk", "RuneLuck"],
+      "Oni of Doom": ["Oof", "Prism", "TierBulk"],
+      "Oni Supreme": ["RuneBulk", "RuneLuck", "Prism", "TierLuck"],
     },
     Football: {
-      Scuff: [["Oof", "x", 0.1]],
-      Dribble: [["FootballRuneBulk", "+", 1]],
-      Tackle: [["FootballRuneLuck", "x", 0.02, 1]],
-      Corner: [["FootballRuneBulk", "+", 2]],
-      Volley: [["FootballRuneLuck", "x", 0.03, 3]],
-      Header: [
-        ["TierLuck", "x", 0.55, 41.25],
-        ["TierBulk", "x", 0.45, 33.75],
-        ["FootballRuneLuck", "x", 0.05, 3],
-        ["FootballRuneBulk", "x", 0.1, 8],
-      ],
-      Finale: [
-        ["Oof", "x", 1],
-        ["FootballRuneBulk", "x", 3.5],
-      ],
-      Victory: [["FootballRuneBulk", "x", 0.75]],
-      Iconic: [
-        ["Prism", "x", 0.01],
-        ["FootballRuneBulk", "x", 0.2],
-      ],
+      Scuff: ["Oof"],
+      Dribble: ["FootballRuneBulk"],
+      Tackle: ["FootballRuneLuck"],
+      Corner: ["FootballRuneBulk"],
+      Volley: ["FootballRuneLuck"],
+      Header: ["TierLuck", "TierBulk", "FootballRuneLuck", "FootballRuneBulk"],
+      Finale: ["Oof", "FootballRuneBulk"],
+      Victory: ["FootballRuneBulk"],
+      Iconic: ["Prism", "FootballRuneBulk"],
     },
     Spooky: {
-      Haunted: [["SpookyOof", "x", 0.25]],
-      Wicked: [
-        ["HalloweenRuneLuck", "x", 0.1, 1],
-        ["HalloweenRuneBulk", "+", 2, 10],
-        ["SpookyOof", "x", 0.4],
-      ],
-      Cursed: [
-        ["SpookyOof", "x", 0.8],
-        ["HalloweenRuneBulk", "+", 5, 25],
-      ],
-      Spectral: [["SpookyOof", "x", 1.5]],
-      Zombie: [
-        ["SpookyOof", "x", 0.75],
-        ["HalloweenRuneBulk", "+", 10, 50],
-      ],
-      Treats: [
-        ["SpookyOof", "x", 0.5],
-        ["HalloweenRuneBulk", "+", 20, 100],
-      ],
-      Spooky: [
-        ["SpookyOof", "x", 1.25],
-        ["HalloweenRuneBulk", "+", 25, 125],
-        ["HalloweenRuneLuck", "x", 0.05, 0.5],
-      ],
-      Revenant: [
-        ["SpookyOof", "x", 3],
-        ["HalloweenRuneBulk", "x", 0.5, 2.5],
-        ["HalloweenRuneLuck", "x", 0.05, 0.25],
-      ],
-      Lich: [
-        ["SpookyOof", "x", 4],
-        ["HalloweenRuneBulk", "x", 0.7001, 3.5],
-        ["HalloweenRuneLuck", "x", 0.05, 0.75],
-      ],
-      Necromancer: [
-        ["SpookyOof", "x", 5],
-        ["HalloweenRuneBulk", "x", 0.9, 4.5],
-        ["HalloweenRuneLuck", "x", 0.05, 1.25],
-      ],
-      Banshee: [
-        ["SpookyOof", "x", 10],
-        ["HalloweenRuneBulk", "x", 1.5, 10.5],
-        ["HalloweenRuneLuck", "x", 0.01, 2],
-      ],
+      Haunted: ["SpookyOof"],
+      Wicked: ["HalloweenRuneLuck", "HalloweenRuneBulk", "SpookyOof"],
+      Cursed: ["SpookyOof", "HalloweenRuneBulk"],
+      Spectral: ["SpookyOof"],
+      Zombie: ["SpookyOof", "HalloweenRuneBulk"],
+      Treats: ["SpookyOof", "HalloweenRuneBulk"],
+      Spooky: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
+      Revenant: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
+      Lich: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
+      Necromancer: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
+      Banshee: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
     },
     Pumpkin: {
-      Nightfall: [["SpookyOof", "x", 0.15]],
-      "Black Cat": [["SpookyOof", "x", 0.75]],
-      Pumpkin: [["HalloweenRuneLuck", "x", 0.05, 0.25]],
-      Tombstone: [["HalloweenRuneBulk", "+", 200, 1000]],
-      Graveyard: [["HalloweenRuneLuck", "x", 0.05, 0.25]],
-      Coven: [
-        ["HalloweenRuneBulk", "x", 0.03, 0.3],
-        ["HalloweenRuneLuck", "x", 0.03, 0.3],
-      ],
-      Cobweb: [
-        ["SpookyOof", "x", 1],
-        ["HalloweenRuneBulk", "x", 0.075, 0.75],
-        ["HalloweenRuneLuck", "x", 0.075, 0.75],
-      ],
-      Scarecrow: [
-        ["HalloweenRuneBulk", "x", 0.2, 2],
-        ["HalloweenRuneLuck", "x", 0.2, 2],
-      ],
-      Coffin: [
-        ["SpookyOof", "x", 4],
-        ["HalloweenRuneBulk", "x", 0.6, 3],
-        ["HalloweenRuneLuck", "x", 0.05, 0.5],
-      ],
-      "Witch Fire": [
-        ["SpookyOof", "x", 5],
-        ["HalloweenRuneBulk", "x", 0.8, 4],
-        ["HalloweenRuneLuck", "x", 0.05, 1],
-      ],
-      "Ghost Rider": [
-        ["SpookyOof", "x", 12.5],
-        ["HalloweenRuneBulk", "x", 2.5, 10],
-        ["Prism", "x", 0.04, 0.2],
-      ],
+      Nightfall: ["SpookyOof"],
+      "Black Cat": ["SpookyOof"],
+      Pumpkin: ["HalloweenRuneLuck"],
+      Tombstone: ["HalloweenRuneBulk"],
+      Graveyard: ["HalloweenRuneLuck"],
+      Coven: ["HalloweenRuneBulk", "HalloweenRuneLuck"],
+      Cobweb: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
+      Scarecrow: ["HalloweenRuneBulk", "HalloweenRuneLuck"],
+      Coffin: ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
+      "Witch Fire": ["SpookyOof", "HalloweenRuneBulk", "HalloweenRuneLuck"],
+      "Ghost Rider": ["SpookyOof", "HalloweenRuneBulk", "Prism"],
       "Headless Horseman": [
-        ["SpookyOof", "x", 50],
-        ["HalloweenRuneBulk", "x", 2.5, 17.5],
-        ["HalloweenRuneLuck", "x", 0.02, 9],
+        "SpookyOof",
+        "HalloweenRuneBulk",
+        "HalloweenRuneLuck",
       ],
     },
     Witch: {
-      Cauldron: [["SpookyOof", "x", 0.3]],
-      "Hex Dust": [["HalloweenRuneBulk", "+", 1000, 5000]],
-      Nightbrew: [["SpookyOof", "x", 0.4]],
-      Crow: [["SpookyOof", "x", 0.2]],
-      Spellbound: [
-        ["SpookyOof", "x", 1],
-        ["HalloweenRuneBulk", "+", 5000, 30000],
-      ],
-      Moonhex: [["SpookyOof", "x", 1]],
-      "Spell Book": [
-        ["SpookyOof", "x", 1],
-        ["HalloweenRuneBulk", "+", 10000, 60000],
-      ],
-      Covenmist: [
-        ["SpookyOof", "x", 2],
-        ["HalloweenRuneBulk", "+", 15000, 90000],
-      ],
-      Hagshadow: [
-        ["SpookyOof", "x", 15],
-        ["HalloweenRuneBulk", "x", 1, 7],
-      ],
-      Witchbane: [
-        ["SpookyOof", "x", 50],
-        ["HalloweenRuneBulk", "x", 2, 14],
-      ],
-      Eldritch: [["HalloweenRuneBulk", "x", 3.5, 35]],
+      Cauldron: ["SpookyOof"],
+      "Hex Dust": ["HalloweenRuneBulk"],
+      Nightbrew: ["SpookyOof"],
+      Crow: ["SpookyOof"],
+      Spellbound: ["SpookyOof", "HalloweenRuneBulk"],
+      Moonhex: ["SpookyOof"],
+      "Spell Book": ["SpookyOof", "HalloweenRuneBulk"],
+      Covenmist: ["SpookyOof", "HalloweenRuneBulk"],
+      Hagshadow: ["SpookyOof", "HalloweenRuneBulk"],
+      Witchbane: ["SpookyOof", "HalloweenRuneBulk"],
+      Eldritch: ["HalloweenRuneBulk"],
     },
     Thanksgiving: {
-      Harvest: [["TurkeyOof", "x", 0.35]],
-      Cranberry: [["ThanksgivingRuneBulk", "+", 2, 14]],
-      Cornucopia: [
-        ["TurkeyOof", "x", 0.5],
-        ["ThanksgivingRuneBulk", "+", 5, 35],
-        ["ThanksgivingRuneLuck", "x", 0.25, 0.75],
-      ],
-      Gravy: [
-        ["ThanksgivingRuneBulk", "+", 5, 50],
-        ["TurkeyOof", "x", 10],
-      ],
-      Pilgrim: [
-        ["TurkeyOof", "x", 12],
-        ["ThanksgivingRuneBulk", "+", 10, 100],
-      ],
-      Maple: [
-        ["TurkeyOof", "x", 7],
-        ["ThanksgivingRuneBulk", "+", 10, 100],
-      ],
+      Harvest: ["TurkeyOof"],
+      Cranberry: ["ThanksgivingRuneBulk"],
+      Cornucopia: ["TurkeyOof", "ThanksgivingRuneBulk", "ThanksgivingRuneLuck"],
+      Gravy: ["ThanksgivingRuneBulk", "TurkeyOof"],
+      Pilgrim: ["TurkeyOof", "ThanksgivingRuneBulk"],
+      Maple: ["TurkeyOof", "ThanksgivingRuneBulk"],
       "Harvest King": [
-        ["TurkeyOof", "x", 5],
-        ["ThanksgivingRuneBulk", "x", 1, 5],
-        ["ThanksgivingRuneLuck", "x", 0.05, 0.25],
+        "TurkeyOof",
+        "ThanksgivingRuneBulk",
+        "ThanksgivingRuneLuck",
       ],
       "Harvest Lord": [
-        ["TurkeyOof", "x", 25],
-        ["ThanksgivingRuneBulk", "x", 1.5, 7.5],
-        ["ThanksgivingRuneLuck", "x", 0.15, 0.75],
-        ["Oof", "x", 0.05, 0.75],
+        "TurkeyOof",
+        "ThanksgivingRuneBulk",
+        "ThanksgivingRuneLuck",
+        "Oof",
       ],
     },
     Turkey: {
-      Gobbler: [["TurkeyOof", "x", 1.2]],
-      Wishbone: [["TurkeyOof", "x", 6]],
-      Roasted: [["ThanksgivingRuneBulk", "+", 15, 150]],
-      "Turkey Lord": [
-        ["ThanksgivingRuneBulk", "+", 20, 200],
-        ["TurkeyOof", "x", 0.5],
-      ],
-      "Eternal Feast": [["TurkeyOof", "x", 1]],
-      "Harvest Crown": [
-        ["TurkeyOof", "x", 2.5],
-        ["ThanksgivingRuneBulk", "+", 35, 350],
-      ],
+      Gobbler: ["TurkeyOof"],
+      Wishbone: ["TurkeyOof"],
+      Roasted: ["ThanksgivingRuneBulk"],
+      "Turkey Lord": ["ThanksgivingRuneBulk", "TurkeyOof"],
+      "Eternal Feast": ["TurkeyOof"],
+      "Harvest Crown": ["TurkeyOof", "ThanksgivingRuneBulk"],
       Thanksgiving: [
-        ["TurkeyOof", "x", 10],
-        ["ThanksgivingRuneBulk", "x", 1.25, 6.25],
-        ["ThanksgivingRuneLuck", "x", 0.1, 0.5],
+        "TurkeyOof",
+        "ThanksgivingRuneBulk",
+        "ThanksgivingRuneLuck",
       ],
       Gratitude: [
-        ["TurkeyOof", "x", 50],
-        ["ThanksgivingRuneBulk", "x", 2, 14],
-        ["ThanksgivingRuneLuck", "x", 0.2, 1],
-        ["Prism", "x", 0.01, 0.05],
-        ["RuneBulk", "x", 0.025, 0.2],
+        "TurkeyOof",
+        "ThanksgivingRuneBulk",
+        "ThanksgivingRuneLuck",
+        "Prism",
+        "RuneBulk",
       ],
     },
     Snow: {
-      Frost: [["ChristmasRuneLuck", "x", 0.5, 2.5]],
-      Avalanche: [
-        ["ChristmasRuneLuck", "x", 0.1, 0.5],
-        ["ChristmasRuneBulk", "+", 1, 5],
-      ],
-      "Polar Vortex": [
-        ["ChristmasRuneBulk", "x", 0.5, 1.5],
-        ["ChristmasRuneLuck", "x", 0.1, 0.5],
-      ],
-      "Snowy Nights": [["ChristmasRuneBulk", "x", 0.15, 0.75]],
-      Snowscape: [["ChristmasRuneBulk", "x", 0.35, 1.75]],
-      "Christmas Snow": [["ChristmasRuneBulk", "x", 0.55, 2.75]],
+      Frost: ["ChristmasRuneLuck"],
+      Avalanche: ["ChristmasRuneLuck", "ChristmasRuneBulk"],
+      "Polar Vortex": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
+      "Snowy Nights": ["ChristmasRuneBulk"],
+      Snowscape: ["ChristmasRuneBulk"],
+      "Christmas Snow": ["ChristmasRuneBulk"],
     },
     Jingle: {
-      Chime: [
-        ["ChristmasRuneBulk", "+", 1, 10],
-        ["ChristmasRuneLuck", "x", 0.5, 9],
-      ],
-      Carol: [
-        ["ChristmasRuneBulk", "+", 5, 25],
-        ["ChristmasRuneLuck", "x", 0.2, 2],
-      ],
-      Sleighbell: [["ChristmasRuneBulk", "+", 10, 50]],
-      Choir: [["ChristmasRuneLuck", "x", 0.1, 0.5]],
-      Harmony: [["ChristmasRuneBulk", "+", 30, 150]],
-      "Mega Bell": [
-        ["ChristmasRuneBulk", "x", 0.75, 2.25],
-        ["ChristmasRuneLuck", "x", 0.15, 0.75],
-      ],
-      "Jingle Bells": [["ChristmasRuneBulk", "x", 0.2, 1]],
-      "Divine Bell": [["ChristmasRuneBulk", "x", 0.4, 2]],
-      "Christmas Bells": [["ChristmasRuneBulk", "x", 0.6001, 3]],
+      Chime: ["ChristmasRuneBulk", "ChristmasRuneLuck"],
+      Carol: ["ChristmasRuneBulk", "ChristmasRuneLuck"],
+      Sleighbell: ["ChristmasRuneBulk"],
+      Choir: ["ChristmasRuneLuck"],
+      Harmony: ["ChristmasRuneBulk"],
+      "Mega Bell": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
+      "Jingle Bells": ["ChristmasRuneBulk"],
+      "Divine Bell": ["ChristmasRuneBulk"],
+      "Christmas Bells": ["ChristmasRuneBulk"],
     },
     Gift: {
-      Wrapping: [["ChristmasRuneBulk", "+", 50]],
-      Stocking: [["ChristmasRuneBulk", "+", 75]],
-      Present: [
-        ["ChristmasRuneLuck", "x", 0.15, 0.75],
-        ["ChristmasRuneBulk", "+", 150],
-      ],
-      Hamper: [
-        ["ChristmasRuneLuck", "x", 0.2, 1],
-        ["ChristmasRuneBulk", "+", 300],
-      ],
-      "Santa's Sack": [
-        ["ChristmasRuneBulk", "+", 500],
-        ["ChristmasRuneLuck", "x", 0.25, 1],
-      ],
+      Wrapping: ["ChristmasRuneBulk"],
+      Stocking: ["ChristmasRuneBulk"],
+      Present: ["ChristmasRuneLuck", "ChristmasRuneBulk"],
+      Hamper: ["ChristmasRuneLuck", "ChristmasRuneBulk"],
+      "Santa's Sack": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
       "Christmas Miracle": [
-        ["ChristmasRuneBulk", "x", 1, 3],
-        ["ChristmasRuneLuck", "x", 0.2, 1],
-        ["RuneBulk", "x", 0.1, 0.5],
+        "ChristmasRuneBulk",
+        "ChristmasRuneLuck",
+        "RuneBulk",
       ],
-      "Biggest Present": [["ChristmasRuneBulk", "x", 0.25, 1.25]],
-      "Christmas Wonder": [["ChristmasRuneBulk", "x", 0.45, 2.25]],
-      "Santa's Wonder": [["ChristmasRuneBulk", "x", 0.65, 3.25]],
+      "Biggest Present": ["ChristmasRuneBulk"],
+      "Christmas Wonder": ["ChristmasRuneBulk"],
+      "Santa's Wonder": ["ChristmasRuneBulk"],
     },
     Gears: {
-      Laurel: [["ChristmasRuneBulk", "x", 0.25]],
-      "Winter Crest": [
-        ["ChristmasRuneBulk", "x", 1, 49],
-        ["ChristmasRuneLuck", "x", 0.25, 2],
-      ],
-      "North Star Medal": [["ChristmasRuneBulk", "x", 100]],
-      "Ancient Cogwheel": [["ChristmasRuneBulk", "x", 0.3, 1.5]],
-      "Christmas Endings": [["ChristmasRuneBulk", "x", 0.5, 2.5]],
+      Laurel: ["ChristmasRuneBulk"],
+      "Winter Crest": ["ChristmasRuneBulk", "ChristmasRuneLuck"],
+      "North Star Medal": ["ChristmasRuneBulk"],
+      "Ancient Cogwheel": ["ChristmasRuneBulk"],
+      "Christmas Endings": ["ChristmasRuneBulk"],
       "True Christmas Endings": [
-        ["ChristmasRuneBulk", "x", 0.70001, 3.5],
-        ["RuneBulk", "x", 0.1, 0.5],
-        ["RuneLuck", "x", 0.05, 0.25],
-        ["TierLuck", "x", 0.5, 2.5],
-        ["Prism", "x", 0.04, 0.2],
+        "ChristmasRuneBulk",
+        "RuneBulk",
+        "RuneLuck",
+        "TierLuck",
+        "Prism",
       ],
     },
   },
@@ -5126,43 +4319,6 @@ function getGuideEffectiveMaxLevel(drop) {
   return { maxLevel: Infinity, isKnown: false };
 }
 
-function computeBoostValueAtLevel(tuple, level) {
-  if (!tuple || level <= 0)
-    return { value: 0, mult: 1, capped: false, text: "—" };
-  const op = tuple[1];
-  const per = Number(tuple[2]) || 0;
-  const cap = tuple.length >= 4 && tuple[3] != null ? Number(tuple[3]) : null;
-  let v = level * per;
-  const capped = cap !== null && v >= cap;
-  if (capped) v = cap;
-  if (op === "x") {
-    const mult = 1 + v;
-    return {
-      value: v,
-      mult,
-      capped,
-      text: `x${formatShortNumber(mult)}`,
-    };
-  }
-  return {
-    value: v,
-    mult: 1 + v,
-    capped,
-    text: `+${formatShortNumber(v)}`,
-  };
-}
-
-function getBoostCapLevel(tuple, effectiveMax) {
-  const per = Number(tuple && tuple[2]) || 0;
-  const cap =
-    tuple && tuple.length >= 4 && tuple[3] != null ? Number(tuple[3]) : null;
-  if (cap !== null && per > 0) {
-    const capLvl = Math.max(1, Math.ceil(cap / per));
-    return isFinite(effectiveMax) ? Math.min(capLvl, effectiveMax) : capLvl;
-  }
-  return effectiveMax;
-}
-
 function evaluateGuideRune(
   realm,
   packName,
@@ -5194,64 +4350,47 @@ function evaluateGuideRune(
     ? Math.min(rawReachable, maxLvl)
     : rawReachable;
 
-  const packBoosts =
-    (RUNE_GUIDE_META.boosts && RUNE_GUIDE_META.boosts[packName]) || {};
-  const allBoosts = packBoosts[drop.name] || [];
-  const relevantBoosts =
+  const packTags =
+    (RUNE_GUIDE_META.tags && RUNE_GUIDE_META.tags[packName]) || {};
+  const allStatKeys = packTags[drop.name] || [];
+  const relevantStatKeys =
     selectedStats.length > 0
-      ? allBoosts.filter((b) => selectedStats.includes(b[0]))
-      : allBoosts;
+      ? allStatKeys.filter((k) => selectedStats.includes(k))
+      : allStatKeys;
 
-  // Highest level needed to max the selected stat(s) (or rune max if no stats selected)
-  let statTargetMaxLvl = maxLvl;
-  if (selectedStats.length > 0 && relevantBoosts.length > 0) {
-    statTargetMaxLvl = Math.max(
-      ...relevantBoosts.map((b) => getBoostCapLevel(b, maxLvl)),
-    );
-  }
-  const copiesForStatMax = isFinite(statTargetMaxLvl)
-    ? getCopiesForRuneLevel(drop, statTargetMaxLvl)
+  const copiesForMax = isFinite(maxLvl)
+    ? getCopiesForRuneLevel(drop, maxLvl)
     : new BigNumber(Infinity);
-  const timeToStatMaxSec =
-    dropsPerSec.gt(0) && copiesForStatMax.isFinite()
-      ? copiesForStatMax.div(dropsPerSec)
+  const timeToMaxSec =
+    dropsPerSec.gt(0) && copiesForMax.isFinite()
+      ? copiesForMax.div(dropsPerSec)
       : new BigNumber(Infinity);
 
-  // If max level is unknown ("???") and the stat has no finite cap, it's NOT insta-maxable
+  // If max level is unknown ("???"), it's NOT insta-maxable
   const isInstantMax =
-    isFinite(statTargetMaxLvl) && timeToStatMaxSec.lt(GUIDE_MIN_MAX_SECONDS);
+    isFinite(maxLvl) && timeToMaxSec.lt(GUIDE_MIN_MAX_SECONDS);
   const isMaxableInWindow =
-    isFinite(statTargetMaxLvl) &&
-    reachableLevel >= statTargetMaxLvl &&
-    timeToStatMaxSec.lte(horizonSec);
+    isFinite(maxLvl) &&
+    reachableLevel >= maxLvl &&
+    timeToMaxSec.lte(horizonSec);
   const isFarmable = reachableLevel >= 1;
 
-  const displayLvl = isFarmable ? reachableLevel : 1;
-  const statDetails = relevantBoosts.map((b) => {
-    const statDef = GUIDE_STAT_BY_KEY[b[0]] || {
-      key: b[0],
-      label: b[0],
+  const statDetails = relevantStatKeys.map((statKey) => {
+    const statDef = GUIDE_STAT_BY_KEY[statKey] || {
+      key: statKey,
+      label: statKey,
       icon: null,
     };
-    const capLevel = getBoostCapLevel(b, maxLvl);
-    const atReach = computeBoostValueAtLevel(b, displayLvl);
-    const atMax = isFinite(capLevel)
-      ? computeBoostValueAtLevel(b, capLevel)
-      : computeBoostValueAtLevel(b, Math.max(displayLvl, 100));
     return {
-      statKey: b[0],
+      statKey,
       label: statDef.label,
       icon: statDef.icon,
-      atReach,
-      atMax,
-      capLevel,
     };
   });
 
   const pm = (RUNE_GUIDE_META.packs && RUNE_GUIDE_META.packs[packName]) || {
     prestige: 1,
     isEvent: false,
-    order: 999,
   };
 
   return {
@@ -5261,16 +4400,12 @@ function evaluateGuideRune(
     pinKey: makeRunePinKey(realm, packName, drop.name),
     prestige: pm.prestige,
     isEvent: Boolean(pm.isEvent),
-    packOrder: pm.order,
-    rpsCategory: prof.rpsCategory,
     etaSeconds,
     dropsPerSec,
     etaBadge: formatGuideEtaOrRate(etaSeconds, dropsPerSec),
     reachableLevel,
     maxLvl,
-    maxKnown: maxInfo.isKnown,
-    statTargetMaxLvl,
-    timeToStatMaxSec,
+    timeToMaxSec,
     isInstantMax,
     isMaxableInWindow,
     isFarmable,
@@ -5333,6 +4468,8 @@ function jumpToRunePack(realm, packName) {
 
 function renderPinnedRunes() {
   const listEl = document.getElementById("pinnedRunesList");
+  const headersEl = document.getElementById("pinnedRunesTableHeaders");
+  const modeTextEl = document.getElementById("pinnedEtaModeBtnText");
   const countEl = document.getElementById("pinnedRunesCount");
   const badgeEl = document.getElementById("farmGuidePinBadge");
   const clearBtn = document.getElementById("clearPinnedRunesBtn");
@@ -5373,14 +4510,13 @@ function renderPinnedRunes() {
               .times(info.copiesPerSuccess)
           : new BigNumber(0);
     validItems.push({
-      pinKey,
       realm: parsed.realm,
       packName: parsed.pack,
+      packObj,
       drop,
+      prof,
       etaSeconds,
       dropsPerSec,
-      rpsCategory: prof.rpsCategory,
-      etaBadge: formatGuideEtaOrRate(etaSeconds, dropsPerSec),
     });
   });
 
@@ -5398,26 +4534,33 @@ function renderPinnedRunes() {
   }
   if (clearBtn) clearBtn.classList.toggle("hidden", validItems.length === 0);
 
+  const isLuckMode = state.etaMode === "luck";
+  if (headersEl) {
+    headersEl.classList.toggle("hidden", validItems.length === 0);
+    headersEl.style.gridTemplateColumns = isLuckMode
+      ? "minmax(0, 1.2fr) minmax(0, 0.75fr) minmax(0, 0.9fr) minmax(0, 2.35fr) minmax(0, 0.95fr)"
+      : "minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 1.1fr)";
+  }
+  if (modeTextEl) {
+    modeTextEl.textContent = isLuckMode ? "Luck" : "Math";
+  }
+
   if (validItems.length === 0) {
     listEl.innerHTML = `<div class="px-3 py-2.5 text-[11px] text-[#6b7280] text-center">No pinned runes yet (max ${MAX_PINNED_RUNES}). Hover any rune in Rune Pool or Farm Guide and click the pin icon to track it here.</div>`;
     return;
   }
 
   listEl.innerHTML = validItems
-    .map((item) => {
-      const packBadge = `<button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(item.realm)}" data-jump-pack="${escapeHtmlAttr(item.packName)}" title="Open ${escapeHtmlAttr(item.packName)} in Rune Pool">${escapeHtmlText(item.packName)}</button>`;
-      return `
-        <div class="farm-guide-row flex items-center justify-between gap-2 px-3 py-1.5">
-          <div class="flex items-center gap-1.5 min-w-0">
-            ${renderPinButtonHtml(item.pinKey)}
-            <span class="font-bold text-sm truncate" style="${getRuneColorStyle(item.drop)}">${escapeHtmlText(item.drop.name)}</span>
-            ${packBadge}
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="font-mono text-xs font-semibold tabular-nums ${item.etaBadge.colorClass}" title="${escapeHtmlAttr(item.etaBadge.title)}">${item.etaBadge.text}</span>
-          </div>
-        </div>`;
-    })
+    .map((item) =>
+      renderRuneRow(
+        item.drop,
+        item.prof.luck,
+        item.prof.runesPerSec,
+        item.packObj,
+        item.prof.bulk,
+        { realm: item.realm, packName: item.packName, showPackBadge: true },
+      ),
+    )
     .join("");
 }
 
@@ -5621,10 +4764,10 @@ function renderFarmGuide() {
     // Smart RPS reachability pill
     let statusPill = "";
     if (ev.isMaxableInWindow) {
-      const tMax = ev.timeToStatMaxSec.lt(0.5)
+      const tMax = ev.timeToMaxSec.lt(0.5)
         ? "Instant"
-        : formatEta(ev.timeToStatMaxSec);
-      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 whitespace-nowrap" title="Reaches effective max Lv. ${ev.statTargetMaxLvl} in ${tMax}">Maxes in ${tMax}</span>`;
+        : formatEta(ev.timeToMaxSec);
+      statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 whitespace-nowrap" title="Reaches effective max Lv. ${ev.maxLvl} in ${tMax}">Maxes in ${tMax}</span>`;
     } else if (ev.isFarmable) {
       const maxStr = isFinite(ev.maxLvl)
         ? formatGameNumber(ev.maxLvl, 0)
@@ -5634,23 +4777,21 @@ function renderFarmGuide() {
       statusPill = `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-red-500/10 text-red-300/90 border border-red-500/30 whitespace-nowrap" title="Less than 1 expected copy in ${horizonLabel} at current RPS">Too rare for RPS</span>`;
     }
 
-    // Stat boost pills colored by their official stat gradient
-    const displayStats = ev.statDetails.slice(0, 3);
+    // Stat pills colored by their official stat gradient (tag names only; boost values stay hidden in Worker KV)
+    const displayStats = ev.statDetails.slice(0, 4);
     const boostHtml =
       displayStats.length > 0
         ? displayStats
             .map((sd) => {
-              const shownBoost = ev.isFarmable
-                ? sd.atReach.text
-                : sd.atMax.text;
-              const subTip =
-                ev.isFarmable &&
-                isFinite(sd.capLevel) &&
-                ev.reachableLevel < sd.capLevel
-                  ? ` (Max ${sd.atMax.text})`
-                  : "";
               const gradStyle = getGuideStatGradientStyle(sd.statKey);
-              return `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] border border-[#282b33]" title="${sd.label}: ${shownBoost}${subTip}"><span class="guide-stat-grad-text" style="${gradStyle}">${shownBoost} ${sd.label}</span></span>`;
+              const iconSrc =
+                sd.icon && GUIDE_STAT_ICONS[sd.icon]
+                  ? GUIDE_STAT_ICONS[sd.icon]
+                  : "";
+              const iconImg = iconSrc
+                ? `<img src="${iconSrc}" alt="" class="w-3 h-3 object-contain shrink-0" />`
+                : "";
+              return `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] border border-[#282b33]">${iconImg}<span class="guide-stat-grad-text" style="${gradStyle}">${sd.label}</span></span>`;
             })
             .join("")
         : `<span class="text-[10px] text-[#6b7280] font-mono">Other stats</span>`;
@@ -5747,6 +4888,14 @@ function initFarmGuideControls() {
   if (clearPinnedBtn) {
     clearPinnedBtn.addEventListener("click", () => {
       state.pinnedRunes = [];
+      renderAll();
+    });
+  }
+
+  const pinnedEtaBtn = document.getElementById("pinnedEtaModeToggleBtn");
+  if (pinnedEtaBtn) {
+    pinnedEtaBtn.addEventListener("click", () => {
+      state.etaMode = state.etaMode === "math" ? "luck" : "math";
       renderAll();
     });
   }

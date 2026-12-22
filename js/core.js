@@ -758,7 +758,7 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.17.0",
+    version: "v7.16.3",
     tag: "Current",
     title: "Smart Rune Farm Guide & Pinned Runes",
     changes: [
