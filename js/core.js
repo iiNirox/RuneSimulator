@@ -758,13 +758,14 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.16.3",
+    version: "v7.16.4",
     tag: "Current",
-    title: "Smart Rune Farm Guide & Pinned Runes",
+    title: "Smart Rune Farm Guide, Pinned Runes & Stat Icons",
     changes: [
       "Added Farm Guide page inside the Rune Pool box with Prestige & Stat filters",
-      "Added Smart RPS ranking that factors in reachable rune levels and Event RPS",
-      "Added hover pin icons on Rune Pool & Farm Guide with sorted Pinned Runes tracker",
+      "Added hover pin icons & full-column Pinned Runes tracker (up to 15 pins)",
+      "Added game stat icons to Player Stats Bulk/Luck/Speed labels (including Events)",
+      "Fixed missing Max Level under Noobinial runes in Rune Pool",
     ],
   },
   {

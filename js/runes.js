@@ -1307,17 +1307,16 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk, opts = null) {
     maxLvlText === "???" && hasCurrMax
       ? `Max Lv. ??? (Curr ${formatGameNumber(Math.floor(rawCurrMax), 0)})`
       : `Max Lv. ${maxLvlText}`;
-  const maxLvlHtml =
-    (!isNoob || maxLvlText === "???") && maxLvlText
-      ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">${maxLvlLabel}</span>`
-      : "";
+  const maxLvlHtml = maxLvlText
+    ? `<span class="text-[10px] font-mono text-[#6b7280] leading-tight">${maxLvlLabel}</span>`
+    : "";
 
   return `
     <div class="rune-pool-row grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : ""}" style="grid-template-columns: ${gridTemplate}">
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
         <div class="inline-flex items-center justify-center gap-1 max-w-full min-w-0">
           ${renderPinButtonHtml(makeRunePinKey(opts && opts.realm ? opts.realm : state.realm, opts && opts.packName ? opts.packName : state.pack, drop.name))}
-          <span class="rune-name-text text-base font-bold truncate min-w-0 text-center" style="${getRuneColorStyle(drop)}" title="${drop.name}${!isNoob && maxLvlText ? ` (Max Lv. ${maxLvlText})` : ""}">${drop.name}</span>
+          <span class="rune-name-text text-base font-bold truncate min-w-0 text-center" style="${getRuneColorStyle(drop)}" title="${escapeHtmlAttr(drop.name)}${opts && opts.packName ? ` (${escapeHtmlAttr(opts.packName)})` : ""}${maxLvlText ? ` — Max Lv. ${escapeHtmlAttr(maxLvlText)}` : ""}">${drop.name}</span>
           ${opts && opts.showPackBadge ? `<button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(opts.realm)}" data-jump-pack="${escapeHtmlAttr(opts.packName)}" title="Open ${escapeHtmlAttr(opts.packName)} in Rune Pool">${escapeHtmlText(opts.packName)}</button>` : ""}
         </div>
         ${maxLvlHtml}
@@ -2806,9 +2805,33 @@ function renderAll() {
   const labelBulkEl = document.getElementById("labelRuneBulk");
   const labelLuckEl = document.getElementById("labelRuneLuck");
   const labelSpeedEl = document.getElementById("labelRuneSpeed");
-  if (labelBulkEl) labelBulkEl.textContent = `${catPrefix} Rune Bulk`;
-  if (labelLuckEl) labelLuckEl.textContent = `${catPrefix} Rune Luck (×)`;
-  if (labelSpeedEl) labelSpeedEl.textContent = `${catPrefix} Rune Speed (s)`;
+  const catIcons = getPlayerStatIconsForCategory(catPrefix);
+  const renderStatLbl = (iconKey, text) => {
+    const src =
+      typeof GUIDE_STAT_ICONS !== "undefined" &&
+      iconKey &&
+      GUIDE_STAT_ICONS[iconKey]
+        ? GUIDE_STAT_ICONS[iconKey]
+        : "";
+    return src
+      ? `<span class="inline-flex items-center justify-center gap-1"><img src="${src}" alt="" class="w-4 h-4 object-contain shrink-0" /><span>${text}</span></span>`
+      : text;
+  };
+  if (labelBulkEl)
+    labelBulkEl.innerHTML = renderStatLbl(
+      catIcons.bulk,
+      `${catPrefix} Rune Bulk`,
+    );
+  if (labelLuckEl)
+    labelLuckEl.innerHTML = renderStatLbl(
+      catIcons.luck,
+      `${catPrefix} Rune Luck (×)`,
+    );
+  if (labelSpeedEl)
+    labelSpeedEl.innerHTML = renderStatLbl(
+      catIcons.speed,
+      `${catPrefix} Rune Speed (s)`,
+    );
   const runeLuckRowEl = document.getElementById("runeLuckRow");
   const btnForceLuckOneEl = document.getElementById("btnForceLuckOne");
   if (runeLuckRowEl && btnForceLuckOneEl) {
@@ -3255,7 +3278,7 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // =========================================================================
-// 8. SMART RUNE FARM GUIDE & PINNED RUNES (v7.16.3)
+// 8. SMART RUNE FARM GUIDE & PINNED RUNES (v7.16.4)
 // =========================================================================
 const RUNE_GUIDE_META = {
   packs: {
@@ -4052,6 +4075,8 @@ const GUIDE_STAT_ICONS = {
     "data:image/webp;base64,UklGRmgDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSO8AAAABkONse2pHf5iZmZmTHXDHzAxtlAUwZwOpuEvqu4IwU0/DzDPWL8v6Cp/rM0uIiAkgw/HfE/Q/vXfAmHaxl/YRDIENVzvtAAMQcHgYeW6AFXSBcx+DxGcIOGU8BjupBRiGjO8xFgtgBWMJFaFJVrD5F13aLqQdocq0drAdRrSWBmkH8Na8BWwqvHLV6ADSTMJBllNgM8aiVbkUZgINVrH4ayaxlp3rRUQuDvw1sjwnInJdhFBG/PX7B42oGUpaSAnLd1aUK8AAGIDCfmt7pBMKeQArhb1J9VPVkLH7OoA+KsRvtJoRDe8lEvmfPN6EawBWUDggUgIAAJAOAJ0BKhgAGAA+MRaIQyIhIRQFVCADBLYATpl2f8PQN5K7m5IHypsEW4A/XbJGvQA/TP0rf10+B39lvSdo4/4x4+ScFfsbow+pN/2/K7+if+X7gn8Y/n3+g/Mn4ZupA/Y4PLPq0Q+FhUmWfQ0qETW/ZEr3TRibc4VHNmMAAP79BbmpSS3cg3chzj/17ylnw++1En71vbxUwg1WG6Nr4Nw6fLtod+/tUMN/FCFXIE48Z1347wzCesSRGDgwgnO3VVOByZx91v8V+MSTTeuUG3cdEM+nb8/ibkisG6hTK3Iio4+k+UNl/RTCC6OEFYhscQZT/4CZoac0hHKjrHnnrY2M8E8n7z+9bXKPH/L5ahNn7U/9SyfLR7WUM5P10H7JdQHu3gfH4CrXZRZ3/8qguOm/1hX/zlAivTjqybP4VnKnLCF6zWjivpfcazf+TGVQvFZ/tKX/yGhMRE0f1X8K3/jK4mK601Htf9Ritd6rDkwN2iSRuNrgEqn9+C+Y/hE6e8sRfWUuBke5x6GM/N9Iv7rg+75wGNnKN6eA+Q2bIOyoH3jytYLXrI29LSFSoOvR+ZeBL//iXTnMBa+MgqWQ8f9P9H18WV1ZNxKE82z9sPURBCDe+B+MXw+Q6WjdN56xIoE3QHbN9TvxEPqtm8tIQj41J/1GmxcuttVbYSitf9w/7kd/4Nfn1qmFfQaZdR/VkHsOgftfrQmeztU/f6j8Qab6niUOg4p6LQNsSaIdh4p/7r/f5raDy+wUj9epgIv5a5qE/11rgmQifQYcuA9IAAAAAA==",
   RuneLuck:
     "data:image/webp;base64,UklGRkQDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNsAAAABgCNb2/Lkxd3d3d2hpHR3XYa7tNCnpE/HBhhaVuDuUEXf+eadp/iS72MJETEBZLji2qL/jHKAcRJiV/wKBsMZbjMJMAAfLqONIh1ggc64TjQouIcPQRk/WUGGAIahgioLcAwWGCuFYk2xwNIjq9oZlI0Pfdos2K5aK4OyUYjToj2wq9XoAspCROK1HbAFRP6qiahX+Wwg+COibHisACGikHN4bJSnkYgo9AAsFq4yjWgEoowErkBU5QKb+YJQ0hVYRCAARKEzGIWdwjSNjJechT0/z5VNn+/tRAQAVlA4IEICAABQDACdASoYABgAPjEUiEKiISEUBqggAwS2AE6Zdn/D0DewjEror6AP1ryQD0APLI9iX9r/SUo6rfRWoKSA/ID1ffQHsD/p3/pPzL+GbqE/1PDuidbYhYCesLf+U35pWDDPR4C6U1O9x5AkCAD+/Vbtvf03/HbN7ev+vfrB/zLfhqJU599TI8HWarZNw9rkjtXJBEag9BAOgiQ8Gq2CxhhvW/1gr6/dNfKJgeol59R3WzWIT8Z8L248UtNw/D1eewdyG8XJvt/SAyCyLFC24qQupv2OkS2ufZ03PMdJ9Fq6Zv5aAzOqCsfy2i0wnrEurvZW8RR8eeeto4zH/U7X2/p/0zSm+T7J7l6bP/t/6lt/UL9m/vCe/8vT9m6/G4qf1HTPtno16qG/X/w7bxXRPjOIVZA1BYMbq/98Toun/Rb1f3/v/zejkYeIPZQx6a/cFujGM5N0XChBrmF/YU4DYt9SaDnLhEEHYabO/TZ70/C3yTVigrBsEGGuJjEBNlWn8a0Z2V/UzVZ8lgJ339Sjm//jF6QfOBmtdoa3w1t8+05BbpN+aafNP7cUPtUD/ArGdsdOj5U//4POnuqD16whsNg5rrzoHO59jOAUl9x38vHSzcWtE9SBpvC7Ax81hNll/x0jXmduue2G40c3L8w8RpCMwzKgF+vl/zQZ/jf/z/DGe/lujy/u/7X8ae4PO8bH6OgZnvT8f4QNib/7QKksJ3kyCQP6lf2bq78K0xsDhj7mP/gzOFYXnD4ar7fzx/cG9TgAAA==",
+  RuneSpeed:
+    "data:image/webp;base64,UklGRlYDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSN0AAAABgCpbewLnL4NjZkZZt66aVCVXri+3lpmZuZW1zOD2Jcq0kMlkMp9INukjRMQEkP+gKbeD/jPqCgIV/1AuIcBRaxPghBQAGFrMIo7BJFSGVpOsFzD4ZegL8FMJcBgyzAVoesEljL3YDlAkl7DkiFT2ICwkPoOUOnALgTtSC604FjWRApYM9ZqAZ0gzjlYNDYGbQcCpqZTMAhwlSjbcNkKcKEEuMAuAKRR6DGYDDQV0gUmzbx1RDYQAJNdwueKPyiSEBKQAhECiAcW4APcotA4yDj88jaX8A697LY2ICABWUDggUgIAANANAJ0BKhgAGAA+MRaJQyIhIRQFVCADBLYATpmaEk702YBdKf5b7K7ld9DP9AOwA/aPrAPQA/Y70pfYX/Y79sPZuo4GOp/dc4rH1q/3xifPnsAfyX+e/437ceQi/TsOnGsH0bUoORivh/1yx4SGnnyQavv76skwAP79VvgnhdeOU0O7L5w3+0ZFYGOpDm0K/kDBRtPdNyoPf1SiFA3znonzokHn90J5tvLeRvN5joxK9QsBw/E/y+fBoXbNR5Zw3Lmzb0FB25g7MML1HqfAsXu/ifwdODDDgn5X2bT/g1pJn4I+Pax7Dp3Bo2tI5269BR4kSs7FMfCJWu684zxDI5zi2FJcBr+pD/yJmJbki7+P5C38E2iA/9LG39bl85jfCdz/nOxFLHsr/i22J540v/xfYruSX/6Y17X3ycYsYYQLlxy3tjP54tl78773ZST/y1X8sP9qy/htvXWfODo1X/ot7YtpTfLW9GixoXhx9Oyf6blusXzgrJBH+Y4AwU1R1ctDCdwLFRheCbPaD51iNk558DBw6yt35HQcV+Q/q3row5h4bHH/42sjn8V/O4ke7G7kJfE9OBnWfE+jCfbmfM/bHonuT/ajWPX4fzk+vukX7I2cBQ4fFL8LbBzK/GL7XRZT9kyk96pMgO4FyjY67lNkjUktC4o++Z5GJTtYiozgf+N9tFVv/Lrzhm1jdWisv+ggff6ffrtxDHyy3re5N/8HVtP/eNvF28pxIEPmMbdLRxLROmutD0qJnrv5xDVojfv4HL/9bwGddJr/+z/juAAAAA==",
   TierLuck:
     "data:image/webp;base64,UklGRpADAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSCEBAAABkDJt27KpI7rWd3F3d3f7D7CZ5nRoRCoki+7uLo1Gd3d3WHnmnXuuOcMr+0XEBKiHQ57/mqWaXoWPdbUYSJaYW4stTplP9qyt/Z/B3tS/2og9ptBwcnqF1sCpgCxgVK55+7FB/elILnL6x4rcbnhbtxVwzsDeeknNWfrHVPVf8wiD+bp5mCT12uaIuDtEqr/ssN83S1KfnWDyN6ZoESmxUvn7OACcQaO+4V+rL5wbK70nFSWoH56CDKC3Rt+j9P3iVdjgyOLXdNWNOeFwPJhf10SYQvNLUm9SB0vVvCMyyi1J56Crfj2Y0uiam+t/99HUPqSgQseknFSnXuAKpqNI0uRzuEqqILXTFRjjYGmlhg7KB6n6pHMHv72csOzH+wUSAFZQOCBIAgAA8A0AnQEqGAAYAD4xEodCoiEMBgMAEAGCWwArDKDyj3j+Wfk6fsBvuXWAegB5ZPsaftR+zPsgXLmur/ucy76MB+MGVMfyX2wewL5J/u/5YfQL/Jf5R/ovzA4zP9aw6ZzbcuJmu4e/+mJ7nc+hzfbI074nT/vQK9QAAP7/sNbi0jOZ1si9/l0Y0xCpcmwwpxKJW1iP/Mff7BvB1ZrjB0nZBF/t20t17f84f/9QQD6k0ewF7S9dMO70OmRB/H+3jFOrV5fWyvVXrI7P/j+zvldCVIaHZ6/3Uv+3wV5vI9DWwMXDbIRtQbs2+MbMhXYK/pcz0D/VbMvsXZ9tch/0h4d+b+V7Hu5PzNapVb1jWbGerrlZ35gvizCDufMGjfW8UDTozt1s8zUP8KWFZdpeNa8uybKbM2BwVgnKcND9o/oPR0FaGioKCqH/7BX+xD7fur/9v07GflrZNZ7e/qsRkJ+WwV//jmlv5WWymq7rZKnm4efv31uQq3pqP+0/1H9HWsTNO9NPTyukv+c965zp+E3ApHC+4Iydt/FOSAen+vwELskIR6zf34m4lqV3iJ//z76FojDJ0/Kf8n2bm9RiF6Q5dwpd3/9iO6Qq65qABw/fpRIVVvJRnjh5WvUE2Yz1cmHuU0X0rInYqS/IP/A9Tkc90l3/GZAW/NpqYf4sE5HPzGHqKkPG2n3yZ2f/U/+BjHtyX8SJhTOEZpVSKqcNRfLJssfuQ9z5vXH7v7aWpjzftjzhwiHIteCz0b/g0Ynco2fFt0VMAPcRgAA=",
   TierBulk:
@@ -4063,17 +4088,64 @@ const GUIDE_STAT_ICONS = {
     "data:image/webp;base64,UklGRkYDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSOgAAAABkCNrm6pFH+7uHlEsgcydiMxdl+ARpKQWkbnswSGziCKjiNxnpqurq+sJ+v59ZwkRMQHiOfS7IP8zfh3NclS48kc0mv2YMJ2gAcVRglfcCtriau5SPYrvUUTUPOVGaAGNp0FVBCxgLN7GUO5YbQn5l2lnExNG0eH0ocNVOZWYMIYsJ0kR0qLiHDnHhLmVwEW0n2ErqMkoP8VUUDF//QwbNQ3ZIhJ9yV+vQCMiEruOsl7689M6ImMYG2ANwUFSDRrQgOWwq688ghQ+oK3mapNf2sU7YQ9Yiu7gnW4/iZq/rhYpff/7XuwAVlA4IDgCAAAQDACdASoYABgAPjEWiUMiISEUBVQgAwS2AE6ZQdKDJA4AGYX/sdvqvAAfrB6TH7R/BR+0XovUcDHzmEtqCmLeMH6F9gT+L/zz/U8Ap+1QdxMu34CswLX/V6k3vBC8hKJT7VqLjmtQuAAA/v4W5jf235IUiH8rl/53ovW7h7Qx//LiPolCYH5JQuIqBNTexz5/Vwj+++LsnvVIGDO/M1xlxeazibmNzNYWVu3Xy3xang7yNRktEq6N/SL8fwClMlnkNGbXs38vqYsNmV1XL2mk/WgGMYJoshITx/5hhSKLskMYKbbChCPfsnxm4gE3bkC0Z3bQg/fFKSiemc8/3mr9qfIVOL3N/96+9wbc8EcYBv9/q9THb04/4t2/zz/Di5ZS2l/51wYSBfbXDxBzZ/EfR/iRXoWPu42+6ivPn774PWkN4Qb+zbyqZ5WUvevJInX24jAfMzFS6nZjJEscXalfIuPtGUBr+jWTyZATUAadthvZ/v+Y+3/3rs3efM5lb8YSRc6MvWU1SP8F83uocxU5xeL/F+OX5rgO7efk1l53GQXebOL0p4Iz//R1tf/5aY+7uDc5PH81/1ZU/0R78PgF0N4HlVxjfOrcj1LAWe/+RXxWssh54wj2uL3a04kNCUJ4mNttIRxbRQ9iZR3+gf/ws34Jq/zfD7urjuDn87/sLDS/JK/O/3Izp+9d7RbYfHVkZeKv4mJZN6EZL7fLckwmFaqZzr/IdlB1odbdz/w/9dXY5gV5gAAA",
   PrismRuneLuck:
     "data:image/webp;base64,UklGRjYDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNwAAAABgCJr27Llwd1dEzSiJu8kSAx70AW4bIBO0mhLcHdbgSf75p1nnrnCy/e9LCEiJkASDnwtp8o/pi+grKaHVd3gcBxkh/SDAxzPhYnSllDFd3xWJag4JyJWsaaYLnAkVKX1j0lUSWwRnZ45I9DprreOBjHljeBCIga9ZjSsxcuJCHU0erKHBpidp3ozuACMzTwR6bcoBMexiNTyE4QiIqk3RCGqQyIimatEIT/1nqSM4iyR8fKHSDe4GPOIkYZXHIqaYeboipOcLQwDIqBWkqYu/QyXrNz1luxcdIgIVlA4IDQCAAAwDQCdASoYABgAPjEWiEMiISEUBVQgAwS2AE6ZQd0fCydK8Yc4DxANpd9EnoZusA9ADpN/259G6jm4+H9dmjdNR86nNU8+ewN/EP53/jPza/vXfJ9BP9ig6Pq8sMl2RLJ/ye9U/Ikg0M8+Md/aOH6lC2AA/v4W8SpQc8X07EK6ReJk0J3OD9gx5X/4L0Qoy1pUIg+n727mb0GytbnP54/jC5z/jX6x79mvKlVZRGuXyOAvokZsuBN3OfVBlaXbu0HmkMKtH/OKVYM+9joP9C2hXHQv1l51NVc+U1RGh5oe+vuZRFLRGL1NxfJVHeMF9JqJs6aCXTm8mNEc+vlnyNAgOsQfN4Q+r1qf3TT5aSO1CyD/8oNvEBE1f4lqwunP8+P8fd2Wz/fr33H/a7A2L//L7oKxTxBqjmHhg7q0e9emf99CuAf8r6sbVk34cx+uUKHfc6rA8cnaZCOsK4rQTXibciRSztouW+Vjn/6loUZ+YBz06GHUdVGZgKUAX5PeP/78/sGkFs2oOPZ37eWlc36GzhiyS/3D+sVtM3aiYP/h3s1Ff9RWenBjnqX6/1iupAwynw4NWHsptm8FqDHzUcXKhccAGJd39cVv0z7mV727otpXs+Jn/+g0/xfe28cG/7Je/rlryW4J3WKl/DUToYAyf0pLwX/zaP9//Ts2J8ND/nCcYyD6Xfji7uvHG4eYQ7ZmHezmtTj84f4mdplfSDFzPQN/BZ8JO83fodYPiXN1LdruAAA=",
+  PrismRuneSpeed:
+    "data:image/webp;base64,UklGRj4DAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSN0AAAABkCptmzJki7trc5eDgEhyojZ3bUQqiQNwqc4ROESH7PLrzs7OO3f4ZDmEiJgAFRwx+KdP/WT8MoaZHyh+xqBZjHBpAwNoViNDxSxhBK/mKCZE/i2aQM1lQkADGEIantJ8prBCaMNHskeM4PiPRs8G1kVLtacT42LJ8lRgXZA4T6LBUbhWvqeIg33L81nAhEN4i/M0inbAMOYp4J+LyIMn6g7tAMaj4nbQLtpHRcyjJYzIlZ9STYgFrM8/OoJUtcViwVirOY4MoTLOgUMB2I5ToWO3vupVVu/iXJ3yAgBWUDggOgIAAJAOAJ0BKhgAGAA+MRaIQyIhIRQFVCADBLYATpmZvQZgF1nfkukBtgPFJ9EnpoOoA9ADpK/2U/aP2SaV389/GDJwvTvyQnR/+ApnT7gPjZ+N/N38/ewF/Hv6D/bvzL/tPIJ/rGHR9Z+mMnRuA/yMY/25RzTyGGNHokO8nuW4AP7+FuHg03vnx1uvxuR+bSOfBufd+Q1f9Vfaier7XqZjz9J0AI7dOctRD96tiCugyxXj2aDxjxN4NkbkcBVnteLPaKqNEbwm5kVmosxwlH9d/qn7DD58xEPB+LrupFt1+foJhoLtb5VdU91Y4CP2gXqGrWFX8PoKykRJmjNrshuw6u1smuHt4/5znXySS3pX9HaT3LQb0J1/3GGa4Xtf4hg1vX8/pq3PlFn+lXmB/3v+zs6Bf/z/ZYGkRtpvHAeQTX8H5ZEw0W/L6/rb6Wf+RVfUARYrK87flQ/dsd3Qk5lt6ebUeoZ00Tqi7WdYQHPYOAeQ5gWEv1iQrAKpS7RfUpoVKkL3D/7F9giWcZOBHPf10tbyNDTutOJdZ0LaR+VPXsrd/adh5vOXXZQWd8QP/M0QK974fQtL3zRMP/StVF7jqKTqcbEOQJe9zs7C+kK8kCRlX/Jv4w1/eG1ya/zKvyTjlP/FWLnPY/c9wOWbPLE/5/vj0QDonINn9fbuU+MCmChTsvpuv/WA9uLjrxbzjNHnN1aHqr+DxX19zXae1sXE54L/x4psbmiKHfD1FchZ18cSn1OG4KAtRgAAAA==",
   Football:
     "data:image/webp;base64,UklGRg4DAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSLQAAAABcFXbtqocHIJ4Bft71gUnjwfTX3d4csbG7uFEiAhFbts20indw6+gX3PWcM48Hzk5Es20DjA8dTMC5Q3ghwxw6AO7ikEdeEDwATR+KOHBEOUHikSUOvmMP7J/ShENzF65s0fZG0Mh37IefA0+nBlCDSFmayhdsxbWoy/UQyaOdiFL+56XDPV079/R/tcuRURFzf/m6Wvtfx6qZn52cn42RSlvHSFvh2aaRHPO6JvPoWXkkwBWUDggNAIAAJANAJ0BKhgAGAA+MRaJQ6IhIRQEACADBKAJ0yg8f2gCaRf9VXonxjnyu7Xpzkz/uf4waIr+mfkpljvxz+uaLNxg0avmn/2nlH+ev+R7gf8T/mn+c/M7jRP2MDcdz2pll+dVfaj/4fFuCbBaEr5/bZ14Qzy7GAD++fK+vWyml3rTqbr+9Qteh5iGa7h7//+i0KMI/kzrgKJv+y0Bx0Z/qFkbTDxxgZgwYnzcEYgoQ/yLE9iPBqh8D+UVSs2XrNQIZJz/+3hJjbkd0q/MQenXLDcGuqhoyF/x8EqpcxpjuIv8kVV7/mc1jkhHYJNcVcQLKURA0PIgE31EJi/QAOqonu4G7GySYfzWtsIs2c1OgHsaVrDr88z0Iq6NQUttQvsZ/iTQbieDMjDClVmt+0tdK/4XPglqP0xUs1e+q+C+Oa5YMToiNKZkPuvrZgBzHYxW0aP/yIEkcZsqjsbozP0pn+TEM7GMsTYLgg1BlSH5fOCRo4sgWCATf/HoI9Ak5OGwBu/e/GHS0UmUQjYWoNOIgPRh1kT2k98ie8ws/W3+yQYcOW+M//Ja09ZNEEBBa0BjPdKYYaVvCO6bG+6z/69KpnahUPlYtHgofuKxP3V/w/eJFnP+bIoVSDi1hx3IwBjH9bKdz3/ycVp4y9f7pp1Q+z/onT2j+Pvv67u9tnMG28aZFHb6y7ad0QGR/WBYf/pl2YT/jcdz9sTiGeUlRI6TQXaJAg7ixkiWyAH+wl+RUFrtpzQAAA==",
+  FootballSpeed:
+    "data:image/webp;base64,UklGRl4DAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSMsAAAABgNvYtmpn///N0IHdAKfMDLEzy5lTiLAFt8DQgaPfiJkhY7q6OtrayYNTQkRMAJJrJ3Zuydvd6Tpkrl7+UOrXak2GljcpGiValD5aU4akoIxBGk5oUaAyM6gFQNVPpHIy/lQB6wrKHbSG2kA5MtTMKXpEzZ7IPEwnz3J+lju9eO9D3e7QPEw7I4oeUf1VX6RLH5YUXBZR8WrmsQA0K5rDOIB2KTBXIwA0nUlmJBmjSfzTChJL89fKvl1IAio6t8qXl+WNscOfv9MuAABWUDggbAIAAJAOAJ0BKhgAGAA+MRaJQ6IhIRQEACADBLQATplB4hm1piDCY24HPK6YBvG/lQXJjn9O9/rJk9/wv47aID+5/kB+QGcBfGP7vos2pE87X+Q8xPzN7Af8c/mf+S/N3jVf1ND02cozKmvZGv8if/zbHxb0F7bWKhYwEZ94a+cAAP759y7nJ9SHfN35qS/2fYgcZpg+7y//9Fp2aWIPu/98YqQ2rg4rpJUJIsFPv00M6Fti5yuxhdeQBJbJcdh9/tmk21pQpuDU8HU+sE//29TiKIo0fzu+qs93d7SCOdLkJYUF1VT9Q+tO5DH+O7LLMA2JceBPxiAMJRL0trXZdNbaC+GsEv6mu5eKeejzTD5cEXT40DVJlBauX/SgzvAJyDvzmtSCLCoktOce+pARINpndojmSGcMAYUTGj/KtfBIJEQ6YHYMAmQjxzC50RDYlcLxnpCQss3ocdOqWGf/kQNH6b+eO5lKjfD38WKhH+PaCLUWdKBfr7ii+H+OoA870AynesqFqJY84W+XCrBvFlznN/mcrYtnmujmOATXnKd9t6/MnR/pYScoaYzLS/PqgZ7OxYWRqGKfhsxz7tdfqDi8MHyxnOkBz9WxDM84vgCkP/69H5klqdJaS6g5jSOMUcesl+wP2T2j0r6um3nxTYjhsjuM//LZYIkJdp6hcadS5/HWPSfp2Le7dnx05vf/ksP54Zbmtrwvn3Jo3eZQWDqOBRvqvPtTEqN2Nj9v9dVf/fsb1qs9lcSBbiBfHrA1vX1/Ju3TaMXpSAfG/5NrR/miL8/mQ4gQ38dmn2U/O28p8XRfylWl//HrVmCcAAAA",
   Halloween:
     "data:image/webp;base64,UklGRvICAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNYAAAABgBtJtmrn/P/FzFIY6LGCUAJyOQOmGMhlls0+W8zssXTq1K1TK7jvnhQiYgLIH6ufvT3qLiFz7hq8IzmGzDewQp0CzbGgJTC8ophLCygDI5pxXxTVrxIAAZf4kr9UQ+DwnOKpASNc0OqZgzOonvxLU4VZ/1WDbW//+iAWp6tEFDuEWhg1RJQDhVGwESOicohBcJ1BRNRiYRxl0v9RuCDGdip5d6AByphIkP8LgaJopWiJUsZXFQVOqngEmMyi0FKoKBzw0kTGCgcA2pVK5oL+08uhQrICVlA4IPYBAADQCwCdASoYABgAPjEUiUKiISEUBqggAwS2AE6ZQkFn0D8VaVnZum6zdYB6AHld+xN+zPpRXaJ9G5QE8oAs/OL/vPtA9sXzX7Af6kf7zpAPYv/TkOLPcaG/Tjoqlktf9laoy+XsucugAP79Bbokb7+gwwvXK2moa/3kuPfzrJQ2Jrv7sM/5NvvYmlxG+GKmpLjKalDhjat2KyXIe5HWNxJ/6FOC/x14cIgtn2Lt9RouQVz/HjjY01H383/1Bj0cG5f7LweTPuFzm8IZgNo2/Uvwyd6+43gAD6r0qn+DX4fLIyugh5/4Lb+EmOX+hVR/9N+YoHEaj/GPA0FDO/nvO4cIVv6WrzveGM5tP/Y/84LgftBIx++m4GzzBJodPjtvko6OT/88rQxzcam3Uwp6Wlc/Wyow6n/Ws2Wt3HujxOwecj2vtLT0dUzs2kINoIevdkgr3Qnxm5dUA+xv/DXeHhfprJROMEitdnjWOajfz5ZF0HtK8869iLVyYFB9q1m3//Bvw1a6U/IS6ANLKPRPBZutT0h+i3tZLuPT1ZlCKy42W5ff/9Qbfe8M8U4bx+JR9sZ34LSCoxns/3b6xj9n9QQYAczRTB8g1Pqxvhee3edDHcTZUEFSFMe/I3fzO8QC3m9S4cb+WkduCWDdjaxfCIyArc/8AAAA",
+  HalloweenRuneBulk:
+    "data:image/webp;base64,UklGRigDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSOMAAAABkCNt27FnV2w7aVlrBbadzsYatAZuIJ1qd6nSqrLzG8/c88w9V/FyCRExAfCOXH8fQZhpR1Quh1CtFBpuRAaImKdakoaHMb4S92iUTsPLJB/F32joKbzL8OgjLX0Kf+W7rFCUvq1qjsMIg/7juGOHNojRGkc7JYgw11FIDaD6L8YR9UL1R5XDWADYpQ1A5UUcgHGaIBR+AijXMEYBxFOCWHbCucF//oTNcI1codFQgH5a6yGWlp0eqCDFxZKWwlEP5D3RWFVhfQfF8psX4vfobAX6yPM4H4gYnSu6HQGAyas4AABWUDggHgIAAJALAJ0BKhgAGAA+MRaJQyIhIRQFVCADBLYATplB47nAPbPJZ+XHEBhgP1NyQDnu/Yl/bD9jvaAoFXHzZkB5xOSD8zf873A/1C/3wZu619MOPoW+7DLl9/q18dgq4p6Zqf/GRkoAAP7/OsRqcyigsjmzziek8Ttkn/rd23ttva8Rgstzhl97K3vCQjHD8siN3G70LtPwiaZsnTbTJ3Ke2knY15/xOGJ0HCXcUrb0Vi48J4PgE/fnTxZRcU+QuDii/k9zFNKeq5VM3PR9InIl5dx36OHUU23D+j6QNZD1JeeT3o9BWaGdgR4F1tI4pEB8f/jGmJ5kke5x7Cnl3dOwqmQx7zfQcXWfGh/fzWlT07//MGpYnDDbK0I+D690LILpB3/3pQNGn77kctdw4+f9VA1QW/vK7um/0Q/5TNipJWC4+5PzSNzrro9GMX5qLfOzIpBlGmF2RtN6/KQaGcBrd2O2DAS4btp5u8vjDEudnSOqpDexlv66G486VE+3rFQ3sYctae+y3+2n8it770wGGWbIqmyn4CN+Ld4xHrbot+x8kRbxVz77kDTsamVxrVP/ixXUTAw/UW5uKUg/aEIF8u7KWWgbfTpULhwUNPEgLubDhsaX7b7oH/u8//tIR7o/Oh+dQbpa1O9YL/n7yJbwzn+O0prGtNx4qzHaDqInR0s/fX/8ZmynXZb8Ysta7Ysp943DxxuccPMqi9HAAAAA",
+  HalloweenRuneLuck:
+    "data:image/webp;base64,UklGRioDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSN8AAAABgNtq27Llwd3d3Z0VCDWhpnUfwGUFrSjdFqC3GewrcYc3T948uYtXvm+EiJgAcseuPw1RlFkX0JiLoFeDobAREyJmHKIBKJwneCUfQQlMhZsUj+pHKDgZt1mOAYDhyXgrsMyDBd4anGcwC0L+YdjYhQ6jpN8YBIdhlBpl0CEEX7FG/BPED/qn3aBj6BAC5BjjUCEgzF1E1CqhIHgjolRwBF9ERHv4C6N/Go24HahQDQbRFFi8BD826oNoQDw+HFT3B9aACCCiucNFmZfAk4Y9m3zjVzZSWoOguTEIuogIAFZQOCAkAgAAMAsAnQEqGAAYAD4xFolDIiEhFAVUIAMEtgBOmUHljbZmNfVaEA8UD9gMsA/QD2AOkt8nOjYYsRiTPqGZuXoL2Av0z/3vAS/pWHX4M9fHvYvD/ju944Dp+dup8XyhPc2dswAA/v86xGp3aw6snQf3JEPTMm6x/63eoTNNCPRA8DpnopVBB5/qfyYcgF6TPmu8/ZZ41kZdNt7DJb96luL8jzhxPnE19udeAc5Q/f2uuCDam4p2pxdXZqAZXWd3tezZspn7Xc/qO4eUkcEwmHLN/t83uZ4yp7qA3QWoMpomgPlcwfrNVONNp/xfgoPUNEBKMefz1UC4Wa8PGLv6Xk3rcpn4uc2pITw92pMemX/mDUzBS7eXrv8DpBrZ9kHFEym9yCvoMuYH/7+isXfUTofn/4jOh8cMalW/z7sXRpR+fxK6rRuU7JTnfUgZ7jRBo3gecZj9r9/NvWejyz9akbarDAzTryB/jXbPzFTvjd92lTFRxQi/cr+CfwdXQTaFyrfNjJY/U/LrOVk0Cfsy+yD8wtrEzTYBk48mnp/8j3AUZq4hbc8fY6chedKOo2OYDA3XfNyUq8w4zhi6ZMumQAriS1a5di/x0yH/M1J4/TQCAl+YU0KJz/20yG8Xm9P92iPwX82mDa/3L52FfTvmmfxIyan/gosJm7sf0T4z5NN/bJsN5FTu1KyolfVt0X4jVm8Uv/l9rqD+4lMwXblUaqJ6jeidAAA=",
+  HalloweenRuneSpeed:
+    "data:image/webp;base64,UklGRj4DAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSOAAAAABgBvbturmiiOZmaEAbIGZmbkFx+wCpNDcgatgO2JmCPnNnTd3TvDhqYSImABy2fcZ8VIMg1EIdoJm+U9gMG4STFoBBsD4ynMViIAFVi2ocJF1BQVH0ah2qAMYLkVhwGYWWuD+DzMWZoGhaPYS0Sq0EY6JiJrBJowVSwbERKHS4nuBGDDyLLQNbSB6N2wZgTKAxrmPiIrFCAqDRBQCG4kcEhFF8WcCfFq8S1ASE6IuiHYlcmxHJRoMgMVGYcyBUi7BGoAGROHB70SBNQDzP7CeJpBbz9BGISXOPemT8QARAVZQOCA4AgAAsA0AnQEqGAAYAD4xFolDIiEhFAVUIAMEtgBOmUHmq7TmE3Sz+g+2a7AeQB+oHYAftH1gHoAfqT6Vv7R/A/+wvou0cTHl/sk0e3CvIockH6Q9gD9Nf8z+ZfGn/qqHSby6Lytv/34a76nxRiCl2zcZ3iqz3e0MsAD+/zrC2PzEA+fr8TVcxFjetv4HE66qGPfKudc3FUkdGybacO2y08VdUCiIeYNV55o1uIDRP/Soin0prm3n8v+x+PGbyKZTGxXEDNZaD3LbEEZhgN8Tom5elY/w/wGoincJ3zCPHNo92/6fKeAk2Cw9vc7e23sw1tFPtvZmv/8Q1NqH4dx81pDEyc7wmuDQ4BIeYOmK0lvujgaP14NeIDCPH/8vqkA+XSj8kQuyajWXzd67Vxsp75/uKYPy+vUdc+mGsmJ/+0FfM/ybJBdYLcEvRTY6UU7mY8UodKn+dxd52uY8gIeMjarCc86pamRf5ZJhpuU4p0QctE+EKfwzN15+ys65h8psfN3jiot/h4//n4ebKv5CYcca9yl+RKjhuag0lHd90e3idj+wXUT88qX/o58YOXxRojwT4uvArcyDn/Y2/CmIZXw130W+EqrJCdxxbe+TDsNHo5NORW7NZAXyPZCVHHzai+XBkh/GeY/4ltBihfw+t1T3uPzEzPPtLMWaBuS2rQQpUpZ9H4HRM9lJ//91uLEjXzhD/Llhc8/XPgJjePo3EC9B4Dey2IYeSjwbD/8RDT78m+uhW3PkQsQAAA==",
   SpookyOof:
     "data:image/webp;base64,UklGRtoCAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSLkAAAABgFtt27Lmwx1aGMBhBSqXjiXcfQqHeKps4DqALvBT5dCnRr7znjee52SCiGDgtm0jqXu3d68QQjhC2f7exctiuVw8nc4qCbdFfGo84b9dDbRCdc9SbjaSvvvtDJIPhYtXQEIbtkZoA8Ab8hcYg9MTlhiNWyYEybsKysUbQxIrkkFX/O/iFXwIvND5Dcp8Br9/Dv5eYYKQ5HHyCkus6P9z/PW/EZDPdOJTmzfT+vZ/vioPp7Pat/9TAABWUDgg+gEAANALAJ0BKhgAGAA+MRaIQyIhIRQFVCADBKAJ0yg8dzc10AegB+quWAbjM8fT2OaX/3LRdtR5/dvtu+ED+08Gn/Z/yX3Hv5x/iPy04zP9YA9y9b5JqAHvzU5eyHRg1XD14r0uL30TcAAA/vqeLf/jsIXY/83exBfDMQ3/nbpLraF+okZOta+CDPajuuamv/m1X6wFJLd1FHBQYwsXcze50P2l/qIUAt+Nv2FKMc73aIHxqhn8QI441v//nFVh6Wvb3iOXEr/2QwMUdekkmPpbRSRi6cvaa1xGKU4abNj38eeo0d19LiDPedmlStGslhaU02ryF1dYwEMVdOAvNLxFXw2VRhdLbRW7Ts1xkkcUITfEe/j7/bXJ9S/8qTF7v6yj/jeTv/2v+OlhQns7jiOZg4naeMTV/6smr6epCRbPxp+MBuIAjqhpgD+c2yzGkzqnHhHuI+XRJcDRCAXz80/8ksV1s/5n59z+8ufDcs3Cz33l38ysvYTwfLW5fVKx/txhfKsUIWVrqldvkiL/8fdPy3nPv6pUCLm/1HEg2+zZOuu814HxRQUjFf7S69T5psF1H/S/wWCiJz+KAeW7HYvFfCOLRKCog578M/3B4nPzyQJAzxb/mwftgdJ3waeVUpwWe0ZhzZ0P/EWjf9JBOhP5LUSH8Wyc8sFzbLAA",
   Thanksgiving:
     "data:image/webp;base64,UklGRqICAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSLcAAAABgBxr27HnibWzu7BtlZKljSb+AmI7HVgrr2znm3eeeeaZO85TQkRMABH5xZc1DW5eO2b3sDM1UJ/iT9+zV/HvvXwiqgaUWfQnFWEBGiiEWfBvYQnNBMOQkd+oRs0+iIVgdAVqodjeswGuT6zcE4zdmxV7VmL3ZsUvVu4UauPt2CiOpiAWgvk+ZQvWzjx4Fh5SA/YhLKK/qIqwYN2fIkZh6AslIoqt6h1bv3zznPNeTlaH24oiiQgAVlA4IMQBAADwCwCdASoYABgAPjEWiUOiISEUBAAgAwS2AE6ZQjzPzP8AOQM0v7gZOuiAfoBvAP0l9DP9QMsA8r32N6xfXXf3qZXd0ArvT0B5zP5VcYB+gAh9r/emP2W785tKB2L95iWExhEYjYFdeAD+/eaAXMdG//ZTvmb6nOxUOy7Rf34ocLZwgki94r8XvCJ3ktrmeOhNQ8XwvbjftR2ENryw63z8Hxwr8Ahbe0TA/o2byGuaXVZ+icFMpc7pXIN+bLg5l4eCboMl0ZSf/DUjcRtIaWPOsy+aUdlpbtuVkgV/9oUpO+nNgmyr3FtZDnCA0MMcBUCFlL9N3TtbwUssX+C/CF7+vccetlRJy/DX/7Wabprn9BTtL/gN7bU6VQy9l7Zijr7/aqVhGZLhuNL19lTK/QsH+QoYOu8etqWs7S+R+MbdE1SWPU/KCSJPBnCA6AwqZtt1+Hb2KSrXEksljdaJwzEI+t37Rrt2mVuTckJBpz1UqpIqNTSVCP3axbO4I8acBG5e2lysXbfpbMb1SRgcz/2bDdQKQQPxGMyDvh5JRlS6c/b5/pHX4fXTBeR8xw619Dz8DQpFqVnsdDpKP/h9ofhAgUkAAA==",
   Christmas:
     "data:image/webp;base64,UklGRiIDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSNQAAAABgNtq27Llwd2l+ivcrbOWDVx6ZwJKFiG07qxAT+Xu7m+ePHlyF68xQkRMAAX2vC8m0z8mzUKwlhqXswcGYz8zpu4dBgDjMC9sDBDYjIeSgPQFsMIt+E14EmcwCBRFjaMCYAQro9Ka0F9EGp232tVEoc8qhMR1WMnP0AhGoUVLkAhBp2McJkIVxVZbFFS4lYgKVGKgeCWi5E/WuE8iomn8aoR811g0DJH/oXaAgxTfLio/gwl791DGNlhFFYCqSIuPkuYQWkTBfQe9DUd3zZVnV+1EBFZQOCAoAgAAcA0AnQEqGAAYAD4xFIhCoiEhFAaoIAMEtgBOmUHdHmF8IDbO+LB+s3sAdDd1gHoAfqr6Y/sZeS1cxuTpPVvveZJebDz6P7vyX/Pv+u9wb+Q/z//T/mFxnf6mh0/LHXg7L+xUn/FPV8gbQPT1PaL6lTflvQgA/vhWFJqkkaBCscGWjjyH48DBuHF4YF0jfO+45d6+8/HpidvBxDLayhsxb/f98kWouLJabuZmlqLmb3EixP9KVhGq9tNF/UwuPrtElCRoOkvsfj09Wkhtu+O35moLHlSjVJ//1SJmAxIivBhG2BwB5X9ppE9flvnXOq9urYpB67xUW3XZ18BXIdHHkDHFn737/S7w95BUTq1z2j/Wpz4OBF8Y63Rej64cHP+4Vf4vDmq76blqEwOeUP8itC0r5/X8Tf5XqC0Ech/vmcQp5PA4A3nvWsxa3gp3RxlBWkHycrHx5OfbnxxCsa+vXKooXr9i6IPOQikM/8Guk++kEvVwBOnvq5/OBffKgF5E//ho+4EtP0Esfj21W8a+62/S9OcEsBrLCAIQ6g16oiN//AdCOsd+T5Y1KlsLDXEf5Ol04CyLnMkM+yFA3MlxHlp7sor//jcDw8Pra2iYB5ETmDDCGf3lv4A7k4Nm0f/pLP+aL/82eEs/KFuva1e3I3ytiIf4ii49LLxv/MXo/Zusv54ZfNnd4g5jSVltSnHpgNmsu4HpstVnUJ/t6kDO9bjb/BvtKAAA",
+  ChristmasRuneBulk:
+    "data:image/webp;base64,UklGRh4DAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSOEAAAABgCJtnzrkh7tLcqdJ5w7u0J2skcgFiAzVnSvQNLkld9nZ2dl5wy775wgRMQES2PS2GCv/GDOOYS0+WtoeGs1+cpS6NxSgOc0IGwCDq7nPC0hcQFv8hp+iP4quUAQaS42nAjTBVlPpDNkfIio76zRaFYkOJxsTrd6JfcJG0BQ6soSJgE32DKLCLDcxnoYohjXxZlkTppmLjXViP7QNgq+buwkRkVF+bJjrSC/GBGmlfNII2mMd4MQnhVcowACa/tKy+D8kaRttNeYNZYskOGYGmM844YfaMJGOo2aRUWsOEh0AVlA4IBYCAADQDACdASoYABgAPjEUiEKiISEUBqggAwS2AE6ZQeVZp33PyQPmJwALdJ6CXrAPQU/UD0qPYV/bT0cLtx+gcpoeBfd84n/XMaIp1HnTZttQn+Qf0P/WhmDPdHvrwQKk2f1bMeBO0RqvA1SJc7r8XmwA/vhVOGGFTFfuWZ/Fi092ngfOVKFvOn+4+l3nKPTw44wb5/8TpvRv6bcveLS0X7/yBetEL7RVgwP8AMHFwDolEJebPXx4yjPkezHa/VCFjhsFeck22GIDbIbCt8yj/RGxU8JqT//qmGPURu3zTw+YqCOJ8hQR6v2N+VoYeseXof1A46iXTUSu0ZL0u/PGI0rUCvybz+l3hq0tqzT+/4Vq/fe28gVVT9UQCyyg/uEkpKjBqM5tu2pQdguX/oQEd+1pp/1SbhgPd6FmXc5t+qKvGaZ8R84cG4IJA7v/nx8WdcKyViFM1Ytol/ciQ/3jtJS0Pg0NzVbJbvCzS5I0PRzOjfoHYqjz/t/wLuyD9h6R/6Vcgbya/msodn93byieF0S5C1iiE7HtHpOxWXZT3r/qUqPuXwRBP+lT0LED5OuT1eRUdLZARwdDeU0f6ow2fMs80sVDq7nsIVCi1EwTMHLjgV/5l/5P9/7T0qyLStP+hsrm6/4yo9rSzdvx34nsz6yVwCKXUWlHP36IvNB7wC62S2kUYaal7rH+QtG7tDr8mMx/2GCAAAA=",
+  ChristmasRuneSpeed:
+    "data:image/webp;base64,UklGRkQDAABXRUJQVlA4WAoAAAAQAAAAFwAAFwAAQUxQSN0AAAABkCJt2/pVD+7R3SWzANdqlUqy6JIYkiYSmR2wC/4Jt3NOcpdvfvPNO3f4yccSImIClLHu+kOd3nIwgl/tYQUHmBkMhFRf4QCLmMw2AhFxcyxkKNjHe1IdaynVORxZHad5sSaIyP6PizxJC/whNKJKUr+5EONPoaQKLMSTk6S8Fywg4jymM6IAx1LCPC7A/FNNrDMI40uppFJvIURsStKD9yHYl9gMzkIgphHwb6OWj7hs9iVJZZc4wCzBsZmivD28efCGOX6UpknTwP0H4i+1ytybOywqWb12ucUSSQBWUDggQAIAAHAOAJ0BKhgAGAA+MRSIQqIhIRQGqCADBLYATplxZAe2ZgF1E/kvtV3ADeAeQB1AH6m9YB6AH6q+mR+wHwMfsJ+zPsy0cnHg/sTvctR7/sPTBzbfM/sAfpx/mPyv4wD9YA6fnpo98Ztrw9LCj0VHX7rz6IHwDlMz0+LPEgAA/vnI8+BJdn4hktTbD/B+ZfJpxd3vGX/OvBv/P/x6nnVeNta8RXzGHt50/yexLxvu8pM4Wj5S6ICD3ArR8GcHLcak2i3/+VUMip6RtcuThyuf16ELmgCk7k1jHVNxY6EXYoMAGtOH9F++VaVoEKGuNIyBXbjf0yf0+uUUkwdEDirVafZ3EpCKGWTGp4J3QyVS4lHuGT8QP8SERnnPJ6cB0eK+Ttr/fqS+dxadL/7W+rnW5BPtBgFeJJC9dTdbv2+yO3f++t1V4TXMCzxjfoAA06J//WjvGPMCX3FhgxwZVxFRJ1M8eURI8r5muccOkfaM0vh8L4QcLjnNT+YflhKSNBxgA3+wS+BjKQptcM4fFGNJwm/zDjiJnEfOn/z8uHbH/zb0oCi175fdmB7NeJqQGKu72N1oO4Tf8xH2/4kBGsMYWrQMpmis3Bl8FMuXDr9aULJQUXDC7pHukN/Ngmtav76d+WkPsMM+60fS8f/usS/joozBbu7+La4/wMzbleT8y9Cs8DQaV9FYfNIH6rLf5LhKff2KFwpMByNarN57RuYxPpv7q91jA6qc4cGKUS/hEjwucK/xSljynqZqmKSiAAAAAA==",
 };
+
+function getPlayerStatIconsForCategory(catPrefix) {
+  switch (catPrefix) {
+    case "Prism":
+      return {
+        bulk: "PrismRuneBulk",
+        luck: "PrismRuneLuck",
+        speed: "PrismRuneSpeed",
+      };
+    case "Football":
+      return { bulk: "Football", luck: "Football", speed: "FootballSpeed" };
+    case "Halloween":
+      return {
+        bulk: "HalloweenRuneBulk",
+        luck: "HalloweenRuneLuck",
+        speed: "HalloweenRuneSpeed",
+      };
+    case "Thanksgiving":
+      return {
+        bulk: "Thanksgiving",
+        luck: "Thanksgiving",
+        speed: "Thanksgiving",
+      };
+    case "Christmas":
+      return {
+        bulk: "ChristmasRuneBulk",
+        luck: "Christmas",
+        speed: "ChristmasRuneSpeed",
+      };
+    default:
+      return { bulk: "RuneBulk", luck: "RuneLuck", speed: "RuneSpeed" };
+  }
+}
 const MAX_PINNED_RUNES = 15;
 const GUIDE_PAGE_SIZE = 9;
 const GUIDE_MIN_MAX_SECONDS = 3; // Hide runes maxable in < 3s
@@ -4121,14 +4193,14 @@ const GUIDE_EVENT_STATS = [
   {
     key: "HalloweenRuneBulk",
     label: "Halloween Bulk",
-    icon: "Halloween",
+    icon: "HalloweenRuneBulk",
     isEvent: true,
     rpsCat: "Halloween RPS",
   },
   {
     key: "HalloweenRuneLuck",
     label: "Halloween Luck",
-    icon: "Halloween",
+    icon: "HalloweenRuneLuck",
     isEvent: true,
     rpsCat: "Halloween RPS",
   },
@@ -4163,7 +4235,7 @@ const GUIDE_EVENT_STATS = [
   {
     key: "ChristmasRuneBulk",
     label: "Christmas Bulk",
-    icon: "Christmas",
+    icon: "ChristmasRuneBulk",
     isEvent: true,
     rpsCat: "Christmas RPS",
   },
@@ -4558,7 +4630,7 @@ function renderPinnedRunes() {
         item.prof.runesPerSec,
         item.packObj,
         item.prof.bulk,
-        { realm: item.realm, packName: item.packName, showPackBadge: true },
+        { realm: item.realm, packName: item.packName, showPackBadge: false },
       ),
     )
     .join("");
