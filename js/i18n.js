@@ -7,7 +7,7 @@
   "use strict";
 
   const STORAGE_KEY = "ni_sim_language";
-  const SUPPORTED_LANGS = ["en", "es", "pt", "ar"];
+  const SUPPORTED_LANGS = ["en", "es", "pt", "fr", "ar"];
   let currentLang = "en";
   let isApplying = false;
   let observer = null;
@@ -3190,6 +3190,1010 @@
   for (const _lang of ["es", "pt", "ar"]) {
     Object.assign(EXACT[_lang], EXTRA_TERMS[_lang]);
   }
+  EXACT.fr = {
+    "Noob Incremental": "Noob Incremental",
+    "Rune & Prism Simulator": "Simulateur de Runes et Prismes",
+    "Noob Incremental Simulator": "Simulateur Noob Incremental",
+    "NI Rune & Prism Simulator": "Simulateur de Runes et Prismes NI",
+    by: "par",
+    "Rune Mode": "Mode Runes",
+    "Prism Mode": "Mode Prisme",
+    Other: "Autres",
+    Brightness: "Luminosité",
+    "Switch to Light Mode": "Passer en mode clair",
+    "Switch to Dark Mode": "Passer en mode sombre",
+    "Toggle Dark / Light Mode": "Basculer mode sombre / clair",
+    "Adjust Light Mode brightness": "Ajuster la luminosité du mode clair",
+    "Calculator Mode": "Mode de calculatrice",
+    "All Values and Calculations shown here are estimates and may not reflect actual gameplay. Use for reference only.":
+      "Toutes les valeurs et calculs affichés sont des estimations et peuvent différer du jeu réel. À titre indicatif uniquement.",
+    Language: "Langue",
+    "Player Stats": "Statistiques du Joueur",
+    "Normal RPS": "RPS Normal",
+    "Prism RPS": "RPS de Prisme",
+    "Football RPS": "RPS de Football",
+    "Halloween RPS": "RPS d'Halloween",
+    "Thanksgiving RPS": "RPS de Thanksgiving",
+    "Christmas RPS": "RPS de Noël",
+    "Normal Rune Bulk": "Quantité de Runes Normales",
+    "Normal Rune Luck (×)": "Chance de Runes Normales (×)",
+    "Normal Rune Speed (s)": "Vitesse de Runes Normales (s)",
+    "Prism Rune Bulk": "Qté Runes Prisme",
+    "Prism Rune Luck (×)": "Chance de Runes de Prisme (×)",
+    "Prism Rune Speed (s)": "Vitesse de Runes de Prisme (s)",
+    "Football Rune Bulk": "Qté Runes Football",
+    "Football Rune Luck (×)": "Chance de Runes de Football (×)",
+    "Football Rune Speed (s)": "Vitesse de Runes de Football (s)",
+    "Halloween Rune Bulk": "Qté Runes Halloween",
+    "Halloween Rune Luck (×)": "Chance de Runes d'Halloween (×)",
+    "Halloween Rune Speed (s)": "Vitesse de Runes d'Halloween (s)",
+    "Thanksgiving Rune Bulk": "Qté Runes Thanksgiving",
+    "Thanksgiving Rune Luck (×)": "Chance de Runes de Thanksgiving (×)",
+    "Thanksgiving Rune Speed (s)": "Vitesse de Runes de Thanksgiving (s)",
+    "Christmas Rune Bulk": "Qté Runes Noël",
+    "Christmas Rune Luck (×)": "Chance de Runes de Noël (×)",
+    "Christmas Rune Speed (s)": "Vitesse de Runes de Noël (s)",
+    BULK: "QTÉ",
+    LUCK: "CHANCE",
+    SPEED: "VIT.",
+    "Luck = 1": "Chance = 1",
+    "Luck = 1: ON": "Chance = 1 : OUI",
+    "Luck = 1: OFF": "Chance = 1 : NON",
+    "Toggle active Rune Luck = 1 without overwriting input":
+      "Forcer la Chance de Rune = 1 sans écraser la valeur saisie",
+    "Current Friend Boost": "Bonus d'Amis Actuel",
+    "Current Friend Boost percentage": "Pourcentage actuel du Bonus d'Amis",
+    Set: "Définir",
+    "Set ✓": "Défini ✓",
+    "Set current Rune Bulk & Friend Boost as your base":
+      "Définir la Quantité de Runes et le Bonus d'Amis actuels comme base",
+    "Base not set — click Set": "Base non définie — cliquez sur Définir",
+    "Bulk changed — adjust FB slider & press Set":
+      "Quantité modifiée — ajustez le curseur BA et cliquez sur Définir",
+    "Set slider & press Set to lock base":
+      "Ajustez le curseur et cliquez sur Définir pour verrouiller la base",
+    "Raw RPS": "RPS Brut",
+    "FB Boosted RPS": "RPS avec BA",
+    "Active Luck": "Chance Active",
+    "Rune Selection": "Sélection de Rune",
+    Realm: "Royaume",
+    "Opening Rune": "Rune à Ouvrir",
+    "Select Rune": "Sélectionner une Rune",
+    "Noobinials ignore luck": "Les Noobinials ignorent la chance",
+    "Full Luck": "Pleine Chance",
+    "All non-Common rarities scale at full 1.0x Luck exponent":
+      "Toutes les raretés non Communes évoluent avec un exposant de Chance de 1.0x",
+    "Rune Pool": "Liste des Runes",
+    "Farm Guide": "Guide de Farm",
+    "Rune Pool Views": "Vues de la Liste des Runes",
+    "Pinned Runes": "Runes Épinglées",
+    "Sorted by easiest to get": "Trié de la plus facile à obtenir",
+    "Sorted by Easiest to Get": "Trié de la plus facile à obtenir",
+    "Pin limit reached (15/15) — unpin a rune first.":
+      "Limite d'épingles atteinte (15/15) — désépinglez d'abord une rune.",
+    "Pin limit reached (15/15)": "Limite d'épingles atteinte (15/15)",
+    "Pin rune": "Épingler la rune",
+    "Unpin rune": "Désépingler la rune",
+    Clear: "Effacer",
+    "Clear All": "Tout Effacer",
+    Math: "Maths",
+    Odds: "Prob.",
+    "Toggle between single expected ETA and Lucky / Median / Unlucky percentiles":
+      "Basculer entre le temps estimé et les percentiles Chanceux / Médiane / Malchanceux",
+    Rune: "Rune",
+    "Base Chance": "Chance Base",
+    "Current Chance": "Chance Actuelle",
+    "Drops/s": "Obt./s",
+    "Expected drops per second": "Obtentions attendues par seconde",
+    "Est. Time": "Temps Est.",
+    ETA: "ETA",
+    Forever: "Jamais",
+    Instant: "Instantané",
+    "Prestige (empty = All Non-Event)": "Prestige (vide = Hors Événement)",
+    "Auto (All)": "Auto (Tout)",
+    "Clear prestige to show all non-event runes":
+      "Effacer le prestige pour afficher toutes les runes hors événement",
+    "Target Stats (select 1 or more)": "Stats Cibles (choisir 1 ou plus)",
+    "+ Event Stats": "+ Stats Événement",
+    "Smart RPS Window": "Fenêtre RPS Intelligente",
+    "Smart RPS farming window used to estimate reachable rune levels":
+      "Fenêtre de farm RPS utilisée pour estimer les niveaux atteignables",
+    "Use the level set in Current Level":
+      "Utiliser le niveau défini dans Niveau Actuel",
+    "All Non-Event (hiding <3s max)": "Hors Événement (masquant max <3s)",
+    "← Prev": "← Préc.",
+    "Next →": "Suiv. →",
+    "Page 1 / 1": "Page 1 / 1",
+    "Checking rune stats via Cloudflare Worker…":
+      "Vérification des stats via Cloudflare Worker…",
+    "Too many requests — slow down a moment.":
+      "Trop de requêtes — patientez un instant.",
+    "No runes match the selected filters.":
+      "Aucune rune ne correspond aux filtres sélectionnés.",
+    "Rune Bulk": "Qté Runes",
+    "Rune Luck": "Chance Runes",
+    "Tier Luck": "Chance Palier",
+    "Tier Bulk": "Qté Palier",
+    Prism: "Prisme",
+    Oofs: "Oofs",
+    "Prism Bulk": "Qté Prisme",
+    "Prism Luck": "Chance Prisme",
+    "Football Bulk": "Qté Football",
+    "Football Luck": "Chance Football",
+    "Halloween Bulk": "Qté Halloween",
+    "Halloween Luck": "Chance Halloween",
+    "Spooky Oofs": "Oofs Effrayants",
+    "Thanksgiving Bulk": "Qté Thanksgiving",
+    "Thanksgiving Luck": "Chance Thanksgiving",
+    "Turkey Oofs": "Oofs de Dinde",
+    "Christmas Bulk": "Qté Noël",
+    "Christmas Luck": "Chance Noël",
+    "Rune Target Level": "Niveau Cible de Rune",
+    Level: "Niveau",
+    Copies: "Copies",
+    "View Rune": "Voir la Rune",
+    "Current Level (0–500)": "Niveau Actuel (0–500)",
+    "Target Level (1–500)": "Niveau Cible (1–500)",
+    "Current Copies": "Copies Actuelles",
+    "Target Copies": "Copies Cibles",
+    CURR: "ACT.",
+    LVL: "NIV.",
+    QTY: "QTÉ",
+    MAX: "MAX",
+    "Set to max level": "Définir au niveau maximum",
+    Target: "Cible",
+    "No stat data available for this rune.":
+      "Aucune donnée de statistique disponible pour cette rune.",
+    "Rune stats API not configured yet.":
+      "L'API de statistiques des runes n'est pas encore configurée.",
+    "Loading stats...": "Chargement des stats...",
+    "Enter valid levels": "Saisissez des niveaux valides",
+    "Enter valid copy amounts": "Saisissez des quantités de copies valides",
+    "Target copies must be greater than zero.":
+      "Les copies cibles doivent être supérieures à zéro.",
+    "Travel back in time to achieve that":
+      "Remontez dans le temps pour réaliser cela",
+    "0s (Already Reached)": "0s (Déjà Atteint)",
+    "Rolling Simulator": "Simulateur de Tirages",
+    IDLE: "INACTIF",
+    RUNNING: "EN COURS",
+    "Roll Amount:": "Nombre de Tirages :",
+    "Roll Once (": "Tirer Une Fois (",
+    "Start Auto-Open": "Lancer l'Ouverture Auto",
+    "Stop Auto-Open": "Arrêter l'Ouverture Auto",
+    "Reset Stats": "Réinitialiser les Stats",
+    "Fast-forward:": "Avance rapide :",
+    "Ready to roll": "Prêt à tirer",
+    "Runes Opened": "Runes Ouvertes",
+    "Simulated Time": "Temps Simulé",
+    "All Rolled Runes": "Toutes les Runes Obtenues",
+    "No rolls recorded in this session":
+      "Aucun tirage enregistré dans cette session",
+    "Rune Sacrifice": "Sacrifice de Rune",
+    "Sacrifice Rune": "Rune de Sacrifice",
+    "Select Sacrifice Rune": "Sélectionner une Rune de Sacrifice",
+    "Search sacrifice rune or pack...":
+      "Rechercher une rune ou un pack de sacrifice...",
+    "Close picker": "Fermer le sélecteur",
+    "Current Level (1–100)": "Niveau Actuel (1–100)",
+    "Wanted Level (1–100)": "Niveau Souhaité (1–100)",
+    WANT: "SOUH.",
+    "Estimated Time (Lvl 1 → Lvl 100)": "Temps Estimé (Niv. 1 → Niv. 100)",
+    "Enter a valid level number": "Saisissez un numéro de niveau valide",
+    "Prism Income": "Revenus de Prisme",
+    "Set your Prism RPS by selecting a prism rune":
+      "Définissez votre RPS de Prisme en sélectionnant une rune de prisme",
+    "Prism / Cycle": "Prisme / Cycle",
+    "Cycle Length (s)": "Durée du Cycle (s)",
+    "Weekend Boosted Prism": "Prisme avec Bonus Week-end",
+    "(1.5× Prisms)": "(1.5× Prismes)",
+    "Use Normal Prism / Cycle": "Utiliser Prisme / Cycle Normal",
+    "Use Weekend Boosted Prism": "Utiliser le Prisme Week-end",
+    "Use Weekend Boosted Prism (1.5×)": "Utiliser le Prisme Week-end (1.5×)",
+    "Prism / Sec": "Prisme / Sec",
+    Cycle: "Cycle",
+    "Auto (1.5×)": "Auto (1.5×)",
+    "Passive Prism Income": "Revenus Passifs de Prisme",
+    "Time Duration": "Durée",
+    SPAN: "DURÉE",
+    TIME: "TEMPS",
+    "Presets:": "Préréglages :",
+    "Supports combined formats e.g. 2d 4h 30m":
+      "Prend en charge les formats combinés, ex. 2d 4h 30m",
+    "Include Weekend Boost": "Inclure le Bonus Week-end",
+    "Weekend Boost Time": "Durée du Bonus Week-end",
+    "(1.5×, max 52h)": "(1.5×, max 52h)",
+    WKND: "WKND",
+    "Max 2d 4h (52h)": "Max 2d 4h (52h)",
+    "Prism Generated": "Prisme Généré",
+    "Chest Estimator": "Estimateur de Coffres",
+    "Normal Chest": "Coffre Normal",
+    "Golden Chest": "Coffre Doré",
+    "Diamond Chest": "Coffre en Diamant",
+    "T1 Trial Chest": "Coffre d'Épreuve T1",
+    "T2 Trial Chest": "Coffre d'Épreuve T2",
+    "T3 Trial Chest": "Coffre d'Épreuve T3",
+    "Claimed in Weekend boost": "Réclamé pendant le bonus week-end",
+    Open: "Ouvrir",
+    Reset: "Réinitialiser",
+    Reward: "Récompense",
+    "Expected Total": "Total Attendu",
+    "Expedition Prism Estimation": "Estimation de Prisme en Expédition",
+    "Estimations may be inaccurate, use to get a general idea of your prism gain.":
+      "Les estimations peuvent être imprécises ; utilisez-les pour avoir une idée générale de votre gain de prisme.",
+    "Expedition Time": "Temps d'Expédition",
+    "Toggle all expeditions": "Basculer toutes les expéditions",
+    Expedition: "Expédition",
+    "Expected Prism": "Prisme Attendu",
+    "Include in Total": "Inclure dans le Total",
+    "Capsule Calculator": "Calculateur de Capsules",
+    "Capsule Pack": "Pack de Capsules",
+    "Capsule Bulk": "Quantité de Capsules",
+    "Capsule Luck": "Chance de Capsules",
+    "Minion Master Gamepass": "Passe de Jeu Minion Master",
+    "Opens 25% faster (1.175s → 0.94s per open)":
+      "Ouvre 25% plus vite (1.175s → 0.94s par ouverture)",
+    "Open Rate": "Cadence d'Ouverture",
+    "Cost / Sec": "Coût / Sec",
+    "Unit Cost": "Coût Unitaire",
+    "Est. Cost": "Coût Est.",
+    "Secret pity is factored into expected time & currency.":
+      "La pitié secrète est prise en compte dans le temps et la monnaie attendus.",
+    Minion: "Sbire",
+    "UI Upgrade Tree": "Arbre d'Améliorations IU",
+    "Prism UI Upgrade Tree": "Arbre d'Améliorations de Prisme",
+    Main: "Principal",
+    Football: "Football",
+    Halloween: "Halloween",
+    Gingerbread: "Pain d'Épices",
+    Hacker: "Hacker",
+    "Select UI Upgrade Tree": "Sélectionner l'Arbre d'Améliorations",
+    "Main (Prism) UI Upgrade Tree": "Arbre d'Améliorations Principal (Prisme)",
+    "Football (Goals) UI Upgrade Tree": "Arbre d'Améliorations Football (Buts)",
+    "Halloween (Candy Corn) UI Upgrade Tree":
+      "Arbre d'Améliorations Halloween (Bonbons)",
+    "Gingerbread UI Upgrade Tree": "Arbre d'Améliorations Pain d'Épices",
+    "Hacker (Hack Points) UI Upgrade Tree":
+      "Arbre d'Améliorations Hacker (Points de Hack)",
+    "Search upgrades...": "Rechercher des améliorations...",
+    "Mark All": "Tout Cocher",
+    "Mark Maxed": "Marquer au Max",
+    "Center Start": "Centrer le Départ",
+    "Fit All": "Tout Ajuster",
+    "Zoom In": "Zoomer",
+    "Zoom Out": "Dézoomer",
+    "Maxed:": "Au Max :",
+    "Remaining:": "Restant :",
+    "Cost:": "Coût :",
+    "Base Cost:": "Coût de Base :",
+    "Max Level:": "Niveau Max :",
+    "Max Boost:": "Bonus Max :",
+    "Stat Boost": "Bonus de Stat",
+    "Drag to pan, scroll to zoom, and hover any tile for cost & Total":
+      "Glissez pour déplacer, faites défiler pour zoomer et survolez une case pour voir le coût et le total",
+    "⚠️ Note: Displayed costs are base costs only — there is no way to log all costs for now.":
+      "⚠️ Remarque : Les coûts affichés sont uniquement les coûts de base — il est impossible d'enregistrer tous les coûts pour l'instant.",
+    Calculators: "Calculateurs",
+    "Factory Calculator": "Calculateur d'Usines",
+    "Factories / sec": "Usines / sec",
+    "Desired Tier": "Palier Souhaité",
+    "Tier Boosts": "Bonus de Palier",
+    "T2 Gen": "Gén. T2",
+    "T3 Gen": "Gén. T3",
+    "Generates T1, T2 & T3 simultaneously": "Génère T1, T2 et T3 simultanément",
+    "Generates T1 & T2 simultaneously": "Génère T1 et T2 simultanément",
+    "Generates T1 & T3 simultaneously": "Génère T1 et T3 simultanément",
+    "Generates T1 only (merges upward)":
+      "Génère T1 uniquement (fusionne vers le haut)",
+    "Total T1-Eq Needed": "Total Éq-T1 Requis",
+    "Time to Max All": "Temps pour Tout Maximiser",
+    Tier: "Palier",
+    "Max Needed": "Max Requis",
+    Time: "Temps",
+    "Yin / Yang Ascension": "Ascension Yin / Yang",
+    "Yin Level": "Niveau Yin",
+    "Yang Level": "Niveau Yang",
+    "Chronos Core": "Noyau Chronos",
+    Current: "Actuel",
+    GAIN: "GAIN",
+    "Total Chi Needed": "Total de Chi Requis",
+    "to Max.": "au Max.",
+    Roll: "Tirer",
+    Guide: "Guide",
+    "Close guide": "Fermer le guide",
+    "Reset to 100%": "Réinitialiser à 100%",
+    "Player Stats — Friend Boost (FB)":
+      "Statistiques du Joueur — Bonus d'Amis (BA)",
+    "Rune Target Level — Level & Copies Modes":
+      "Niveau Cible de Rune — Modes Niveau et Copies",
+    "Enter your current in-game": "Saisissez votre valeur actuelle en jeu pour",
+    and: "et",
+    "then slide": "puis faites glisser",
+    "to match your current in-game Friend Boost %.":
+      "pour correspondre à votre pourcentage actuel de Bonus d'Amis en jeu.",
+    Click: "Cliquez sur",
+    "to lock your current Bulk and Friend Boost as your baseline (it will show":
+      "pour verrouiller votre Quantité et votre Bonus d'Amis actuels comme base (il affichera",
+    "along with your Raw RPS and FB Boosted RPS).":
+      "ainsi que votre RPS Brut et votre RPS avec BA).",
+    Slide: "Faites glisser",
+    "to any other percentage (for example,":
+      "vers tout autre pourcentage (par exemple,",
+    ") to see your": ") pour voir votre",
+    "rescale automatically.": "se recalculer automatiquement.",
+    "Pick a rune and stay on": "Choisissez une rune et restez en mode",
+    "mode to enter your": "pour saisir votre",
+    "(or press": "(ou appuyez sur",
+    "to fill the cap).": "pour remplir le maximum).",
+    "Switch to": "Passez en mode",
+    "mode to calculate directly by copy counts instead of levels (supports shorthand like":
+      "pour calculer directement par nombre de copies au lieu de niveaux (accepte les abréviations comme",
+    or: "ou",
+    Tick: "Cochez",
+    "to preview the rune card on the right with its stats at your target level and the":
+      "pour prévisualiser la carte de la rune à droite avec ses statistiques au niveau cible et la barre",
+    "0 / next-level copies": "0 / copies du niveau suivant",
+    "bar.": ".",
+    "Enter how many of each chest type you plan to open, tick":
+      "Indiquez combien de coffres de chaque type vous comptez ouvrir, cochez",
+    "if opening during a weekend event, and press":
+      "si vous les ouvrez pendant un événement week-end, puis appuyez sur",
+    "Check the": "Consultez le détail",
+    "Reward / Expected Total": "Récompense / Total Attendu",
+    "breakdown below to see your expected Prisms, Enchant Shards, Dice, and other drops across all entered chests.":
+      "ci-dessous pour voir vos Prismes, Éclats d'Enchantement, Dés et autres récompenses attendus pour tous les coffres.",
+    "Click the": "Cliquez sur le sélecteur",
+    "selector to choose your rune, enter your":
+      "pour choisir votre rune, saisissez votre",
+    "and read the estimated farming time and copies needed below.":
+      "et consultez ci-dessous le temps de farm estimé et les copies nécessaires.",
+    "Enter your farming": "Saisissez votre",
+    "(or click a preset), optionally tick":
+      "de farm (ou cliquez sur un préréglage), cochez éventuellement",
+    "and set your": "et définissez votre",
+    "(up to 52h), and read your total":
+      "(jusqu'à 52h), puis consultez votre total de",
+    "below.": "ci-dessous.",
+    Common: "Commun",
+    Uncommon: "Peu Commun",
+    Rare: "Rare",
+    Epic: "Épique",
+    Legendary: "Légendaire",
+    Mythical: "Mythique",
+    Secret: "Secret",
+    Exotic: "Exotique",
+    "[MAX]": "[MAX]",
+    Air: "Air",
+    "Alien Cash": "Argent Alien",
+    "Alien XP": "EXP Alien",
+    "Alien Xp": "EXP Alien",
+    Ash: "Cendre",
+    Authority: "Autorité",
+    Bacon: "Bacon",
+    "Black Holes": "Trous Noirs",
+    Blackholes: "Trous Noirs",
+    Blaze: "Flamme",
+    Bones: "Os",
+    Bread: "Pain",
+    Bubbles: "Bulles",
+    Burden: "Fardeau",
+    "Candy Corn": "Bonbons Maïs",
+    Cash: "Argent",
+    Charcoal: "Charbon",
+    "Chariot Noob Power": "Puissance Noob de Char",
+    "Chariot Strength": "Force de Char",
+    Chips: "Jetons",
+    "C.Rune Bulk": "Qté R. Noël",
+    "C.Rune Luck": "Chance R. Noël",
+    "C.Rune Speed": "Vit. R. Noël",
+    "Christmas Rune Luck": "Chance Runes Noël",
+    "Christmas Rune Speed": "Vit. Runes Noël",
+    Coin: "Pièce",
+    Coins: "Pièces",
+    "Colosseum Damage": "Dégâts Colisée",
+    "Colosseum HP": "PV Colisée",
+    "Colosseum Hp": "PV Colisée",
+    Coral: "Corail",
+    "Dark Magic": "Magie Noire",
+    "Dojo Scrolls": "Parchemins Dojo",
+    "Training XP": "EXP d'Entraînement",
+    "Dojo XP Gain": "EXP d'Entraînement",
+    Egg: "Œuf",
+    Eyeballs: "Yeux",
+    Feathers: "Plumes",
+    Fire: "Feu",
+    "F. Rune Bulk": "Qté R. Football",
+    "F. Rune Luck": "Chance R. Football",
+    "F.Rune Bulk": "Qté R. Football",
+    "F.Rune Luck": "Chance R. Football",
+    "Football Rune Luck": "Chance Runes Football",
+    Gears: "Engrenages",
+    Gem: "Gemme",
+    Gems: "Gemmes",
+    Ghost: "Fantôme",
+    Gifts: "Cadeaux",
+    Glory: "Gloire",
+    Goals: "Buts",
+    "Hack Points": "Points de Hack",
+    "H.Rune Bulk": "Qté R. Halloween",
+    "H.Rune Luck": "Chance R. Halloween",
+    "H.Rune Speed": "Vit. R. Halloween",
+    "Halloween Rune Luck": "Chance Runes Halloween",
+    "Halloween Rune Speed": "Vit. Runes Halloween",
+    Ice: "Glace",
+    "Item Generator Amount": "Qté Générateur d'Objets",
+    Jingles: "Grelots",
+    Knowledge: "Savoir",
+    Meat: "Viande",
+    Milk: "Lait",
+    "Minion Capsule Luck": "Chance Capsule Sbire",
+    "Minion Capsule Open": "Ouverture Capsule Sbire",
+    Momentum: "Élan",
+    Moon: "Lune",
+    Oil: "Pétrole",
+    "Oni Damage": "Dégâts Oni",
+    Oof: "Oof",
+    "Ores Stats": "Stats Minerais",
+    Pearl: "Perle",
+    "Ore Damage": "Dégâts Minerais",
+    "Pickaxe Damage": "Dégâts Pioche",
+    Pies: "Tartes",
+    Planets: "Planètes",
+    Planks: "Planches",
+    "P.Rune Bulk": "Qté R. Prisme",
+    "P.Rune Luck": "Chance R. Prisme",
+    "P.Rune Speed": "Vit. R. Prisme",
+    "Prism Rune Luck": "Chance Runes Prisme",
+    "Prism Rune Speed": "Vit. Runes Prisme",
+    Pumpkin: "Citrouille",
+    "Pumpkin XP": "EXP Citrouille",
+    "Pumpkin Xp": "EXP Citrouille",
+    Radiance: "Éclat",
+    Rebirth: "Renaissance",
+    "Rune Speed": "Vit. Runes",
+    "Sakura Petals": "Pétales de Sakura",
+    Sand: "Sable",
+    "Sea Points": "Points Marins",
+    "Shovel Damage": "Dégâts Pelle",
+    Snow: "Neige",
+    "Snow Bag Capacity": "Capacité Sac de Neige",
+    Souls: "Âmes",
+    "Space Points": "Points Spatiaux",
+    "Spell Bulk": "Qté Sorts",
+    "Spell Luck": "Chance Sorts",
+    Spells: "Sorts",
+    "Spirit Orbs": "Orbes Spirituels",
+    "Spooky Oof": "Oof Effrayant",
+    Starlight: "Lumière Stellaire",
+    Stars: "Étoiles",
+    Steam: "Vapeur",
+    Sweets: "Friandises",
+    "Sword Damage": "Dégâts Épée",
+    "T.Rune Bulk": "Qté R. Thanksgiving",
+    "T.Rune Luck": "Chance R. Thanksgiving",
+    "T.Rune Speed": "Vit. R. Thanksgiving",
+    "Thanksgiving Rune Luck": "Chance Runes Thanksgiving",
+    "Thanksgiving Rune Speed": "Vit. Runes Thanksgiving",
+    Thunder: "Tonnerre",
+    "Torii Seals": "Sceaux Torii",
+    "Trash Cash": "Argent Déchets",
+    "Turkey Damage": "Dégâts Dinde",
+    "Turkey Oof": "Oof de Dinde",
+    Water: "Eau",
+    Wheat: "Blé",
+    Wood: "Bois",
+    Yang: "Yang",
+    Yin: "Yin",
+    "Realm 1": "Royaume 1",
+    "Realm 2": "Royaume 2",
+    "Realm 3": "Royaume 3",
+    "Realm 4": "Royaume 4",
+    "Realm 5": "Royaume 5",
+    "Realm 6": "Royaume 6",
+    "Realm 7": "Royaume 7",
+    Basic: "Basique",
+    Super: "Super",
+    Advanced: "Avancé",
+    "Cosmic Prism": "Prisme Cosmique",
+    "Pro Hacker": "Hacker Pro",
+    Awakend: "Éveillé",
+    Snowy: "Enneigé",
+    Deepcore: "Cœur Profond",
+    Shard: "Éclat",
+    Winter: "Hiver",
+    "Lumber Jack": "Bûcheron",
+    Dunes: "Dunes",
+    Sunfire: "Feu Solaire",
+    "Sunstorm Prism": "Prisme Tempête Solaire",
+    "Mini Noobinial": "Mini Noobinial",
+    Cosma: "Cosma",
+    Light: "Lumière",
+    Dark: "Ténèbres",
+    Underwater: "Sous-Marin",
+    Atlantis: "Atlantide",
+    "Aquatic Prism": "Prisme Aquatique",
+    "Mini Non Noobinial": "Mini Non-Noobinial",
+    Ares: "Arès",
+    Apollo: "Apollon",
+    Zeus: "Zeus",
+    Colloseum: "Colisée",
+    Sakura: "Sakura",
+    Torii: "Torii",
+    Bushido: "Bushido",
+    Oni: "Oni",
+    Spooky: "Effrayant",
+    Witch: "Sorcière",
+    Thanksgiving: "Thanksgiving",
+    Turkey: "Dinde",
+    Jingle: "Grelot",
+    Gift: "Cadeau",
+    "Absolute Darkness": "Ténèbres Absolues",
+    "Absolute Divinity": "Divinité Absolue",
+    "Absolute Zero": "Zéro Absolu",
+    Abyss: "Abîme",
+    Adept: "Adepte",
+    Aetherion: "Éthérion",
+    Affine: "Affine",
+    "Air Shard": "Éclat d'Air",
+    Alien: "Extraterrestre",
+    "Ancient City": "Cité Antique",
+    "Ancient Cogwheel": "Rouage Antique",
+    "Ancient Fragment": "Fragment Antique",
+    "Angelic Goodness": "Bonté Angélique",
+    "Anti-Cheat": "Anti-Triche",
+    Anubis: "Anubis",
+    Apex: "Apogée",
+    Aqua: "Aqua",
+    Arctic: "Arctique",
+    Ascended: "Ascendant",
+    Ashen: "Cendré",
+    "Ashes of a God": "Cendres d'un Dieu",
+    Asteroid: "Astéroïde",
+    Atlantic: "Atlantique",
+    Atomic: "Atomique",
+    Avalanche: "Avalanche",
+    "Awakened Pro": "Pro Éveillé",
+    Backdoor: "Porte Dérobée",
+    Banshee: "Banshee",
+    Battle: "Bataille",
+    "Beyond The Galaxy": "Au-Delà de la Galaxie",
+    "Beyond The Multiverse": "Au-Delà du Multivers",
+    "Beyond The Stars": "Au-Delà des Étoiles",
+    "Big Noob": "Grand Noob",
+    "Biggest Noob of all time": "Le Plus Grand Noob de Tous les Temps",
+    "Biggest Present": "Le Plus Grand Cadeau",
+    Black: "Noir",
+    "Black Cat": "Chat Noir",
+    "Black Hole": "Trou Noir",
+    Blizzard: "Blizzard",
+    Bloodshed: "Bain de Sang",
+    Bloom: "Floraison",
+    Blossom: "Fleur",
+    Bolt: "Éclair",
+    Broomstick: "Balai Volant",
+    "Brute Force": "Force Brute",
+    Bud: "Bourgeon",
+    Cactus: "Cactus",
+    Carnage: "Carnage",
+    Carol: "Chant de Noël",
+    Cauldron: "Chaudron",
+    "Cave Guardian": "Gardien de la Grotte",
+    Cavern: "Caverne",
+    Ceasar: "César",
+    Celestia: "Célestia",
+    Celestial: "Céleste",
+    Champion: "Champion",
+    "Chaotic Destruction": "Destruction Chaotique",
+    Charge: "Charge",
+    "Cherry Blossom": "Fleur de Cerisier",
+    "Cherry Spirit": "Esprit du Cerisier",
+    Chime: "Carillon",
+    Choir: "Chœur",
+    "Christmas Bells": "Cloches de Noël",
+    "Christmas Endings": "Fins de Noël",
+    "Christmas Miracle": "Miracle de Noël",
+    "Christmas Snow": "Neige de Noël",
+    "Christmas Wonder": "Merveille de Noël",
+    Chroma: "Chroma",
+    Cinderfall: "Pluie de Cendres",
+    Cipher: "Chiffrement",
+    Clash: "Affrontement",
+    Cloud: "Nuage",
+    Club: "Massue",
+    Cluster: "Amas",
+    Cobweb: "Toile d'Araignée",
+    Coffin: "Cercueil",
+    Cold: "Froid",
+    "Colossal Noob": "Noob Colossal",
+    Combat: "Combat",
+    Comet: "Comète",
+    "Connor Hacked it": "Connor l'a Hacké",
+    Conquest: "Conquête",
+    Copper: "Cuivre",
+    Corner: "Corner",
+    Cornucopia: "Corne d'Abondance",
+    "Cosmic Origin": "Origine Cosmique",
+    Courage: "Courage",
+    Coven: "Sabbat",
+    Covenmist: "Brume du Sabbat",
+    Cranberry: "Canneberge",
+    Creation: "Création",
+    Creepy: "Sinistre",
+    Crow: "Corbeau",
+    Cryptography: "Cryptographie",
+    Crystalborn: "Né du Cristal",
+    Cursed: "Maudit",
+    "DDOS Attack": "Attaque DDoS",
+    "Dark Elemental": "Élémentaire Sombre",
+    "Dark Genesis": "Genèse Sombre",
+    Dawnshard: "Éclat de l'Aube",
+    Daylight: "Lumière du Jour",
+    Decryption: "Déchiffrement",
+    "Dedicated Pro": "Pro Dévoué",
+    "Deep Sea": "Mer Profonde",
+    "Deep Spirit": "Esprit des Profondeurs",
+    Deepwood: "Bois Profond",
+    Defence: "Défense",
+    Demon: "Démon",
+    "Demonic Evil": "Mal Démoniaque",
+    "Desert Jewel": "Joyau du Désert",
+    Destiny: "Destin",
+    Destruction: "Destruction",
+    Dimensional: "Dimensionnel",
+    Discipline: "Discipline",
+    Divine: "Divin",
+    "Divine Bell": "Cloche Divine",
+    "Divine Gate": "Porte Divine",
+    "Divine Gates": "Portes Divines",
+    "Divine Light": "Lumière Divine",
+    "Divine Petals": "Pétales Divins",
+    Divinity: "Divinité",
+    Dominion: "Domination",
+    Doomed: "Condamné",
+    "Dragon Shard": "Éclat de Dragon",
+    Dribble: "Dribble",
+    Drift: "Dérive",
+    Drumstick: "Cuisse de Dinde",
+    Dune: "Dune",
+    Dust: "Poussière",
+    "Earth Shard": "Éclat de Terre",
+    Earthshaker: "Brise-Terre",
+    Echo: "Écho",
+    Eclipse: "Éclipse",
+    Eldritch: "Surnaturel",
+    "Elemental Creation": "Création Élémentaire",
+    "Elemental Of Light": "Élémentaire de Lumière",
+    "Elemental Shard": "Éclat Élémentaire",
+    Elite: "Élite",
+    Encryption: "Chiffrement",
+    Enigma: "Énigme",
+    "Eternal Feast": "Festin Éternel",
+    "Eternal Sakura": "Sakura Éternel",
+    "Eternal Sand": "Sable Éternel",
+    "Eternal Style": "Style Éternel",
+    "Eternal Thunder": "Tonnerre Éternel",
+    Eternis: "Éternis",
+    Ethereal: "Éthéré",
+    "Event Horizon": "Horizon des Événements",
+    Everfrost: "Givre Éternel",
+    Expert: "Expert",
+    Expliot: "Exploit",
+    Fade: "Fondu",
+    Femur: "Fémur",
+    "Fight Strategy": "Stratégie de Combat",
+    Finale: "Final",
+    "Fire Shard": "Éclat de Feu",
+    Firewall: "Pare-Feu",
+    Fish: "Poisson",
+    Flake: "Flocon",
+    Flare: "Éruption",
+    Forest: "Forêt",
+    Fractal: "Fractale",
+    Freezing: "Glacial",
+    Frost: "Givre",
+    Frostwave: "Vague de Givre",
+    Frozen: "Gelé",
+    "Frozen Water": "Eau Gelée",
+    Fury: "Fureur",
+    "Galactic Chaos": "Chaos Galactique",
+    "Galactic Shard": "Éclat Galactique",
+    Gate: "Porte",
+    Ghastly: "Spectral",
+    "Ghost Rider": "Cavalier Fantôme",
+    "Giant Noob": "Noob Géant",
+    Glacier: "Glacier",
+    Glitched: "Bugué",
+    Glow: "Lueur",
+    Gobbler: "Glouton",
+    "Godlike Lightning": "Foudre Divine",
+    Godshard: "Éclat Divin",
+    "Gold Star": "Étoile d'Or",
+    Golemheart: "Cœur de Golem",
+    Grandmaster: "Grand Maître",
+    Gratitude: "Gratitude",
+    Graveyard: "Cimetière",
+    Gravity: "Gravité",
+    Gravy: "Sauce",
+    Greater: "Supérieur",
+    Hagshadow: "Ombre de Sorcière",
+    Hail: "Grêle",
+    Hamper: "Panier",
+    Hanami: "Hanami",
+    "Hard Wood": "Bois Dur",
+    Harmony: "Harmonie",
+    Harvest: "Récolte",
+    "Harvest Crown": "Couronne de Récolte",
+    "Harvest King": "Roi de la Récolte",
+    "Harvest Lord": "Seigneur de la Récolte",
+    Haunted: "Hanté",
+    Header: "Tête",
+    "Headless Horseman": "Cavalier sans Tête",
+    Health: "Santé",
+    Helios: "Hélios",
+    "Hex Dust": "Poussière de Sort",
+    Hill: "Colline",
+    Hollow: "Creux",
+    Honor: "Honneur",
+    Horn: "Corne",
+    Horus: "Horus",
+    "Huge Noob": "Noob Énorme",
+    Hyperlight: "Hyperlumière",
+    "Ice Age": "Âge de Glace",
+    "Ice Shard": "Éclat de Glace",
+    Icebound: "Pris dans la Glace",
+    Icey: "Glacé",
+    Iconic: "Iconique",
+    Immortal: "Immortel",
+    "Immortal Sun": "Soleil Immortel",
+    Incomparable: "Incomparable",
+    Inferno: "Enfer",
+    Infinite: "Infini",
+    "Infinite Darkness": "Ténèbres Infinies",
+    "Infinite Flood": "Déluge Infini",
+    "Infinite Skill": "Compétence Infinie",
+    Initiate: "Initié",
+    "Insanely Pro": "Follement Pro",
+    Invasion: "Invasion",
+    "Jingle Bells": "Vive le Vent",
+    Kami: "Kami",
+    Katana: "Katana",
+    Kernel: "Noyau",
+    Kickoff: "Coup d'Envoi",
+    "Krampus Crest": "Blason de Krampus",
+    Lake: "Lac",
+    Lantern: "Lanterne",
+    Laurel: "Laurier",
+    Learner: "Apprenti",
+    "Legends of the Woods": "Légendes des Bois",
+    Lesser: "Inférieur",
+    Lich: "Liche",
+    "Light Genesis": "Genèse de Lumière",
+    "Light Shard": "Éclat de Lumière",
+    Limitless: "Sans Limite",
+    Little: "Petit",
+    Log: "Bûche",
+    "Lord Of Atlantis": "Seigneur de l'Atlantide",
+    "Lord of Atlantis": "Seigneur de l'Atlantide",
+    "Low Tide": "Marée Basse",
+    Loyalty: "Loyauté",
+    Lucent: "Lumineux",
+    Lumina: "Lumina",
+    Lyric: "Lyrique",
+    Magnetar: "Magnétar",
+    Maple: "Érable",
+    Marrow: "Moelle",
+    Mask: "Masque",
+    Master: "Maître",
+    Masterkey: "Passe-Partout",
+    "Mega Bell": "Méga Cloche",
+    Mermaid: "Sirène",
+    "Metal Shard": "Éclat de Métal",
+    Meteor: "Météore",
+    Midnight: "Minuit",
+    "Mini Noob": "Mini Noob",
+    Mirage: "Mirage",
+    Mobility: "Mobilité",
+    Moonhex: "Maléfice Lunaire",
+    Moonlight: "Clair de Lune",
+    "Natural Disaster": "Catastrophe Naturelle",
+    Nebula: "Nébuleuse",
+    Necromancer: "Nécromancien",
+    Network: "Réseau",
+    Nightbrew: "Potion Nocturne",
+    Nightfall: "Tombée de la Nuit",
+    Noob: "Noob",
+    "North Star Medal": "Médaille Étoile Polaire",
+    Oasis: "Oasis",
+    "Oblivion Sigil": "Sceau de l'Oubli",
+    Ocean: "Océan",
+    "Oceanic Wonder": "Merveille Océanique",
+    Offering: "Offrande",
+    Olympian: "Olympien",
+    Omnipotent: "Omnipotent",
+    Omnira: "Omnira",
+    "Omnira (Prism Rune)": "Omnira (Rune de Prisme)",
+    "One of the Best": "L'Un des Meilleurs",
+    "Oni King": "Roi Oni",
+    "Oni Lord": "Seigneur Oni",
+    "Oni Supreme": "Oni Suprême",
+    "Oni of Darkness": "Oni des Ténèbres",
+    "Oni of Doom": "Oni du Destin",
+    Oracle: "Oracle",
+    Orbit: "Orbite",
+    Otherworldly: "D'un Autre Monde",
+    Parched: "Desséché",
+    Pebble: "Galet",
+    Permafrost: "Pergélisol",
+    Petal: "Pétale",
+    Phantom: "Fantôme",
+    Pharaoh: "Pharaon",
+    Pilgrim: "Pèlerin",
+    "Poison Shard": "Éclat de Poison",
+    "Polar Vortex": "Vortex Polaire",
+    Pond: "Étang",
+    Pool: "Bassin",
+    Poseidon: "Poséidon",
+    Potential: "Potentiel",
+    "Powerful Aura": "Aura Puissante",
+    "Powerful Chakra": "Chakra Puissant",
+    "Powerful Champion": "Champion Puissant",
+    "Powerful Duelist": "Duelliste Puissant",
+    Present: "Cadeau",
+    Prime: "Suprême",
+    Primordial: "Primordial",
+    "Prism God": "Dieu du Prisme",
+    "Prismatic Ocean": "Océan Prismatique",
+    "Prismatic Water": "Eau Prismatique",
+    Pro: "Pro",
+    Protected: "Protégé",
+    Protocol: "Protocole",
+    Pulsar: "Pulsar",
+    Pulse: "Impulsion",
+    Pyrestone: "Pierre de Feu",
+    Quasar: "Quasar",
+    Rage: "Rage",
+    Raven: "Corbeau Noir",
+    Refraction: "Réfraction",
+    Revenant: "Revenant",
+    Ribbon: "Ruban",
+    River: "Rivière",
+    Roasted: "Rôti",
+    Ronin: "Rōnin",
+    Rookie: "Recrue",
+    Root: "Racine",
+    Rootkit: "Rootkit",
+    "SQL Injection": "Injection SQL",
+    "Sacred Rope": "Corde Sacrée",
+    "Santa's Sack": "Hotte du Père Noël",
+    "Santa's Wonder": "Merveille du Père Noël",
+    Sap: "Sève",
+    Satellite: "Satellite",
+    Scarecrow: "Épouvantail",
+    Scorch: "Brûlure",
+    Script: "Script",
+    Scuff: "Éraflure",
+    Sea: "Mer",
+    "Sea Monument": "Monument Marin",
+    "Sea Shell": "Coquillage",
+    "Secret of Egypt": "Secret d'Égypte",
+    "Secrets Of Egypt": "Secrets d'Égypte",
+    "Secrets of Antlantis": "Secrets de l'Atlantide",
+    Security: "Sécurité",
+    "Seraphim’s Tear": "Larme de Séraphin",
+    Shadow: "Ombre",
+    "Shadow Shard": "Éclat d'Ombre",
+    Shadowflare: "Éclat Sombre",
+    Shine: "Éclat",
+    Shogun: "Shogun",
+    Showdown: "Duel Final",
+    Shrine: "Sanctuaire",
+    "Silver Star": "Étoile d'Argent",
+    Skilled: "Habile",
+    Skull: "Crâne",
+    Skyking: "Roi du Ciel",
+    Sleighbell: "Grelot de Traîneau",
+    Snowflake: "Flocon de Neige",
+    Snowman: "Bonhomme de Neige",
+    Snowscape: "Paysage Enneigé",
+    "Snowy Nights": "Nuits Enneigées",
+    "Solar Crown": "Couronne Solaire",
+    "Solar Titan": "Titan Solaire",
+    Spark: "Étincelle",
+    Spectral: "Spectral",
+    "Spell Book": "Grimoire",
+    Spellbound: "Envoûté",
+    Sphinx: "Sphinx",
+    "Spring Breeze": "Brise Printanière",
+    Stalagmite: "Stalagmite",
+    Standard: "Standard",
+    Starforge: "Forge Stellaire",
+    Stick: "Bâton",
+    Stitch: "Couture",
+    Stocking: "Chaussette de Noël",
+    "Stone Titan": "Titan de Pierre",
+    Storm: "Tempête",
+    Strength: "Force",
+    Strike: "Frappe",
+    Stump: "Souche",
+    Stuxnet: "Stuxnet",
+    Submerged: "Submergé",
+    Sunlight: "Lumière du Soleil",
+    Sunspire: "Flèche Solaire",
+    Superior: "Supérieur",
+    Supernova: "Supernova",
+    Tackle: "Tacle",
+    "Take a shower": "Prends une douche",
+    Tempest: "Tempête",
+    Tessellation: "Pavage",
+    "The Absolute Best": "Le Meilleur Absolu",
+    "The Best": "Le Meilleur",
+    "The North": "Le Nord",
+    "The True Path": "La Voie Véritable",
+    "The Ultimate Noob": "Le Noob Ultime",
+    "The Worst": "Le Pire",
+    "Thunder Lord": "Seigneur du Tonnerre",
+    "Tidal Wave": "Raz-de-Marée",
+    Timber: "Bois d'Œuvre",
+    Tombstone: "Pierre Tombale",
+    "Torii Lord": "Seigneur Torii",
+    Trained: "Entraîné",
+    Transcendent: "Transcendant",
+    Treats: "Friandises",
+    Tree: "Arbre",
+    "True Christmas Endings": "Vraies Fins de Noël",
+    Tsunami: "Tsunami",
+    Tundra: "Toundra",
+    "Turkey Lord": "Seigneur Dinde",
+    "Ultimate Darkness": "Ténèbres Ultimes",
+    "Ultimate Light": "Lumière Ultime",
+    "Ultimate Shard": "Éclat Ultime",
+    "Ultimate Weapons": "Armes Ultimes",
+    "UltimateShard (Prism Rune)": "Éclat Ultime (Rune de Prisme)",
+    Unbelievable: "Incroyable",
+    Unconquerable: "Invincible",
+    "Underwater Crystal": "Cristal Sous-Marin",
+    Unfathomable: "Insondable",
+    Unforgettable: "Inoubliable",
+    Universal: "Universel",
+    Universe: "Univers",
+    Unmatched: "Inégalé",
+    Unrivaled: "Sans Rival",
+    Unstoppable: "Inarrêtable",
+    "Unstoppable Hacker": "Hacker Inarrêtable",
+    "Unstoppable Virus": "Virus Inarrêtable",
+    Untouchable: "Intouchable",
+    "Untouchable Sakura": "Sakura Intouchable",
+    Valor: "Vaillance",
+    "Very Pro": "Très Pro",
+    Veteran: "Vétéran",
+    Victory: "Victoire",
+    Void: "Néant",
+    Voidglass: "Verre du Néant",
+    Volley: "Volée",
+    WLAN: "WLAN",
+    "War Eternal": "Guerre Éternelle",
+    "War Immortal": "Guerre Immortelle",
+    Warrior: "Guerrier",
+    "Water Elemental": "Élémentaire d'Eau",
+    "Water Molecule": "Molécule d'Eau",
+    "Water Shard": "Éclat d'Eau",
+    "Way of the Warrior": "Voie du Guerrier",
+    Whirlpool: "Tourbillon",
+    Whisper: "Murmure",
+    White: "Blanc",
+    Whiteout: "Voile Blanc",
+    Wicked: "Maléfique",
+    "Winter Crest": "Blason d'Hiver",
+    "Winter Wonder": "Merveille d'Hiver",
+    Wishbone: "Bréchet",
+    "Witch Fire": "Feu de Sorcière",
+    Witchbane: "Fléau des Sorcières",
+    Woodland: "Sous-Bois",
+    Wrapping: "Emballage",
+    "Wrath Eternal": "Colère Éternelle",
+    "Wrath Immortal": "Colère Immortelle",
+    Zombie: "Zombie",
+  };
 
   // =========================================================================
   // 2. DYNAMIC / PARAMETERIZED TRANSLATOR
@@ -3202,6 +4206,7 @@
     if ((m = str.match(/^Max Lv\.\s*\?\?\?\s*\(Curr\s+(.+)\)$/))) {
       if (lang === "es") return `Niv. Máx. ??? (Act. ${m[1]})`;
       if (lang === "pt") return `Nív. Máx. ??? (Atual ${m[1]})`;
+      if (lang === "fr") return `Niv. Max ??? (Act. ${m[1]})`;
       if (lang === "ar") return `أقصى مستوى ??? (الحالي ${m[1]})`;
     }
 
@@ -3209,6 +4214,7 @@
     if ((m = str.match(/^Max Lv\.\s*(.+)$/))) {
       if (lang === "es") return `Niv. Máx. ${m[1]}`;
       if (lang === "pt") return `Nív. Máx. ${m[1]}`;
+      if (lang === "fr") return `Niv. Max ${m[1]}`;
       if (lang === "ar") return `أقصى مستوى ${m[1]}`;
     }
 
@@ -3216,6 +4222,7 @@
     if ((m = str.match(/^LVL\s+(.+)$/))) {
       if (lang === "es") return `NIV ${m[1]}`;
       if (lang === "pt") return `NÍV ${m[1]}`;
+      if (lang === "fr") return `NIV ${m[1]}`;
       if (lang === "ar") return `مستوى ${m[1]}`;
     }
 
@@ -3223,6 +4230,7 @@
     if ((m = str.match(/^Lvl\s+(.+?)\s*\((.+?)\s+Max\)$/))) {
       if (lang === "es") return `Niv. ${m[1]} (${m[2]} Máx.)`;
       if (lang === "pt") return `Nív. ${m[1]} (${m[2]} Máx.)`;
+      if (lang === "fr") return `Niv. ${m[1]} (${m[2]} Max)`;
       if (lang === "ar") return `مستوى ${m[1]} (الأقصى ${m[2]})`;
     }
 
@@ -3230,6 +4238,7 @@
     if ((m = str.match(/^Lvl\s+(.+)$/))) {
       if (lang === "es") return `Niv. ${m[1]}`;
       if (lang === "pt") return `Nív. ${m[1]}`;
+      if (lang === "fr") return `NIV ${m[1]}`;
       if (lang === "ar") return `مستوى ${m[1]}`;
     }
 
@@ -3237,16 +4246,19 @@
     if ((m = str.match(/^Current Level\s*\((.+)\)$/))) {
       if (lang === "es") return `Nivel Actual (${m[1]})`;
       if (lang === "pt") return `Nível Atual (${m[1]})`;
+      if (lang === "fr") return `Niveau Actuel (${m[1]})`;
       if (lang === "ar") return `المستوى الحالي (${m[1]})`;
     }
     if ((m = str.match(/^Target Level\s*\((.+)\)$/))) {
       if (lang === "es") return `Nivel Objetivo (${m[1]})`;
       if (lang === "pt") return `Nível Alvo (${m[1]})`;
+      if (lang === "fr") return `Niveau Cible (${m[1]})`;
       if (lang === "ar") return `المستوى المستهدف (${m[1]})`;
     }
     if ((m = str.match(/^Wanted Level\s*\((.+)\)$/))) {
       if (lang === "es") return `Nivel Deseado (${m[1]})`;
       if (lang === "pt") return `Nível Desejado (${m[1]})`;
+      if (lang === "fr") return `Niveau Souhaité (${m[1]})`;
       if (lang === "ar") return `المستوى المطلوب (${m[1]})`;
     }
 
@@ -3254,6 +4266,7 @@
     if ((m = str.match(/^Page\s+(\d+)\s*\/\s*(\d+)$/))) {
       if (lang === "es") return `Página ${m[1]} / ${m[2]}`;
       if (lang === "pt") return `Página ${m[1]} / ${m[2]}`;
+      if (lang === "fr") return `Page ${m[1]} / ${m[2]}`;
       if (lang === "ar") return `صفحة ${m[1]} / ${m[2]}`;
     }
 
@@ -3261,6 +4274,7 @@
     if ((m = str.match(/^(\d+)\s*\/\s*(\d+)\s+runes unlocked$/))) {
       if (lang === "es") return `${m[1]} / ${m[2]} runas desbloqueadas`;
       if (lang === "pt") return `${m[1]} / ${m[2]} runas desbloqueadas`;
+      if (lang === "fr") return `${m[1]} / ${m[2]} runes débloquées`;
       if (lang === "ar") return `${m[1]} / ${m[2]} رونية مفتوحة`;
     }
 
@@ -3269,6 +4283,7 @@
       const n = Number(m[1]);
       if (lang === "es") return `${n} ${n === 1 ? "runa" : "runas"}`;
       if (lang === "pt") return `${n} ${n === 1 ? "runa" : "runas"}`;
+      if (lang === "fr") return `${n} ${n === 1 ? "rune" : "runes"}`;
       if (lang === "ar") return n === 1 ? "رونية واحدة" : `${n} رونية`;
     }
 
@@ -3280,6 +4295,8 @@
         return `Obteniendo estadísticas de Cloudflare… (${m[1]}/${m[2]})`;
       if (lang === "pt")
         return `Buscando atributos no Cloudflare… (${m[1]}/${m[2]})`;
+      if (lang === "fr")
+        return `Récupération des stats depuis Cloudflare… (${m[1]}/${m[2]})`;
       if (lang === "ar")
         return `جارٍ جلب الإحصاءات من Cloudflare… (${m[1]}/${m[2]})`;
     }
@@ -3294,7 +4311,9 @@
                 ? "ocultando máx. <3s"
                 : lang === "pt"
                   ? "ocultando máx. <3s"
-                  : "إخفاء أقل من 3ث",
+                  : lang === "fr"
+                    ? "masquant max <3s"
+                    : "إخفاء أقل من 3ث",
             )
             .replace(
               "incl. Event",
@@ -3302,13 +4321,16 @@
                 ? "incl. Evento"
                 : lang === "pt"
                   ? "incl. Evento"
-                  : "يشمل الفعاليات",
+                  : lang === "fr"
+                    ? "incl. Événement"
+                    : "يشمل الفعاليات",
             )
         : "";
       if (lang === "es")
         return `Prestigio ≤ ${m[1]} (${m[2]} paquetes)${suffix}`;
       if (lang === "pt")
         return `Prestígio ≤ ${m[1]} (${m[2]} pacotes)${suffix}`;
+      if (lang === "fr") return `Prestige ≤ ${m[1]} (${m[2]} packs)${suffix}`;
       if (lang === "ar") return `البرستيج ≤ ${m[1]} (${m[2]} حزمة)${suffix}`;
     }
 
@@ -3322,7 +4344,9 @@
                 ? "ocultando máx. <3s"
                 : lang === "pt"
                   ? "ocultando máx. <3s"
-                  : "إخفاء أقل من 3ث",
+                  : lang === "fr"
+                    ? "masquant max <3s"
+                    : "إخفاء أقل من 3ث",
             )
             .replace(
               "incl. Event",
@@ -3330,11 +4354,14 @@
                 ? "incl. Evento"
                 : lang === "pt"
                   ? "incl. Evento"
-                  : "يشمل الفعاليات",
+                  : lang === "fr"
+                    ? "incl. Événement"
+                    : "يشمل الفعاليات",
             )
         : "";
       if (lang === "es") return `Sin Evento (${m[1]} paquetes)${suffix}`;
       if (lang === "pt") return `Sem Evento (${m[1]} pacotes)${suffix}`;
+      if (lang === "fr") return `Hors Événement (${m[1]} packs)${suffix}`;
       if (lang === "ar") return `كل غير الفعاليات (${m[1]} حزمة)${suffix}`;
     }
 
@@ -3342,11 +4369,13 @@
     if ((m = str.match(/^Maxes in (.+?) from Lv\.\s*(.+)$/))) {
       if (lang === "es") return `Al máx. en ${m[1]} desde Niv. ${m[2]}`;
       if (lang === "pt") return `Máx. em ${m[1]} do Nív. ${m[2]}`;
+      if (lang === "fr") return `Max en ${m[1]} depuis Niv. ${m[2]}`;
       if (lang === "ar") return `يكتمل خلال ${m[1]} من مستوى ${m[2]}`;
     }
     if ((m = str.match(/^Maxes in (.+)$/))) {
       if (lang === "es") return `Al máx. en ${m[1]}`;
       if (lang === "pt") return `Máx. em ${m[1]}`;
+      if (lang === "fr") return `Max en ${m[1]}`;
       if (lang === "ar") return `يكتمل خلال ${m[1]}`;
     }
 
@@ -3359,11 +4388,14 @@
           return `Niv. est. ${m[1]} en ${m[2]} desde Niv. ${m[3]}`;
         if (lang === "pt")
           return `Nív. est. ${m[1]} em ${m[2]} do Nív. ${m[3]}`;
+        if (lang === "fr")
+          return `Niv. est. ${m[1]} en ${m[2]} depuis Niv. ${m[3]}`;
         if (lang === "ar")
           return `المستوى المقدّر ${m[1]} خلال ${m[2]} من مستوى ${m[3]}`;
       } else {
         if (lang === "es") return `Niv. est. ${m[1]} en ${m[2]}`;
         if (lang === "pt") return `Nív. est. ${m[1]} em ${m[2]}`;
+        if (lang === "fr") return `Niv. est. ${m[1]} en ${m[2]}`;
         if (lang === "ar") return `المستوى المقدّر ${m[1]} خلال ${m[2]}`;
       }
     }
@@ -3376,6 +4408,8 @@
         return `Menos de 1 copia esperada en ${m[1]} con tu RPS actual`;
       if (lang === "pt")
         return `Menos de 1 cópia esperada em ${m[1]} com seu RPS atual`;
+      if (lang === "fr")
+        return `Moins d'1 copie attendue en ${m[1]} au RPS actuel`;
       if (lang === "ar")
         return `أقل من نسخة متوقعة خلال ${m[1]} بالمعدل الحالي`;
     }
@@ -3384,6 +4418,7 @@
     if ((m = str.match(/^Maxes at level\s+(.+)$/))) {
       if (lang === "es") return `Al máximo en el nivel ${m[1]}`;
       if (lang === "pt") return `Máximo no nível ${m[1]}`;
+      if (lang === "fr") return `Maximum au niveau ${m[1]}`;
       if (lang === "ar") return `يصل للحد الأقصى عند المستوى ${m[1]}`;
     }
 
@@ -3392,6 +4427,7 @@
       const rName = (EXACT[lang] && EXACT[lang][m[1]]) || m[1];
       if (lang === "es") return `${rName} • Niv. ${m[2]} → Niv. ${m[3]}`;
       if (lang === "pt") return `${rName} • Nív. ${m[2]} → Nív. ${m[3]}`;
+      if (lang === "fr") return `${rName} • Niv. ${m[2]} → Niv. ${m[3]}`;
       if (lang === "ar") return `${rName} • مستوى ${m[2]} ← مستوى ${m[3]}`;
     }
 
@@ -3411,6 +4447,7 @@
       const packTr = (EXACT[lang] && EXACT[lang][m[1]]) || m[1];
       if (lang === "es") return `Abrir ${packTr} en Lista de Runas`;
       if (lang === "pt") return `Abrir ${packTr} na Lista de Runas`;
+      if (lang === "fr") return `Ouvrir ${packTr} dans la Liste des Runes`;
       if (lang === "ar") return `فتح ${packTr} في مجموعة الرونيات`;
     }
 
@@ -3418,16 +4455,19 @@
     if ((m = str.match(/^1% Lucky:\s*(.+)$/))) {
       if (lang === "es") return `1% Suertudo: ${m[1]}`;
       if (lang === "pt") return `1% Sortudo: ${m[1]}`;
+      if (lang === "fr") return `1% Chanceux : ${m[1]}`;
       if (lang === "ar") return `1% محظوظ: ${m[1]}`;
     }
     if ((m = str.match(/^50% Median:\s*(.+)$/))) {
       if (lang === "es") return `50% Mediana: ${m[1]}`;
       if (lang === "pt") return `50% Mediana: ${m[1]}`;
+      if (lang === "fr") return `50% Médiane : ${m[1]}`;
       if (lang === "ar") return `50% المتوسط: ${m[1]}`;
     }
     if ((m = str.match(/^99% Unlucky:\s*(.+)$/))) {
       if (lang === "es") return `99% Sin suerte: ${m[1]}`;
       if (lang === "pt") return `99% Azarado: ${m[1]}`;
+      if (lang === "fr") return `99% Malchanceux : ${m[1]}`;
       if (lang === "ar") return `99% سيئ الحظ: ${m[1]}`;
     }
 
@@ -3435,6 +4475,7 @@
     if ((m = str.match(/^Base:\s*(.+?)\s*@\s*(.+?)%\s*FB$/))) {
       if (lang === "es") return `Base: ${m[1]} @ ${m[2]}% IA`;
       if (lang === "pt") return `Base: ${m[1]} @ ${m[2]}% BA`;
+      if (lang === "fr") return `Base : ${m[1]} @ ${m[2]}% BA`;
       if (lang === "ar") return `الأساس: ${m[1]} عند ${m[2]}% أصدقاء`;
     }
 
@@ -3442,11 +4483,13 @@
     if ((m = str.match(/^Average Time\s*\((.+)\)$/))) {
       if (lang === "es") return `Tiempo Promedio (${m[1]})`;
       if (lang === "pt") return `Tempo Médio (${m[1]})`;
+      if (lang === "fr") return `Temps Moyen (${m[1]})`;
       if (lang === "ar") return `متوسط الوقت (${m[1]})`;
     }
     if ((m = str.match(/^Estimated Time\s*\((.+)\)$/))) {
       if (lang === "es") return `Tiempo Estimado (${m[1]})`;
       if (lang === "pt") return `Tempo Estimado (${m[1]})`;
+      if (lang === "fr") return `Temps Estimé (${m[1]})`;
       if (lang === "ar") return `الوقت المقدّر (${m[1]})`;
     }
 
@@ -3460,6 +4503,8 @@
         return `ETA exacto: ${m[1]} • Requiere ${m[2]} runas ${m[3]}`;
       if (lang === "pt")
         return `ETA exato: ${m[1]} • Precisa de ${m[2]} runas ${m[3]}`;
+      if (lang === "fr")
+        return `ETA exact : ${m[1]} • Requiert ${m[2]} runes ${m[3]}`;
       if (lang === "ar")
         return `الوقت الدقيق: ${m[1]} • يحتاج ${m[2]} رونية ${m[3]}`;
     }
@@ -3469,6 +4514,7 @@
       const inner = (EXACT[lang] && EXACT[lang][m[1]]) || m[1];
       if (lang === "es") return `Cómo usar ${inner}`;
       if (lang === "pt") return `Como usar ${inner}`;
+      if (lang === "fr") return `Comment utiliser ${inner}`;
       if (lang === "ar") return `كيفية استخدام ${inner}`;
     }
 
@@ -3476,6 +4522,7 @@
     if ((m = str.match(/^Resize\s*\((.+)\)$/))) {
       if (lang === "es") return `Cambiar tamaño (${m[1]})`;
       if (lang === "pt") return `Redimensionar (${m[1]})`;
+      if (lang === "fr") return `Redimensionner (${m[1]})`;
       if (lang === "ar") return `تغيير الحجم (${m[1]})`;
     }
 
@@ -3483,6 +4530,7 @@
     if ((m = str.match(/^(\d+)\s+shown$/))) {
       if (lang === "es") return `${m[1]} mostrados`;
       if (lang === "pt") return `${m[1]} exibidos`;
+      if (lang === "fr") return `${m[1]} affichés`;
       if (lang === "ar") return `عرض ${m[1]}`;
     }
 
@@ -3490,6 +4538,7 @@
     if ((m = str.match(/^Max:\s*(.+)$/))) {
       if (lang === "es") return `Máx.: ${m[1]}`;
       if (lang === "pt") return `Máx.: ${m[1]}`;
+      if (lang === "fr") return `Max : ${m[1]}`;
       if (lang === "ar") return `الأقصى: ${m[1]}`;
     }
 
@@ -3497,11 +4546,13 @@
     if ((m = str.match(/^ON\s*\((.+)\)$/))) {
       if (lang === "es") return `ACTIVO (${m[1]})`;
       if (lang === "pt") return `LIGADO (${m[1]})`;
+      if (lang === "fr") return `ACTIF (${m[1]})`;
       if (lang === "ar") return `مُفعّل (${m[1]})`;
     }
     if ((m = str.match(/^OFF\s*\((.+)\)$/))) {
       if (lang === "es") return `INACTIVO (${m[1]})`;
       if (lang === "pt") return `DESLIGADO (${m[1]})`;
+      if (lang === "fr") return `INACTIF (${m[1]})`;
       if (lang === "ar") return `مُعطّل (${m[1]})`;
     }
 
@@ -3509,6 +4560,7 @@
     if ((m = str.match(/^(.+?)\s*\/\s*open$/))) {
       if (lang === "es") return `${m[1]} / apertura`;
       if (lang === "pt") return `${m[1]} / abertura`;
+      if (lang === "fr") return `${m[1]} / ouverture`;
       if (lang === "ar") return `${m[1]} / فتحة`;
     }
 
@@ -3517,6 +4569,7 @@
       if (lang === "es")
         return `Garantizado tras ${m[1]} cápsulas sin obtenerlo`;
       if (lang === "pt") return `Garantido após ${m[1]} cápsulas sem obter`;
+      if (lang === "fr") return `Garanti après ${m[1]} capsules sans l'obtenir`;
       if (lang === "ar") return `مضمون بعد ${m[1]} كبسولة دون سحبه`;
     }
 
@@ -3524,6 +4577,7 @@
     if ((m = str.match(/^(.+?)\s+Chests$/))) {
       if (lang === "es") return `${m[1]} Cofres`;
       if (lang === "pt") return `${m[1]} Baús`;
+      if (lang === "fr") return `${m[1]} Coffres`;
       if (lang === "ar") return `${m[1]} صندوق`;
     }
 
@@ -3531,6 +4585,7 @@
     if ((m = str.match(/^(.+?)\s+Prism$/))) {
       if (lang === "es") return `${m[1]} Prisma`;
       if (lang === "pt") return `${m[1]} Prisma`;
+      if (lang === "fr") return `${m[1]} Prisme`;
       if (lang === "ar") return `${m[1]} منشور`;
     }
 
@@ -3538,6 +4593,7 @@
     if ((m = str.match(/^(.+?)\s+Rolls?\s*\(1\s*\/\s*min\)$/))) {
       if (lang === "es") return `${m[1]} Tiradas (1 / min)`;
       if (lang === "pt") return `${m[1]} Giros (1 / min)`;
+      if (lang === "fr") return `${m[1]} Tirages (1 / min)`;
       if (lang === "ar") return `${m[1]} سحبة (1 / د)`;
     }
 
@@ -3545,6 +4601,7 @@
     if ((m = str.match(/^Max level is\s+(.+)$/))) {
       if (lang === "es") return `El nivel máximo es ${m[1]}`;
       if (lang === "pt") return `O nível máximo é ${m[1]}`;
+      if (lang === "fr") return `Le niveau maximum est ${m[1]}`;
       if (lang === "ar") return `الحد الأقصى للمستوى هو ${m[1]}`;
     }
 
@@ -3552,6 +4609,7 @@
     if ((m = str.match(/^You are already at (?:Level|Lvl)\s+(.+)\.$/))) {
       if (lang === "es") return `Ya estás en el Nivel ${m[1]}.`;
       if (lang === "pt") return `Você já está no Nível ${m[1]}.`;
+      if (lang === "fr") return `Vous êtes déjà au Niveau ${m[1]}.`;
       if (lang === "ar") return `أنت بالفعل في المستوى ${m[1]}.`;
     }
 
@@ -3565,6 +4623,8 @@
         return `El nivel objetivo (${m[1]}) es menor que el nivel actual (${m[2]})`;
       if (lang === "pt")
         return `O nível alvo (${m[1]}) é menor que o nível atual (${m[2]})`;
+      if (lang === "fr")
+        return `Le niveau cible (${m[1]}) est inférieur au niveau actuel (${m[2]})`;
       if (lang === "ar")
         return `المستوى المستهدف (${m[1]}) أقل من المستوى الحالي (${m[2]})`;
     }
@@ -3575,6 +4635,8 @@
         return `Ya tienes ${m[1]} copias (Nivel ${m[2]} / ${m[3]})`;
       if (lang === "pt")
         return `Já possui ${m[1]} cópias (Nível ${m[2]} / ${m[3]})`;
+      if (lang === "fr")
+        return `Déjà à ${m[1]} copies (Niveau ${m[2]} / ${m[3]})`;
       if (lang === "ar")
         return `لديك بالفعل ${m[1]} نسخة (مستوى ${m[2]} / ${m[3]})`;
     }
@@ -3584,6 +4646,7 @@
       const pTr = (EXACT[lang] && EXACT[lang][m[1]]) || m[1];
       if (lang === "es") return `Runa ${pTr}`;
       if (lang === "pt") return `Runa ${pTr}`;
+      if (lang === "fr") return `Rune ${pTr}`;
       if (lang === "ar") return `رونية ${pTr}`;
     }
 
