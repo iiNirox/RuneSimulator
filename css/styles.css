@@ -2086,3 +2086,89 @@ html.light .guide-stat-pill.is-selected {
   background: rgba(245, 158, 11, 0.18);
   border-color: #d97706;
 }
+
+/* =========================================================================
+ * FOOTER LANGUAGE SWITCHER & RTL SUPPORT
+ * ========================================================================= */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  border: 1px solid #282b33;
+  background: #14161a;
+}
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.62;
+  transition:
+    opacity 0.14s ease,
+    border-color 0.14s ease,
+    background 0.14s ease,
+    transform 0.12s ease;
+}
+
+.lang-btn:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.06);
+  transform: translateY(-0.5px);
+}
+
+.lang-btn.lang-btn-active {
+  opacity: 1;
+  border-color: rgba(245, 158, 11, 0.7);
+  background: rgba(245, 158, 11, 0.14);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+}
+
+.lang-flag-svg {
+  width: 20px;
+  height: 13.5px;
+  border-radius: 2px;
+  display: block;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+html.light .lang-switcher {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+html.light .lang-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+html.light .lang-btn.lang-btn-active {
+  border-color: #d97706;
+  background: rgba(245, 158, 11, 0.18);
+}
+
+/* Clean RTL layout adjustments for Arabic while keeping numeric inputs & tree canvas LTR */
+html[dir="rtl"] body {
+  direction: rtl;
+}
+
+html[dir="rtl"] input[type="number"],
+html[dir="rtl"] input[type="range"],
+html[dir="rtl"] .font-mono,
+html[dir="rtl"] #treeViewport,
+html[dir="rtl"] #treeCanvas {
+  direction: ltr;
+}
+
+html[dir="rtl"] .text-left {
+  text-align: right;
+}
+
+html[dir="rtl"] .text-right {
+  text-align: left;
+}

@@ -758,8 +758,18 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.16.5",
+    version: "v7.16.6",
     tag: "Current",
+    title: "Multi-Language Support (EN / ES / PT / AR)",
+    changes: [
+      "Added footer language switcher with UK, Spain, Brazil/Portugal split & Syria flags",
+      "Added full UI translation for English, Spanish, Portuguese & Arabic",
+      "Added automatic RTL layout support for Arabic & saved language preference",
+    ],
+  },
+  {
+    version: "v7.16.5",
+    tag: "Update",
     title: "Live Worker Farm Guide, Current Level Sync & Stat Icons",
     changes: [
       "Added Farm Guide inside Rune Pool with live Cloudflare Worker stat fetching",
