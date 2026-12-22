@@ -1367,56 +1367,15 @@ function getRuneLevelFromCopies(drop, copiesBN) {
 
 const RUNE_STATS_API = {
   endpoint: "https://rune-stats-api.niroxed.workers.dev",
-  turnstileSiteKey: "0x4AAAAAAG01qc7yotFQ3x54",
 };
 
 const rvStatCache = new Map(); // "pack::rune::level" -> { boosts, colors, unsetCapLevel }
 const rvUnsetCapCache = new Map(); // "pack::rune" -> number
-let rvSessionToken = null;
-let rvSessionExp = 0;
-let rvSessionPromise = null;
-let rvTurnstileWidgetId = null;
-let rvTurnstileResolve = null;
-let rvTurnstileReject = null;
 let rvActiveRequestId = 0;
 let rvFetchDebounceTimer = null;
 
-function isTurnstileConfigured() {
-  return (
-    Boolean(RUNE_STATS_API.endpoint) &&
-    Boolean(RUNE_STATS_API.turnstileSiteKey) &&
-    RUNE_STATS_API.turnstileSiteKey !== "PASTE_YOUR_TURNSTILE_SITE_KEY_HERE"
-  );
-}
-
-function waitForTurnstileReady(timeoutMs = 8000) {
-  return new Promise((resolve, reject) => {
-    if (window.turnstile && typeof window.turnstile.render === "function") {
-      resolve(window.turnstile);
-      return;
-    }
-    const start = Date.now();
-    const timer = setInterval(() => {
-      if (window.turnstile && typeof window.turnstile.render === "function") {
-        clearInterval(timer);
-        resolve(window.turnstile);
-      } else if (Date.now() - start >= timeoutMs) {
-        clearInterval(timer);
-        reject(new Error("Turnstile script timed out"));
-      }
-    }, 100);
-  });
-}
-
-function setTurnstileMountVisible(mount, visible) {
-  if (!mount) return;
-  if (visible) {
-    mount.style.cssText =
-      "position:fixed;bottom:16px;right:16px;opacity:1;pointer-events:auto;z-index:9999;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.45);";
-  } else {
-    mount.style.cssText =
-      "position:fixed;bottom:0;right:0;opacity:0;pointer-events:none;z-index:-1;";
-  }
+function isRuneStatsApiConfigured() {
+  return Boolean(RUNE_STATS_API.endpoint);
 }
 
 async function fetchWithTimeout(url, options, timeoutMs = 10000) {
@@ -1440,132 +1399,6 @@ async function fetchWithTimeout(url, options, timeoutMs = 10000) {
   }
 }
 
-async function getTurnstileToken() {
-  const ts = await waitForTurnstileReady();
-  let mount = document.getElementById("rvTurnstileMount");
-  if (!mount) {
-    mount = document.createElement("div");
-    mount.id = "rvTurnstileMount";
-    setTurnstileMountVisible(mount, false);
-    document.body.appendChild(mount);
-  }
-
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    let timeoutId = null;
-
-    const clearPendingTimeout = () => {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-        timeoutId = null;
-      }
-    };
-
-    const finishResolve = (token) => {
-      if (settled) return;
-      settled = true;
-      clearPendingTimeout();
-      setTurnstileMountVisible(mount, false);
-      rvTurnstileResolve = null;
-      rvTurnstileReject = null;
-      resolve(token);
-    };
-
-    const finishReject = (err) => {
-      if (settled) return;
-      settled = true;
-      clearPendingTimeout();
-      setTurnstileMountVisible(mount, false);
-      rvTurnstileResolve = null;
-      rvTurnstileReject = null;
-      reject(err);
-    };
-
-    rvTurnstileResolve = finishResolve;
-    rvTurnstileReject = finishReject;
-
-    timeoutId = setTimeout(() => {
-      finishReject(new Error("Verification timed out — try again."));
-    }, 12000);
-
-    try {
-      if (rvTurnstileWidgetId == null) {
-        rvTurnstileWidgetId = ts.render(mount, {
-          sitekey: RUNE_STATS_API.turnstileSiteKey,
-          execution: "execute",
-          appearance: "interaction-only",
-          callback: (token) => {
-            if (rvTurnstileResolve) rvTurnstileResolve(token);
-          },
-          "before-interactive-callback": () => {
-            clearPendingTimeout();
-            setTurnstileMountVisible(mount, true);
-          },
-          "after-interactive-callback": () => {
-            setTurnstileMountVisible(mount, false);
-          },
-          "error-callback": (code) => {
-            if (rvTurnstileReject) {
-              rvTurnstileReject(
-                new Error(
-                  code
-                    ? `Verification failed (${code})`
-                    : "Turnstile verification failed",
-                ),
-              );
-            }
-          },
-          "expired-callback": () => {
-            if (rvTurnstileReject) {
-              rvTurnstileReject(new Error("Turnstile token expired"));
-            }
-          },
-        });
-      } else {
-        ts.reset(rvTurnstileWidgetId);
-      }
-
-      ts.execute(rvTurnstileWidgetId);
-    } catch (err) {
-      finishReject(err instanceof Error ? err : new Error("Verification failed"));
-    }
-  });
-}
-
-async function ensureRuneStatsSession(forceRefresh = false) {
-  const now = Date.now();
-  if (!forceRefresh && rvSessionToken && now < rvSessionExp - 30_000) {
-    return rvSessionToken;
-  }
-  if (rvSessionPromise) return rvSessionPromise;
-
-  rvSessionPromise = (async () => {
-    try {
-      const turnstileToken = await getTurnstileToken();
-      const base = RUNE_STATS_API.endpoint.replace(/\/+$/, "");
-      const res = await fetchWithTimeout(`${base}/session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ turnstileToken }),
-      });
-      if (!res.ok) {
-        throw new Error(`Session error (${res.status})`);
-      }
-      const data = await res.json();
-      if (!data || !data.token) {
-        throw new Error("Invalid session response");
-      }
-      rvSessionToken = data.token;
-      rvSessionExp = Date.now() + (Number(data.expiresIn) || 900) * 1000;
-      return rvSessionToken;
-    } finally {
-      rvSessionPromise = null;
-    }
-  })();
-
-  return rvSessionPromise;
-}
-
 async function fetchCalculatedRuneStats(packName, dropName, level) {
   const lvl = Math.max(1, Math.floor(Number(level) || 1));
   const cacheKey = `${packName}::${dropName}::${lvl}`;
@@ -1574,23 +1407,11 @@ async function fetchCalculatedRuneStats(packName, dropName, level) {
   }
 
   const base = RUNE_STATS_API.endpoint.replace(/\/+$/, "");
-  let token = await ensureRuneStatsSession(false);
-
-  const doPost = async (tok) =>
-    fetchWithTimeout(`${base}/stat`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Sim-Session": tok,
-      },
-      body: JSON.stringify({ pack: packName, rune: dropName, level: lvl }),
-    });
-
-  let res = await doPost(token);
-  if (res.status === 401) {
-    token = await ensureRuneStatsSession(true);
-    res = await doPost(token);
-  }
+  const res = await fetchWithTimeout(`${base}/stat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pack: packName, rune: dropName, level: lvl }),
+  });
 
   if (res.status === 429) {
     throw new Error("Too many requests — slow down a moment.");
@@ -1880,7 +1701,8 @@ function bindRuneViewerStatTooltip(boostsEl) {
     if (!Number.isFinite(rawLvl) || rawLvl < 1) return;
     const targetLvl = Math.floor(rawLvl);
     const packObj =
-      RUNE_DATABASE[state.realm] && RUNE_DATABASE[state.realm].packs[state.pack];
+      RUNE_DATABASE[state.realm] &&
+      RUNE_DATABASE[state.realm].packs[state.pack];
     const drop = ensureValidChanceCalcSubrune(packObj);
     if (!drop) return;
 
@@ -1932,8 +1754,12 @@ function bindRuneViewerStatTooltip(boostsEl) {
   boostsEl.addEventListener("pointerout", handleLeave);
   boostsEl.addEventListener("focusin", handleEnter);
   boostsEl.addEventListener("focusout", handleLeave);
-  window.addEventListener("scroll", hideRuneViewerStatTooltip, { passive: true });
-  window.addEventListener("resize", hideRuneViewerStatTooltip, { passive: true });
+  window.addEventListener("scroll", hideRuneViewerStatTooltip, {
+    passive: true,
+  });
+  window.addEventListener("resize", hideRuneViewerStatTooltip, {
+    passive: true,
+  });
 }
 
 function resolveStatMaxLevel(row, lvl, maxLvl, maxInfo) {
@@ -2108,7 +1934,7 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
     return;
   }
 
-  if (!isTurnstileConfigured()) {
+  if (!isRuneStatsApiConfigured()) {
     if (boostsEl) boostsEl.innerHTML = "";
     if (statusEl) {
       statusEl.textContent = "Rune stats API not configured yet.";
