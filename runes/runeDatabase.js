@@ -637,7 +637,7 @@ const RUNE_DATABASE = {
           { name: "Polar Vortex", odds: "15Qd", chance: 6.6666666666666664e-15, type: "BASIC", maxLevel: 750, levelScale: 0.32, color: ["#e0f2fe", "#38bdf8", "#818cf8", "#38bdf8", "#e0f2fe"] },
           { name: "Snowy Nights", odds: "1Sx", chance: 1e-19, type: "NOOBINIAL", maxLevel: 1000, levelScale: 0.5, color: ["#1e3a8a", "#38bdf8", "#e0f2fe", "#38bdf8", "#1e3a8a"] },
           { name: "Snowscape", odds: "5Sp", chance: 2e-23, type: "NOOBINIAL", maxLevel: 750, levelScale: 0.44, color: ["#e0f2fe", "#7dd3fc", "#0284c7", "#7dd3fc", "#e0f2fe"] },
-          { name: "Christmas Snow", odds: "10Oc", chance: 1e-26, type: "NOOBINIAL", currmax: 1, maxLevel: "???", levelScale: 0.382, color: ["#ffffff", "#7dd3fc", "#ef4444", "#22c55e", "#ffffff"] },
+          { name: "Christmas Snow", odds: "10Oc", chance: 1e-26, type: "NOOBINIAL", currmax: 10, maxLevel: "???", levelScale: 0.382, color: ["#ffffff", "#7dd3fc", "#ef4444", "#22c55e", "#ffffff"] },
         ],
       },
       Jingle: {
@@ -650,7 +650,7 @@ const RUNE_DATABASE = {
           { name: "Mega Bell", odds: "225Qd", chance: 4.444444444444445e-16, type: "BASIC", maxLevel: 500, levelScale: 0.31, color: ["#fef08a", "#f59e0b", "#ef4444", "#f59e0b", "#fef08a"] },
           { name: "Jingle Bells", odds: "8.5Sx", chance: 1.1764705882352941e-20, type: "NOOBINIAL", maxLevel: 1000, levelScale: 0.485, color: ["#fde047", "#ef4444", "#22c55e", "#ef4444", "#fde047"] },
           { name: "Divine Bell", odds: "35Sp", chance: 2.857142857142857e-24, type: "NOOBINIAL", maxLevel: 750, levelScale: 0.425, color: ["#fffbeb", "#facc15", "#f59e0b", "#facc15", "#fffbeb"] },
-          { name: "Christmas Bells", odds: "65Oc", chance: 1.5384615384615384e-27, type: "NOOBINIAL", currmax: 1, maxLevel: "???", levelScale: 0.37, color: ["#fef08a", "#ef4444", "#facc15", "#22c55e", "#fef08a"] },
+          { name: "Christmas Bells", odds: "65Oc", chance: 1.5384615384615384e-27, type: "NOOBINIAL", currmax: 10, maxLevel: "???", levelScale: 0.37, color: ["#fef08a", "#ef4444", "#facc15", "#22c55e", "#fef08a"] },
         ],
       },
       Gift: {
@@ -664,7 +664,7 @@ const RUNE_DATABASE = {
           { name: "Christmas Miracle", odds: "3.5Qn", chance: 2.8571428571428573e-17, type: "BASIC", maxLevel: 250, levelScale: 0.3, color: ["#ef4444", "#fde047", "#22c55e", "#38bdf8", "#ef4444"] },
           { name: "Biggest Present", odds: "69Sx", chance: 1.4492753623188406e-21, type: "NOOBINIAL", maxLevel: 1000, levelScale: 0.47, color: ["#ef4444", "#fbbf24", "#22c55e", "#fbbf24", "#ef4444"] },
           { name: "Christmas Wonder", odds: "200Sp", chance: 5e-25, type: "NOOBINIAL", maxLevel: 750, levelScale: 0.41, color: ["#38bdf8", "#f472b6", "#fde047", "#f472b6", "#38bdf8"] },
-          { name: "Santa's Wonder", odds: "375Oc", chance: 2.6666666666666667e-28, type: "NOOBINIAL", currmax: 1, maxLevel: "???", levelScale: 0.36, color: ["#ef4444", "#ffffff", "#facc15", "#22c55e", "#ef4444"] },
+          { name: "Santa's Wonder", odds: "375Oc", chance: 2.6666666666666667e-28, type: "NOOBINIAL", currmax: 10, maxLevel: "???", levelScale: 0.36, color: ["#ef4444", "#ffffff", "#facc15", "#22c55e", "#ef4444"] },
         ],
       },
       Gears: {
@@ -678,7 +678,7 @@ const RUNE_DATABASE = {
           { name: "North Star Medal", odds: "500Qd", chance: 2e-16, type: "NOOBINIAL", maxLevel: 50, levelScale: 0.3, color: ["#e0f2fe", "#fde047", "#38bdf8", "#fde047", "#e0f2fe"] },
           { name: "Ancient Cogwheel", odds: "750Sx", chance: 1.3333333333333333e-22, type: "NOOBINIAL", maxLevel: 1000, levelScale: 0.455, color: ["#fbbf24", "#b45309", "#78350f", "#b45309", "#fbbf24"] },
           { name: "Christmas Endings", odds: "1.5Oc", chance: 6.666666666666667e-26, type: "NOOBINIAL", maxLevel: 750, levelScale: 0.395, color: ["#ef4444", "#facc15", "#22c55e", "#38bdf8", "#a855f7"] },
-          { name: "True Christmas Endings", odds: "2.25No", chance: 4.4444444444444446e-29, type: "NOOBINIAL", currmax: 1, maxLevel: "???", levelScale: 0.35, color: ["#ef4444", "#facc15", "#ffffff", "#38bdf8", "#a855f7"] },
+          { name: "True Christmas Endings", odds: "2.25No", chance: 4.4444444444444446e-29, type: "NOOBINIAL", currmax: 5, maxLevel: "???", levelScale: 0.35, color: ["#ef4444", "#facc15", "#ffffff", "#38bdf8", "#a855f7"] },
         ],
       },
     },
