@@ -758,8 +758,19 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.16.6",
+    version: "v7.16.7",
     tag: "Current",
+    title: "Inline Rune Levels, Pinned Tab, Compact Guide & Light Mode Fixes",
+    changes: [
+      "Added inline Current Level input & MAX toggle left of each rune in Rune Pool & Farm Guide",
+      "Two-way synced inline rune levels with Target Level & auto-hid MAX runes in Farm Guide",
+      "Moved Pinned Runes into its own dedicated tab inside the Rune Pool box",
+      "Compacted Farm Guide Prestige & Stat controls and fixed remaining dark elements in Light Mode",
+    ],
+  },
+  {
+    version: "v7.16.6",
+    tag: "Update",
     title: "Multi-Language Support (EN / ES / PT / AR)",
     changes: [
       "Added footer language switcher with UK, Spain, Brazil/Portugal split & Syria flags",

@@ -2172,3 +2172,220 @@ html[dir="rtl"] .text-left {
 html[dir="rtl"] .text-right {
   text-align: left;
 }
+
+/* =========================================================================
+ * INLINE RUNE CURRENT LEVEL + MAX CONTROL (ZOOM-SAFE)
+ * ========================================================================= */
+.rune-lvl-ctrl {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid #2e323d;
+  background: #101114;
+  overflow: hidden;
+  flex-shrink: 0;
+  transition:
+    border-color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+
+.rune-lvl-ctrl:focus-within {
+  border-color: rgba(245, 158, 11, 0.7);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.22);
+}
+
+.rune-lvl-ctrl.is-maxed {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.rune-lvl-input {
+  width: 38px;
+  height: 100%;
+  padding: 0 3px;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f3f4f6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10.5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition: width 0.12s ease;
+}
+
+.rune-lvl-input:focus {
+  width: 46px;
+}
+
+.rune-lvl-input::placeholder {
+  color: #6b7280;
+}
+
+.rune-lvl-max-btn {
+  height: 100%;
+  padding: 0 5px;
+  border: none;
+  border-left: 1px solid #2e323d;
+  background: #181b22;
+  color: #9ca3af;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.rune-lvl-max-btn:hover {
+  background: #252830;
+  color: #f3f4f6;
+}
+
+.rune-lvl-max-btn.is-active {
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+  border-left-color: rgba(16, 185, 129, 0.45);
+}
+
+/* Compact Farm Guide stat pills for better space management */
+.guide-stat-pill {
+  padding: 2px 7px !important;
+  font-size: 10.5px !important;
+  gap: 4px !important;
+}
+
+.guide-stat-icon {
+  width: 13px !important;
+  height: 13px !important;
+}
+
+/* =========================================================================
+ * COMPREHENSIVE LIGHT MODE FIXES (NO DARK ELEMENTS IN LIGHT MODE)
+ * ========================================================================= */
+html.light .bg-\[\#12141a\],
+html.light .bg-\[\#14161b\],
+html.light .bg-\[\#151820\] {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-\[\#1a1d24\],
+html.light .bg-\[\#1b1d24\] {
+  background-color: #eef1f6 !important;
+}
+
+html.light .hover\:bg-\[\#15171c\]:hover,
+html.light .hover\:bg-\[\#151820\]:hover,
+html.light .hover\:bg-\[\#252830\]:hover {
+  background-color: #e2e8f0 !important;
+}
+
+html.light .border-\[\#2f333d\],
+html.light .border-\[\#3d4250\],
+html.light .border-\[\#3f4452\],
+html.light .border-\[\#434857\] {
+  border-color: #cbd5e1 !important;
+}
+
+html.light .rune-box-tab {
+  color: #475569;
+}
+
+html.light .rune-box-tab:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+html.light .guide-horizon-btn {
+  color: #475569;
+}
+
+html.light .guide-horizon-btn:hover {
+  color: #0f172a;
+}
+
+html.light .guide-horizon-btn.guide-horizon-active {
+  color: #b45309;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+html.light .farm-guide-row:hover {
+  background: rgba(15, 23, 42, 0.035);
+}
+
+html.light .guide-pack-jump {
+  background: #f1f5f9 !important;
+  color: #334155 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light .guide-pack-jump:hover {
+  background: rgba(245, 158, 11, 0.14) !important;
+  color: #b45309 !important;
+  border-color: #d97706 !important;
+}
+
+html.light .rune-lvl-ctrl {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+html.light .rune-lvl-ctrl.is-maxed {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: #10b981;
+}
+
+html.light .rune-lvl-input {
+  color: #0f172a;
+}
+
+html.light .rune-lvl-max-btn {
+  background: #f1f5f9;
+  color: #475569;
+  border-left-color: #cbd5e1;
+}
+
+html.light .rune-lvl-max-btn:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+html.light .rune-lvl-max-btn.is-active {
+  background: rgba(16, 185, 129, 0.2);
+  color: #047857;
+  border-left-color: #10b981;
+}
+
+html.light .rune-pin-btn {
+  color: #64748b;
+}
+
+html.light .rune-pin-btn:hover {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.12);
+}
+
+html.light .rune-pin-btn.is-pinned {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(217, 119, 6, 0.5);
+}
+
+html.light .text-amber-300 {
+  color: #b45309 !important;
+}
+
+html.light .text-emerald-300,
+html.light .text-emerald-400 {
+  color: #047857 !important;
+}
+
+html.light .text-red-300,
+html.light .text-red-400 {
+  color: #b91c1c !important;
+}

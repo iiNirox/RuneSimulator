@@ -4195,6 +4195,74 @@
     Zombie: "Zombie",
   };
 
+  const V7167_TERMS = {
+    es: {
+      "Prestige:": "Prestigio:",
+      "Current Level": "Nivel Actual",
+      "Current Level (synced with Target Level)":
+        "Nivel Actual (sincronizado con Nivel Objetivo)",
+      "Mark rune as maxed (hides in Farm Guide)":
+        "Marcar runa al máximo (oculta en Guía de Farmeo)",
+      "Marked as maxed — hidden in Farm Guide (click to unmark)":
+        "Marcada al máximo — oculta en Guía de Farmeo (clic para desmarcar)",
+    },
+    pt: {
+      "Prestige:": "Prestígio:",
+      "Current Level": "Nível Atual",
+      "Current Level (synced with Target Level)":
+        "Nível Atual (sincronizado com Nível Alvo)",
+      "Mark rune as maxed (hides in Farm Guide)":
+        "Marcar runa no máximo (oculta no Guia de Farm)",
+      "Marked as maxed — hidden in Farm Guide (click to unmark)":
+        "Marcada no máximo — oculta no Guia de Farm (clique para desmarcar)",
+    },
+    fr: {
+      "Prestige:": "Prestige :",
+      "Current Level": "Niveau Actuel",
+      "Current Level (synced with Target Level)":
+        "Niveau Actuel (synchronisé avec Niveau Cible)",
+      "Mark rune as maxed (hides in Farm Guide)":
+        "Marquer la rune au max (masquée dans le Guide de Farm)",
+      "Marked as maxed — hidden in Farm Guide (click to unmark)":
+        "Marquée au max — masquée dans le Guide de Farm (cliquer pour retirer)",
+    },
+    ar: {
+      "Prestige:": "البرستيج:",
+      "Current Level": "المستوى الحالي",
+      "Current Level (synced with Target Level)":
+        "المستوى الحالي (متزامن مع المستوى المستهدف)",
+      "Mark rune as maxed (hides in Farm Guide)":
+        "تحديد الرونية كمكتملة (تُخفى من دليل التجميع)",
+      "Marked as maxed — hidden in Farm Guide (click to unmark)":
+        "محدّدة كمكتملة — مخفية من دليل التجميع (انقر للإلغاء)",
+    },
+  };
+  for (const _l of ["es", "pt", "fr", "ar"]) {
+    if (EXACT[_l]) Object.assign(EXACT[_l], V7167_TERMS[_l]);
+  }
+
+  const PACK_MAX_TERMS = {
+    es: {
+      "Mark Pack as Max": "Marcar Paquete al Máx.",
+      "Unmark Pack Max": "Desmarcar Máx. del Paquete",
+    },
+    pt: {
+      "Mark Pack as Max": "Marcar Pacote no Máx.",
+      "Unmark Pack Max": "Desmarcar Máx. do Pacote",
+    },
+    fr: {
+      "Mark Pack as Max": "Marquer le Pack au Max",
+      "Unmark Pack Max": "Retirer le Max du Pack",
+    },
+    ar: {
+      "Mark Pack as Max": "تحديد الحزمة كمكتملة",
+      "Unmark Pack Max": "إلغاء اكتمال الحزمة",
+    },
+  };
+  for (const _l of ["es", "pt", "fr", "ar"]) {
+    if (EXACT[_l]) Object.assign(EXACT[_l], PACK_MAX_TERMS[_l]);
+  }
+
   // =========================================================================
   // 2. DYNAMIC / PARAMETERIZED TRANSLATOR
   // =========================================================================

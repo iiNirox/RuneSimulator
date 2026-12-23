@@ -1109,6 +1109,7 @@ function selectPack(pName) {
   if (packSelect) packSelect.value = state.pack;
   renderPackPills();
   applyRpsProfileForCurrentPack();
+  if (typeof updateMarkPackMaxButton === "function") updateMarkPackMaxButton();
   resetSession();
   if (window.triggerSoftSwap) {
     window.triggerSoftSwap(
@@ -1226,8 +1227,8 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk, opts = null) {
 
   const isLuckMode = state.etaMode === "luck";
   const gridTemplate = isLuckMode
-    ? "minmax(0, 1.2fr) minmax(0, 0.75fr) minmax(0, 0.9fr) minmax(0, 2.35fr) minmax(0, 0.95fr)"
-    : "minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 1.1fr)";
+    ? "76px minmax(0, 1.2fr) minmax(0, 0.65fr) minmax(0, 0.85fr) minmax(0, 2.15fr) minmax(0, 0.85fr)"
+    : "76px minmax(0, 1.45fr) minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr)";
 
   let etaCellHtml = "";
   if (!isLuckMode) {
@@ -1318,6 +1319,9 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk, opts = null) {
 
   return `
     <div class="rune-pool-row grid items-center px-2.5 py-2 gap-2 text-center ${isNoob ? "noobinial-row" : ""}" style="grid-template-columns: ${gridTemplate}">
+      <div class="flex items-center justify-center shrink-0">
+        ${renderRuneLevelControlHtml(opts && opts.packName ? opts.packName : state.pack, drop)}
+      </div>
       <div class="flex flex-col items-center justify-center min-w-0 text-center">
         <div class="inline-flex items-center justify-center gap-1 max-w-full min-w-0">
           ${renderPinButtonHtml(makeRunePinKey(opts && opts.realm ? opts.realm : state.realm, opts && opts.packName ? opts.packName : state.pack, drop.name))}
@@ -2083,13 +2087,43 @@ function loadSavedTargetInputsForDrop(drop) {
 function persistTargetInputsForDrop(drop) {
   if (!drop) return;
   const key = getTargetRuneStorageKey(state.pack, drop.name);
+  const prev = state.targetLevelByRune[key] || {};
+  const knownMax =
+    typeof drop.maxLevel === "number" && drop.maxLevel > 0
+      ? Math.floor(drop.maxLevel)
+      : null;
+  const parsedCurr = Math.floor(
+    Number(parseBigGameNumber(state.chanceCalcCurrentLevelValue, 0).toNumber()),
+  );
+  let nextMaxed = Boolean(prev.isMaxed);
+  if (knownMax !== null && Number.isFinite(parsedCurr)) {
+    nextMaxed = parsedCurr >= knownMax;
+  } else if (
+    String(state.chanceCalcCurrentLevelValue || "").trim() !==
+    String(prev.currLvl || "").trim()
+  ) {
+    nextMaxed = false;
+  }
   state.targetLevelByRune[key] = {
     currLvl: state.chanceCalcCurrentLevelValue,
     targetLvl: state.chanceCalcLevelValue,
     currCopies: state.chanceCalcCurrentCopiesValue,
     targetCopies: state.chanceCalcCopiesValue,
+    isMaxed: nextMaxed,
   };
   saveSettings();
+  if (typeof syncInlineRuneLevelControls === "function") {
+    syncInlineRuneLevelControls(state.pack, drop.name);
+  }
+  if (typeof updateMarkPackMaxButton === "function") {
+    updateMarkPackMaxButton();
+  }
+  if (
+    typeof scheduleGuideRefreshFromInlineEdit === "function" &&
+    state.runePoolPage === "guide"
+  ) {
+    scheduleGuideRefreshFromInlineEdit(false);
+  }
 }
 
 function ensureValidChanceCalcSubrune(packObj) {
@@ -2954,8 +2988,8 @@ function renderAll() {
   const headerEl = document.getElementById("runeTableHeaders");
   if (headerEl) {
     headerEl.style.gridTemplateColumns = isLuckMode
-      ? "minmax(0, 1.2fr) minmax(0, 0.75fr) minmax(0, 0.9fr) minmax(0, 2.35fr) minmax(0, 0.95fr)"
-      : "minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 1.1fr)";
+      ? "76px minmax(0, 1.2fr) minmax(0, 0.65fr) minmax(0, 0.85fr) minmax(0, 2.15fr) minmax(0, 0.85fr)"
+      : "76px minmax(0, 1.45fr) minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr)";
   }
   const modeTextEl = document.getElementById("etaModeBtnText");
   if (modeTextEl) {
@@ -3692,6 +3726,260 @@ function getSavedCurrentLevelForRune(packName, dropName) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+function findDropInDatabaseByPack(packName, dropName) {
+  if (typeof RUNE_DATABASE === "undefined") return null;
+  for (const rName of Object.keys(RUNE_DATABASE)) {
+    const packs = RUNE_DATABASE[rName] && RUNE_DATABASE[rName].packs;
+    if (packs && packs[packName] && Array.isArray(packs[packName].drops)) {
+      const found = packs[packName].drops.find((d) => d.name === dropName);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function isRuneMarkedMaxed(packName, drop) {
+  if (!drop) return false;
+  const key = getTargetRuneStorageKey(packName, drop.name);
+  const saved = state.targetLevelByRune && state.targetLevelByRune[key];
+  if (saved && saved.isMaxed === true) return true;
+  if (typeof drop.maxLevel === "number" && drop.maxLevel > 0) {
+    const curr = getSavedCurrentLevelForRune(packName, drop.name);
+    if (curr >= Math.floor(drop.maxLevel)) return true;
+  }
+  return false;
+}
+
+function renderRuneLevelControlHtml(packName, drop) {
+  const key = getTargetRuneStorageKey(packName, drop.name);
+  const saved = (state.targetLevelByRune && state.targetLevelByRune[key]) || {};
+  const isMaxed = isRuneMarkedMaxed(packName, drop);
+  const rawCurr =
+    saved.currLvl !== undefined && saved.currLvl !== null
+      ? String(saved.currLvl).trim()
+      : "";
+  const dispVal = rawCurr && rawCurr !== "0" ? rawCurr : "";
+  const maxTitle = isMaxed
+    ? "Marked as maxed — hidden in Farm Guide (click to unmark)"
+    : "Mark rune as maxed (hides in Farm Guide)";
+  return `<div class="rune-lvl-ctrl${isMaxed ? " is-maxed" : ""}" data-lvl-pack="${escapeHtmlAttr(packName)}" data-lvl-drop="${escapeHtmlAttr(drop.name)}"><input type="text" inputmode="numeric" class="rune-lvl-input" value="${escapeHtmlAttr(dispVal)}" placeholder="0" aria-label="Current Level" title="Current Level (synced with Target Level)" /><button type="button" class="rune-lvl-max-btn${isMaxed ? " is-active" : ""}" aria-pressed="${isMaxed ? "true" : "false"}" title="${escapeHtmlAttr(maxTitle)}">MAX</button></div>`;
+}
+
+let inlineGuideRefreshTimer = null;
+function scheduleGuideRefreshFromInlineEdit(immediate) {
+  if (inlineGuideRefreshTimer) {
+    clearTimeout(inlineGuideRefreshTimer);
+    inlineGuideRefreshTimer = null;
+  }
+  if (state.runePoolPage !== "guide") return;
+  if (immediate) {
+    renderFarmGuide();
+  } else {
+    inlineGuideRefreshTimer = setTimeout(() => {
+      inlineGuideRefreshTimer = null;
+      if (state.runePoolPage === "guide") renderFarmGuide();
+    }, 320);
+  }
+}
+
+function syncInlineRuneLevelControls(packName, dropName, skipInputEl) {
+  const drop = findDropInDatabaseByPack(packName, dropName);
+  const key = getTargetRuneStorageKey(packName, dropName);
+  const saved = (state.targetLevelByRune && state.targetLevelByRune[key]) || {};
+  const isMaxed = drop
+    ? isRuneMarkedMaxed(packName, drop)
+    : Boolean(saved.isMaxed);
+  const rawCurr =
+    saved.currLvl !== undefined && saved.currLvl !== null
+      ? String(saved.currLvl).trim()
+      : "";
+  const dispVal = rawCurr && rawCurr !== "0" ? rawCurr : "";
+  const maxTitle = isMaxed
+    ? "Marked as maxed — hidden in Farm Guide (click to unmark)"
+    : "Mark rune as maxed (hides in Farm Guide)";
+
+  document.querySelectorAll(".rune-lvl-ctrl").forEach((ctrl) => {
+    if (
+      ctrl.getAttribute("data-lvl-pack") !== packName ||
+      ctrl.getAttribute("data-lvl-drop") !== dropName
+    ) {
+      return;
+    }
+    ctrl.classList.toggle("is-maxed", isMaxed);
+    const inp = ctrl.querySelector(".rune-lvl-input");
+    if (inp && inp !== skipInputEl && document.activeElement !== inp) {
+      if (inp.value !== dispVal) inp.value = dispVal;
+    }
+    const maxBtn = ctrl.querySelector(".rune-lvl-max-btn");
+    if (maxBtn) {
+      maxBtn.classList.toggle("is-active", isMaxed);
+      maxBtn.setAttribute("aria-pressed", isMaxed ? "true" : "false");
+      maxBtn.setAttribute("title", maxTitle);
+    }
+  });
+}
+
+function handleInlineRuneLevelUpdate(
+  packName,
+  dropName,
+  rawVal,
+  toggleMax,
+  sourceInputEl,
+) {
+  const drop = findDropInDatabaseByPack(packName, dropName);
+  const key = getTargetRuneStorageKey(packName, dropName);
+  const prev = (state.targetLevelByRune && state.targetLevelByRune[key]) || {};
+  const knownMax =
+    drop && typeof drop.maxLevel === "number" && drop.maxLevel > 0
+      ? Math.floor(drop.maxLevel)
+      : null;
+
+  let nextCurr =
+    prev.currLvl !== undefined && prev.currLvl !== null
+      ? String(prev.currLvl)
+      : "0";
+  let nextMaxed = Boolean(prev.isMaxed);
+
+  if (toggleMax) {
+    const currentlyMaxed = drop
+      ? isRuneMarkedMaxed(packName, drop)
+      : Boolean(prev.isMaxed);
+    nextMaxed = !currentlyMaxed;
+    if (nextMaxed) {
+      if (knownMax !== null) {
+        nextCurr = String(knownMax);
+      }
+    } else {
+      if (knownMax !== null) {
+        const curNum = Math.floor(
+          Number(parseBigGameNumber(nextCurr, 0).toNumber()),
+        );
+        if (Number.isFinite(curNum) && curNum >= knownMax) {
+          nextCurr = "0";
+        }
+      }
+    }
+  } else {
+    const cleaned = String(rawVal || "").trim();
+    nextCurr = cleaned || "0";
+    const parsedNum = Math.floor(
+      Number(parseBigGameNumber(nextCurr, 0).toNumber()),
+    );
+    if (knownMax !== null && Number.isFinite(parsedNum)) {
+      nextMaxed = parsedNum >= knownMax;
+    } else {
+      nextMaxed = false;
+    }
+  }
+
+  state.targetLevelByRune[key] = {
+    currLvl: nextCurr,
+    targetLvl: prev.targetLvl !== undefined ? prev.targetLvl : "",
+    currCopies: prev.currCopies !== undefined ? prev.currCopies : "0",
+    targetCopies: prev.targetCopies !== undefined ? prev.targetCopies : "1",
+    isMaxed: nextMaxed,
+  };
+  saveSettings();
+
+  // Sync all matching inline controls across Rune Pool, Pinned Runes & Farm Guide
+  syncInlineRuneLevelControls(packName, dropName, sourceInputEl);
+
+  // Two-way sync with Target Level box if this rune is currently selected
+  if (state.pack === packName && state.chanceCalcSubrune === dropName) {
+    state.chanceCalcCurrentLevelValue = nextCurr;
+    const currInp = document.getElementById("chanceCalcCurrentInput");
+    if (currInp && state.chanceCalcMode === "level") {
+      currInp.value = nextCurr;
+    }
+    updateChanceCalculator();
+  }
+
+  // Refresh Farm Guide (immediate when toggling MAX, debounced when typing)
+  scheduleGuideRefreshFromInlineEdit(Boolean(toggleMax));
+  updateMarkPackMaxButton();
+}
+
+function isCurrentPackFullyMaxed() {
+  if (typeof RUNE_DATABASE === "undefined") return false;
+  const packObj =
+    RUNE_DATABASE[state.realm] && RUNE_DATABASE[state.realm].packs[state.pack];
+  if (!packObj || !Array.isArray(packObj.drops) || packObj.drops.length === 0)
+    return false;
+  return packObj.drops.every((d) => isRuneMarkedMaxed(state.pack, d));
+}
+
+function updateMarkPackMaxButton() {
+  const btn = document.getElementById("btnMarkPackMax");
+  if (!btn) return;
+  const allMaxed = isCurrentPackFullyMaxed();
+  btn.textContent = allMaxed ? "Unmark Pack Max" : "Mark Pack as Max";
+  btn.classList.toggle("bg-emerald-500/20", allMaxed);
+  btn.classList.toggle("text-emerald-300", allMaxed);
+  btn.classList.toggle("border-emerald-500/45", allMaxed);
+  btn.setAttribute("aria-pressed", allMaxed ? "true" : "false");
+}
+
+function toggleMarkCurrentPackMax() {
+  if (typeof RUNE_DATABASE === "undefined") return;
+  const packObj =
+    RUNE_DATABASE[state.realm] && RUNE_DATABASE[state.realm].packs[state.pack];
+  if (!packObj || !Array.isArray(packObj.drops) || packObj.drops.length === 0)
+    return;
+
+  const markAsMax = !isCurrentPackFullyMaxed();
+  packObj.drops.forEach((drop) => {
+    const key = getTargetRuneStorageKey(state.pack, drop.name);
+    const prev =
+      (state.targetLevelByRune && state.targetLevelByRune[key]) || {};
+    const knownMax =
+      typeof drop.maxLevel === "number" && drop.maxLevel > 0
+        ? Math.floor(drop.maxLevel)
+        : null;
+
+    let nextCurr =
+      prev.currLvl !== undefined && prev.currLvl !== null
+        ? String(prev.currLvl)
+        : "0";
+    if (markAsMax) {
+      if (knownMax !== null) nextCurr = String(knownMax);
+    } else {
+      if (knownMax !== null) {
+        const curNum = Math.floor(
+          Number(parseBigGameNumber(nextCurr, 0).toNumber()),
+        );
+        if (Number.isFinite(curNum) && curNum >= knownMax) {
+          nextCurr = "0";
+        }
+      }
+    }
+
+    state.targetLevelByRune[key] = {
+      currLvl: nextCurr,
+      targetLvl: prev.targetLvl !== undefined ? prev.targetLvl : "",
+      currCopies: prev.currCopies !== undefined ? prev.currCopies : "0",
+      targetCopies: prev.targetCopies !== undefined ? prev.targetCopies : "1",
+      isMaxed: markAsMax,
+    };
+
+    syncInlineRuneLevelControls(state.pack, drop.name, null);
+
+    if (state.chanceCalcSubrune === drop.name) {
+      state.chanceCalcCurrentLevelValue = nextCurr;
+      const currInp = document.getElementById("chanceCalcCurrentInput");
+      if (currInp && state.chanceCalcMode === "level") {
+        currInp.value = nextCurr;
+      }
+    }
+  });
+
+  saveSettings();
+  updateChanceCalculator();
+  updateMarkPackMaxButton();
+  if (state.runePoolPage === "guide") {
+    renderFarmGuide();
+  }
+}
+
 function getGuideEffectiveMaxLevel(drop) {
   if (drop && typeof drop.maxLevel === "number" && drop.maxLevel > 0) {
     return { maxLevel: Math.floor(drop.maxLevel), isKnown: true };
@@ -3798,33 +4086,44 @@ function evaluateGuideRuneBase(
 }
 
 function setRunePoolPage(page) {
-  state.runePoolPage = page === "guide" ? "guide" : "pool";
-  const isGuide = state.runePoolPage === "guide";
+  const validPage = page === "guide" || page === "pinned" ? page : "pool";
+  state.runePoolPage = validPage;
+  const isPool = validPage === "pool";
+  const isGuide = validPage === "guide";
+  const isPinned = validPage === "pinned";
 
   const poolBtn = document.getElementById("runePoolTabBtn");
   const guideBtn = document.getElementById("farmGuideTabBtn");
+  const pinnedBtn = document.getElementById("pinnedRunesTabBtn");
   const poolPanel = document.getElementById("runePoolTabPanel");
   const guidePanel = document.getElementById("farmGuideTabPanel");
+  const pinnedPanel = document.getElementById("pinnedRunesTabPanel");
   const subtitle = document.getElementById("runePoolPackSubtitle");
   const poolNote = document.getElementById("runePoolHeaderNote");
   const rpsSummary = document.getElementById("farmGuideRpsSummary");
 
   if (poolBtn) {
-    poolBtn.classList.toggle("rune-box-tab-active", !isGuide);
-    poolBtn.setAttribute("aria-selected", String(!isGuide));
+    poolBtn.classList.toggle("rune-box-tab-active", isPool);
+    poolBtn.setAttribute("aria-selected", String(isPool));
   }
   if (guideBtn) {
     guideBtn.classList.toggle("rune-box-tab-active", isGuide);
     guideBtn.setAttribute("aria-selected", String(isGuide));
   }
-  if (poolPanel) poolPanel.classList.toggle("hidden", isGuide);
+  if (pinnedBtn) {
+    pinnedBtn.classList.toggle("rune-box-tab-active", isPinned);
+    pinnedBtn.setAttribute("aria-selected", String(isPinned));
+  }
+  if (poolPanel) poolPanel.classList.toggle("hidden", !isPool);
   if (guidePanel) guidePanel.classList.toggle("hidden", !isGuide);
-  if (subtitle) subtitle.classList.toggle("hidden", isGuide);
-  if (poolNote) poolNote.classList.toggle("hidden", isGuide);
+  if (pinnedPanel) pinnedPanel.classList.toggle("hidden", !isPinned);
+  if (subtitle) subtitle.classList.toggle("hidden", !isPool);
+  if (poolNote) poolNote.classList.toggle("hidden", !isPool);
   if (rpsSummary) rpsSummary.classList.toggle("hidden", !isGuide);
 
-  if (isGuide) {
+  if (isPinned) {
     renderPinnedRunes();
+  } else if (isGuide) {
     renderFarmGuide();
   }
   saveSettings();
@@ -3921,8 +4220,8 @@ function renderPinnedRunes() {
   if (headersEl) {
     headersEl.classList.toggle("hidden", validItems.length === 0);
     headersEl.style.gridTemplateColumns = isLuckMode
-      ? "minmax(0, 1.2fr) minmax(0, 0.75fr) minmax(0, 0.9fr) minmax(0, 2.35fr) minmax(0, 0.95fr)"
-      : "minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 1.1fr)";
+      ? "76px minmax(0, 1.2fr) minmax(0, 0.65fr) minmax(0, 0.85fr) minmax(0, 2.15fr) minmax(0, 0.85fr)"
+      : "76px minmax(0, 1.45fr) minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr)";
   }
   if (modeTextEl) {
     modeTextEl.textContent = isLuckMode ? "Luck" : "Math";
@@ -4070,6 +4369,7 @@ function renderGuideRowsHtml(
           <div class="flex items-start sm:items-center gap-1.5 min-w-0">
             ${rankBadge}
             ${renderPinButtonHtml(ev.pinKey)}
+            ${renderRuneLevelControlHtml(ev.packName, ev.drop)}
             <div class="min-w-0 flex flex-col gap-0.5">
               <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span class="font-bold text-sm truncate" style="${getRuneColorStyle(ev.drop)}">${escapeHtmlText(ev.drop.name)}</span>
@@ -4192,6 +4492,10 @@ async function renderFarmGuide() {
   let hiddenMaxedCount = 0;
   candidatePacks.forEach(({ realm, packName, packObj }) => {
     (packObj.drops || []).forEach((drop) => {
+      if (isRuneMarkedMaxed(packName, drop)) {
+        hiddenMaxedCount += 1;
+        return;
+      }
       const ev = evaluateGuideRuneBase(
         realm,
         packName,
@@ -4476,9 +4780,12 @@ async function renderFarmGuide() {
 function initFarmGuideControls() {
   const poolBtn = document.getElementById("runePoolTabBtn");
   const guideBtn = document.getElementById("farmGuideTabBtn");
+  const pinnedBtn = document.getElementById("pinnedRunesTabBtn");
   if (poolBtn) poolBtn.addEventListener("click", () => setRunePoolPage("pool"));
   if (guideBtn)
     guideBtn.addEventListener("click", () => setRunePoolPage("guide"));
+  if (pinnedBtn)
+    pinnedBtn.addEventListener("click", () => setRunePoolPage("pinned"));
 
   const prestInput = document.getElementById("guidePrestigeInput");
   if (prestInput) {
@@ -4607,13 +4914,50 @@ function initFarmGuideControls() {
         toggleRunePin(pinBtn.dataset.pinKey);
         return;
       }
+      const maxBtn = e.target.closest(".rune-lvl-max-btn");
+      if (maxBtn) {
+        e.stopPropagation();
+        const ctrl = maxBtn.closest(".rune-lvl-ctrl[data-lvl-pack]");
+        if (ctrl) {
+          handleInlineRuneLevelUpdate(
+            ctrl.getAttribute("data-lvl-pack"),
+            ctrl.getAttribute("data-lvl-drop"),
+            "",
+            true,
+            null,
+          );
+        }
+        return;
+      }
+      if (e.target.closest(".rune-lvl-ctrl")) {
+        e.stopPropagation();
+        return;
+      }
       const jumpBtn = e.target.closest(".guide-pack-jump[data-jump-pack]");
       if (jumpBtn) {
         e.stopPropagation();
         jumpToRunePack(jumpBtn.dataset.jumpRealm, jumpBtn.dataset.jumpPack);
       }
     });
+    el.addEventListener("input", (e) => {
+      const inp = e.target.closest(".rune-lvl-input");
+      if (!inp) return;
+      const ctrl = inp.closest(".rune-lvl-ctrl[data-lvl-pack]");
+      if (!ctrl) return;
+      handleInlineRuneLevelUpdate(
+        ctrl.getAttribute("data-lvl-pack"),
+        ctrl.getAttribute("data-lvl-drop"),
+        inp.value,
+        false,
+        inp,
+      );
+    });
   });
 
+  const markPackMaxBtn = document.getElementById("btnMarkPackMax");
+  if (markPackMaxBtn) {
+    markPackMaxBtn.addEventListener("click", toggleMarkCurrentPackMax);
+  }
+  updateMarkPackMaxButton();
   setRunePoolPage(state.runePoolPage || "pool");
 }
