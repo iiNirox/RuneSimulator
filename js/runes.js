@@ -766,7 +766,6 @@ function computeRuneChance(drop, luck, packObj, bulk) {
   return {
     baseOdds,
     baseOddsText,
-    rawChance,
     chance,
     capped,
     contended,
@@ -1227,8 +1226,8 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk, opts = null) {
 
   const isLuckMode = state.etaMode === "luck";
   const gridTemplate = isLuckMode
-    ? "76px minmax(0, 1.2fr) minmax(0, 0.65fr) minmax(0, 0.85fr) minmax(0, 2.15fr) minmax(0, 0.85fr)"
-    : "76px minmax(0, 1.45fr) minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr)";
+    ? "76px minmax(0, 1.35fr) minmax(0, 0.95fr) minmax(0, 2.2fr) minmax(0, 0.85fr)"
+    : "76px minmax(0, 1.55fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.95fr)";
 
   let etaCellHtml = "";
   if (!isLuckMode) {
@@ -1278,12 +1277,6 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk, opts = null) {
     `;
   }
 
-  const showRawNote =
-    info.contended &&
-    info.chance.isFinite() &&
-    info.rawChance.gt(0) &&
-    info.chance.div(info.rawChance).minus(1).abs().gt(0.0005);
-
   const dropsPerSec =
     bulk && bulk.gt(0) && info.hitsPerRoll
       ? info.hitsPerRoll
@@ -1330,15 +1323,12 @@ function renderRuneRow(drop, luck, runesPerSec, packObj, bulk, opts = null) {
         </div>
         ${maxLvlHtml}
       </div>
-      <div class="text-center font-mono text-xs ${isNoob ? "text-amber-200/70" : "text-[#6b7280]"} truncate tabular-nums" title="1/${info.baseOddsText}">
-        1/${info.baseOddsText}
-      </div>
-      <div class="flex flex-col items-center justify-center font-mono text-xs min-w-0 tabular-nums text-center" title="1/${formatGameNumber(info.chance)}${info.capped ? " [CAP]" : ""}${showRawNote ? ` (raw 1/${formatGameNumber(info.rawChance)})` : ""}">
+      <div class="flex flex-col items-center justify-center font-mono text-xs min-w-0 tabular-nums text-center" title="1/${formatGameNumber(info.chance)}${info.capped ? " [CAP]" : ""}${isNoob ? "" : ` (Base 1/${info.baseOddsText})`}">
         <div class="flex items-center justify-center gap-1 min-w-0 max-w-full">
           <span class="truncate ${isNoob ? "noobinial-text font-semibold" : "text-[#d1d5db]"}">1/${formatGameNumber(info.chance)}</span>
           ${info.capped ? '<span class="text-[9px] font-medium px-1 rounded bg-[#252830] text-[#9ca3af] border border-[#323640] shrink-0">CAP</span>' : ""}
         </div>
-        ${showRawNote ? `<span class="text-[10px] text-[#6b7280] leading-tight truncate max-w-full">raw 1/${formatGameNumber(info.rawChance)}</span>` : ""}
+        ${isNoob ? "" : `<span class="text-[10px] text-[#6b7280] leading-tight truncate max-w-full">Base 1/${info.baseOddsText}</span>`}
       </div>
       ${etaCellHtml}
       <div class="text-center font-mono text-xs min-w-0 tabular-nums" title="${dropsPerSec.gte(1) ? `${formatGameNumber(dropsPerSec)} /s` : "Less than 1/s"}">
@@ -2988,8 +2978,8 @@ function renderAll() {
   const headerEl = document.getElementById("runeTableHeaders");
   if (headerEl) {
     headerEl.style.gridTemplateColumns = isLuckMode
-      ? "76px minmax(0, 1.2fr) minmax(0, 0.65fr) minmax(0, 0.85fr) minmax(0, 2.15fr) minmax(0, 0.85fr)"
-      : "76px minmax(0, 1.45fr) minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr)";
+      ? "76px minmax(0, 1.35fr) minmax(0, 0.95fr) minmax(0, 2.2fr) minmax(0, 0.85fr)"
+      : "76px minmax(0, 1.55fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.95fr)";
   }
   const modeTextEl = document.getElementById("etaModeBtnText");
   if (modeTextEl) {
@@ -4220,8 +4210,8 @@ function renderPinnedRunes() {
   if (headersEl) {
     headersEl.classList.toggle("hidden", validItems.length === 0);
     headersEl.style.gridTemplateColumns = isLuckMode
-      ? "76px minmax(0, 1.2fr) minmax(0, 0.65fr) minmax(0, 0.85fr) minmax(0, 2.15fr) minmax(0, 0.85fr)"
-      : "76px minmax(0, 1.45fr) minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr)";
+      ? "76px minmax(0, 1.35fr) minmax(0, 0.95fr) minmax(0, 2.2fr) minmax(0, 0.85fr)"
+      : "76px minmax(0, 1.55fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.95fr)";
   }
   if (modeTextEl) {
     modeTextEl.textContent = isLuckMode ? "Luck" : "Math";
@@ -4346,37 +4336,37 @@ function renderGuideRowsHtml(
                 ? GUIDE_STAT_ICONS[statDef.icon]
                 : "";
             const iconImg = iconSrc
-              ? `<img src="${iconSrc}" alt="" class="w-3 h-3 object-contain shrink-0" />`
+              ? `<img src="${iconSrc}" alt="" class="w-2.5 h-2.5 object-contain shrink-0" />`
               : "";
             const valText = r.text ? `${escapeHtmlText(r.text)} ` : "";
-            return `<span class="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] border border-[#282b33]">${iconImg}<span class="guide-stat-grad-text" style="${gradStyle}">${valText}${escapeHtmlText(label)}</span></span>`;
+            return `<span class="inline-flex items-center gap-0.5 text-[9px] leading-tight font-mono px-1 py-[1px] rounded bg-[#101114] border border-[#282b33] whitespace-nowrap shrink-0">${iconImg}<span class="guide-stat-grad-text" style="${gradStyle}">${valText}${escapeHtmlText(label)}</span></span>`;
           })
           .join("");
       } else if (ev.workerBoosts === null && isRuneStatsApiConfigured()) {
-        boostHtml = `<span class="text-[10px] text-[#6b7280] font-mono">Loading stats…</span>`;
+        boostHtml = `<span class="text-[10px] text-[#6b7280] font-mono whitespace-nowrap">Loading stats…</span>`;
       } else {
-        boostHtml = `<span class="text-[10px] text-[#6b7280] font-mono">Click pack to view stats</span>`;
+        boostHtml = `<span class="text-[10px] text-[#6b7280] font-mono whitespace-nowrap">Click pack to view stats</span>`;
       }
 
       const prestTag = ev.isEvent ? "Event" : `P${ev.prestige}`;
       const currLvlTag =
         useCurrLvl && ev.currLvl > 0
-          ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 shrink-0">Lv. ${formatGameNumber(ev.currLvl, 0)}</span>`
+          ? `<span class="text-[9.5px] leading-tight font-mono px-1.5 py-[1px] rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 whitespace-nowrap shrink-0">Lv. ${formatGameNumber(ev.currLvl, 0)}</span>`
           : "";
 
       return `
         <div class="farm-guide-row${!ev.isFarmable ? " is-unreachable" : ""} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2">
-          <div class="flex items-start sm:items-center gap-1.5 min-w-0">
+          <div class="flex-1 flex items-start sm:items-center gap-1.5 min-w-0">
             ${rankBadge}
             ${renderPinButtonHtml(ev.pinKey)}
             ${renderRuneLevelControlHtml(ev.packName, ev.drop)}
-            <div class="min-w-0 flex flex-col gap-0.5">
-              <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+              <div class="flex flex-nowrap items-center gap-1.5 min-w-0">
                 <span class="font-bold text-sm truncate" style="${getRuneColorStyle(ev.drop)}">${escapeHtmlText(ev.drop.name)}</span>
-                <button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] shrink-0" data-jump-realm="${escapeHtmlAttr(ev.realm)}" data-jump-pack="${escapeHtmlAttr(ev.packName)}" title="Open ${escapeHtmlAttr(ev.packName)} in Rune Pool">${escapeHtmlText(ev.packName)} · ${prestTag}</button>
+                <button type="button" class="guide-pack-jump text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] text-[#9ca3af] border border-[#282b33] whitespace-nowrap shrink-0" data-jump-realm="${escapeHtmlAttr(ev.realm)}" data-jump-pack="${escapeHtmlAttr(ev.packName)}" title="Open ${escapeHtmlAttr(ev.packName)} in Rune Pool">${escapeHtmlText(ev.packName)} · ${prestTag}</button>
                 ${currLvlTag}
               </div>
-              <div class="flex flex-wrap items-center gap-1">${boostHtml}</div>
+              <div class="flex flex-nowrap items-center gap-1 overflow-x-auto" style="scrollbar-width: none;">${boostHtml}</div>
             </div>
           </div>
           <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pl-7 sm:pl-0">

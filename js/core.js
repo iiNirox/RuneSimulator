@@ -758,8 +758,17 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.16.7",
+    version: "v7.16.8",
     tag: "Current",
+    changes: [
+      "Expanded layout width across all pages",
+      "Moved Base Chance under Current Chance in Rune Pool",
+      "Added clickable Version History popup on footer version",
+    ],
+  },
+  {
+    version: "v7.16.7",
+    tag: "Update",
     title: "Inline Rune Levels, Pinned Tab, Compact Guide & Light Mode Fixes",
     changes: [
       "Added inline Current Level input & MAX toggle left of each rune in Rune Pool & Farm Guide",
@@ -1625,10 +1634,68 @@ window.addEventListener("DOMContentLoaded", () => {
   // =====================================================================
   function initVersionLabel() {
     const footerLabel = document.getElementById("footerVersionLabel");
+    const modal = document.getElementById("versionHistoryModal");
+    const backdrop = document.getElementById("versionHistoryBackdrop");
+    const closeBtn = document.getElementById("btnCloseVersionHistory");
+    const bodyEl = document.getElementById("versionHistoryBody");
+    const countEl = document.getElementById("versionHistoryCount");
     const latest = VERSION_HISTORY[0];
+
     if (latest && footerLabel) {
       footerLabel.textContent = latest.version;
     }
+    if (!footerLabel || !modal || !bodyEl) return;
+
+    function renderVersionHistory() {
+      if (countEl) {
+        countEl.textContent = `${VERSION_HISTORY.length} releases`;
+      }
+      bodyEl.innerHTML = VERSION_HISTORY.map((entry, idx) => {
+        const isCurrent = idx === 0 || entry.tag === "Current";
+        const tagBadge = entry.tag
+          ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+              isCurrent
+                ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
+                : "bg-[#101114] text-[#9ca3af] border-[#282b33]"
+            }">${escapeHtmlText(entry.tag)}</span>`
+          : "";
+        const items = (entry.changes || [])
+          .map(
+            (c) =>
+              `<li class="text-xs text-[#d1d5db] leading-snug">${escapeHtmlText(c)}</li>`,
+          )
+          .join("");
+        return `
+          <div class="rounded-md bg-[#101114] border border-[#282b33] p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-mono font-semibold text-[#f3f4f6]">${escapeHtmlText(entry.version)}</span>
+              ${tagBadge}
+            </div>
+            <ul class="list-disc pl-4 space-y-0.5">${items}</ul>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openVersionModal() {
+      renderVersionHistory();
+      modal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeVersionModal() {
+      modal.classList.add("hidden");
+      document.body.style.overflow = "";
+    }
+
+    footerLabel.addEventListener("click", openVersionModal);
+    if (closeBtn) closeBtn.addEventListener("click", closeVersionModal);
+    if (backdrop) backdrop.addEventListener("click", closeVersionModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modal.classList.contains("hidden")) {
+        closeVersionModal();
+      }
+    });
   }
 
   // =====================================================================

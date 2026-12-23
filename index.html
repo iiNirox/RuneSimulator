@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index v7167</title>
+    <title>Index v7168</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -62,7 +62,7 @@
     <!-- Top Bar -->
     <header class="sticky top-0 z-30 border-b border-[#282b33] bg-[#15171c]">
       <div
-        class="max-w-[1680px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+        class="max-w-full sm:max-w-[96%] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
       >
         <div class="flex items-center justify-center gap-3 text-center">
           <div class="flex items-center justify-center gap-2.5">
@@ -242,7 +242,7 @@
     </header>
 
     <!-- Main Workspace -->
-    <main class="flex-1 max-w-[1680px] w-full mx-auto px-4 py-4">
+    <main class="flex-1 max-w-full sm:max-w-[96%] w-full mx-auto px-4 py-4">
       <!-- RUNE MODE LAYOUT -->
       <div
         id="runeModeGrid"
@@ -1032,15 +1032,14 @@
                 id="runeTableHeaders"
                 class="grid px-2.5 pb-2 text-[11px] font-medium text-[#9ca3af] gap-2 items-center border-b border-[#282b33] text-center"
                 style="
-                  grid-template-columns: 76px minmax(0, 1.45fr) minmax(
+                  grid-template-columns: 76px minmax(0, 1.55fr) minmax(
                       0,
-                      0.9fr
-                    ) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr);
+                      1.15fr
+                    ) minmax(0, 1fr) minmax(0, 0.95fr);
                 "
               >
                 <div class="text-center">Level</div>
                 <div class="text-center">Rune</div>
-                <div class="text-center">Base Chance</div>
                 <div class="text-center">Current Chance</div>
                 <div
                   class="flex items-center justify-center gap-1.5 text-center"
@@ -1276,15 +1275,14 @@
                   id="pinnedRunesTableHeaders"
                   class="hidden grid px-2.5 py-1.5 text-[11px] font-medium text-[#9ca3af] gap-2 items-center border-b border-[#282b33] bg-[#14161a] text-center"
                   style="
-                    grid-template-columns: 76px minmax(0, 1.45fr) minmax(
+                    grid-template-columns: 76px minmax(0, 1.55fr) minmax(
                         0,
-                        0.9fr
-                      ) minmax(0, 1.15fr) minmax(0, 0.95fr) minmax(0, 0.95fr);
+                        1.15fr
+                      ) minmax(0, 1fr) minmax(0, 0.95fr);
                   "
                 >
                   <div class="text-center">Level</div>
                   <div class="text-center">Rune</div>
-                  <div class="text-center">Base Chance</div>
                   <div class="text-center">Current Chance</div>
                   <div
                     class="flex items-center justify-center gap-1.5 text-center"
@@ -2810,7 +2808,7 @@
       class="sticky bottom-0 z-30 py-2.5 border-t border-[#282b33] bg-[#15171c] mt-6"
     >
       <div
-        class="max-w-[1680px] mx-auto px-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b7280]"
+        class="max-w-full sm:max-w-[96%] mx-auto px-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6b7280]"
       >
         <span class="shrink-0">Noob Incremental Simulator</span>
         <span class="hidden xl:inline truncate"
@@ -2977,11 +2975,14 @@
               </svg>
             </button>
           </div>
-          <span
+          <button
+            type="button"
             id="footerVersionLabel"
-            class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] text-[11px] font-mono text-[#d1d5db] select-none"
-            >v7.16.7</span
+            title="View Version History"
+            class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] hover:border-amber-500/60 hover:text-amber-300 text-[11px] font-mono text-[#d1d5db] transition cursor-pointer select-none"
           >
+            v7.16.8
+          </button>
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"
             alt="visitor badge"
@@ -3064,6 +3065,46 @@
         <div
           id="panelHelpBody"
           class="picker-options-list space-y-3 p-3.5 text-left"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Version History Modal -->
+    <div
+      id="versionHistoryModal"
+      class="picker-modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="versionHistoryTitle"
+    >
+      <div id="versionHistoryBackdrop" class="picker-backdrop"></div>
+      <div class="picker-sheet help-guide-sheet">
+        <div class="picker-handle sm:hidden" aria-hidden="true"></div>
+        <div class="picker-header">
+          <div class="flex items-center gap-2 min-w-0">
+            <h3
+              id="versionHistoryTitle"
+              class="text-sm font-semibold text-[#f3f4f6] truncate"
+            >
+              Version History
+            </h3>
+            <span
+              id="versionHistoryCount"
+              class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#101114] border border-[#282b33] text-[#9ca3af] shrink-0"
+            ></span>
+          </div>
+          <button
+            id="btnCloseVersionHistory"
+            type="button"
+            aria-label="Close version history"
+            class="picker-close-btn"
+          >
+            ✕
+          </button>
+        </div>
+        <div
+          id="versionHistoryBody"
+          class="picker-options-list space-y-2.5 p-3.5 text-left"
         ></div>
       </div>
     </div>
