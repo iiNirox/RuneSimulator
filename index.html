@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Index v7168</title>
+    <title>Index v7170</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -153,6 +153,31 @@
               class="px-3 py-1 rounded text-xs font-medium text-center transition text-[#9ca3af] hover:text-white"
             >
               Other
+            </button>
+          </div>
+          <!-- Rune Number Notation Toggle (Rune Mode only, Sci starts at 1e100+) -->
+          <div
+            id="runeNotationToggle"
+            class="flex items-center justify-center gap-0.5 bg-[#101114] p-1 rounded border border-[#282b33]"
+            title="Switch between Abbreviations and Scientific Notation (1e100+)"
+            role="group"
+            aria-label="Number Notation"
+          >
+            <button
+              id="btnNotationAbbr"
+              type="button"
+              aria-pressed="true"
+              class="px-2 py-1 rounded text-[11px] font-medium text-center transition btn-primary"
+            >
+              Abbr
+            </button>
+            <button
+              id="btnNotationSci"
+              type="button"
+              aria-pressed="false"
+              class="px-2 py-1 rounded text-[11px] font-medium text-center transition text-[#9ca3af] hover:text-white"
+            >
+              1e100
             </button>
           </div>
           <div
@@ -561,29 +586,47 @@
                   >Normal RPS</span
                 >
               </div>
-              <div
-                class="flex items-center gap-1 bg-[#101114] p-0.5 rounded border border-[#282b33]"
-                role="tablist"
-                aria-label="Calculator Mode"
-              >
-                <button
-                  id="btnChanceModeLevel"
-                  type="button"
-                  role="tab"
-                  aria-selected="true"
-                  class="px-2.5 py-1 rounded text-[11px] font-medium transition btn-primary"
+              <div class="flex items-center gap-2 flex-wrap justify-center">
+                <div
+                  class="flex items-center gap-1 bg-[#101114] p-0.5 rounded border border-[#282b33]"
+                  role="tablist"
+                  aria-label="Calculator Mode"
                 >
-                  Level
-                </button>
-                <button
-                  id="btnChanceModeCopies"
-                  type="button"
-                  role="tab"
-                  aria-selected="false"
-                  class="px-2.5 py-1 rounded text-[11px] font-medium transition text-[#9ca3af] hover:text-white"
+                  <button
+                    id="btnChanceModeLevel"
+                    type="button"
+                    role="tab"
+                    aria-selected="true"
+                    class="px-2.5 py-1 rounded text-[11px] font-medium transition btn-primary"
+                  >
+                    Level
+                  </button>
+                  <button
+                    id="btnChanceModeCopies"
+                    type="button"
+                    role="tab"
+                    aria-selected="false"
+                    class="px-2.5 py-1 rounded text-[11px] font-medium transition text-[#9ca3af] hover:text-white"
+                  >
+                    Copies
+                  </button>
+                </div>
+                <label
+                  for="chanceCalcViewRuneToggle"
+                  class="view-rune-inline-toggle inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#101114] border border-[#282b33] hover:border-[#3d4250] cursor-pointer select-none transition"
+                  title="Show or hide Rune Viewer card"
                 >
-                  Copies
-                </button>
+                  <input
+                    id="chanceCalcViewRuneToggle"
+                    type="checkbox"
+                    checked
+                    class="view-rune-checkbox view-rune-checkbox-sm"
+                  />
+                  <span
+                    class="text-[11px] font-medium text-[#e6e8ec] whitespace-nowrap"
+                    >View Rune</span
+                  >
+                </label>
               </div>
             </div>
 
@@ -608,20 +651,6 @@
                 aria-label="Select Rune"
               ></div>
             </div>
-
-            <!-- View Rune Toggle -->
-            <label
-              for="chanceCalcViewRuneToggle"
-              class="view-rune-toggle-row flex items-center justify-center gap-2 px-2.5 py-1.5 rounded bg-[#101114] border border-[#282b33] hover:border-[#3d4250] cursor-pointer select-none transition"
-            >
-              <input
-                id="chanceCalcViewRuneToggle"
-                type="checkbox"
-                checked
-                class="view-rune-checkbox"
-              />
-              <span class="text-xs font-medium text-[#e6e8ec]">View Rune</span>
-            </label>
 
             <!-- Current & Target Level / Copies Inputs -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1032,10 +1061,9 @@
                 id="runeTableHeaders"
                 class="grid px-2.5 pb-2 text-[11px] font-medium text-[#9ca3af] gap-2 items-center border-b border-[#282b33] text-center"
                 style="
-                  grid-template-columns: 76px minmax(0, 1.55fr) minmax(
-                      0,
-                      1.15fr
-                    ) minmax(0, 1fr) minmax(0, 0.95fr);
+                  grid-template-columns:
+                    76px minmax(0, 1.55fr) minmax(0, 1.15fr)
+                    minmax(0, 1fr) minmax(0, 0.95fr);
                 "
               >
                 <div class="text-center">Level</div>
@@ -1275,10 +1303,9 @@
                   id="pinnedRunesTableHeaders"
                   class="hidden grid px-2.5 py-1.5 text-[11px] font-medium text-[#9ca3af] gap-2 items-center border-b border-[#282b33] bg-[#14161a] text-center"
                   style="
-                    grid-template-columns: 76px minmax(0, 1.55fr) minmax(
-                        0,
-                        1.15fr
-                      ) minmax(0, 1fr) minmax(0, 0.95fr);
+                    grid-template-columns:
+                      76px minmax(0, 1.55fr) minmax(0, 1.15fr)
+                      minmax(0, 1fr) minmax(0, 0.95fr);
                   "
                 >
                   <div class="text-center">Level</div>
@@ -2201,26 +2228,50 @@
               >
             </div>
 
-            <div class="field-card">
-              <label
-                for="expeditionTimeInput"
-                class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
-                >Expedition Time</label
-              >
-              <div class="input-shell max-w-md mx-auto">
-                <span class="input-wing input-wing-left">TIME</span>
-                <input
-                  id="expeditionTimeInput"
-                  type="text"
-                  value="30m"
-                  placeholder="30m, 1h, 2d 4h"
-                  class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
-                />
-                <span
-                  id="parsedExpeditionTimeLabel"
-                  class="input-wing input-wing-right truncate"
-                  >30m</span
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="field-card">
+                <label
+                  for="expeditionTimeInput"
+                  class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
+                  >Expedition Time</label
                 >
+                <div class="input-shell">
+                  <span class="input-wing input-wing-left">TIME</span>
+                  <input
+                    id="expeditionTimeInput"
+                    type="text"
+                    value="30m"
+                    placeholder="30m, 1h, 2d 4h"
+                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                  />
+                  <span
+                    id="parsedExpeditionTimeLabel"
+                    class="input-wing input-wing-right truncate"
+                    >30m</span
+                  >
+                </div>
+              </div>
+              <div class="field-card">
+                <label
+                  for="expeditionLuckInput"
+                  class="block text-[11px] font-medium text-[#9ca3af] mb-1.5 text-center"
+                  >Expedition Luck (×)</label
+                >
+                <div class="input-shell">
+                  <span class="input-wing input-wing-left">LUCK</span>
+                  <input
+                    id="expeditionLuckInput"
+                    type="text"
+                    value="1"
+                    placeholder="1, 2.5, 10"
+                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                  />
+                  <span
+                    id="parsedExpeditionLuckLabel"
+                    class="input-wing input-wing-right truncate"
+                    >1×</span
+                  >
+                </div>
               </div>
             </div>
 
@@ -2599,6 +2650,7 @@
           <!-- BOX 1: TIER BOOSTS -->
           <section
             data-box-size-id="other-tier"
+            data-collapsible-panel="other-tier"
             class="panel p-3.5 space-y-3 text-center"
           >
             <div
@@ -2640,6 +2692,7 @@
           <!-- BOX 2: FACTORY CALCULATOR -->
           <section
             data-box-size-id="other-factory"
+            data-collapsible-panel="other-factory"
             class="panel p-3.5 space-y-3 text-center"
           >
             <div
@@ -2692,6 +2745,18 @@
                   />
                   <span>T3 Gen</span>
                 </label>
+
+                <label
+                  class="inline-flex items-center gap-1.5 cursor-pointer select-none"
+                >
+                  <input
+                    id="factoryShowBoostsToggle"
+                    type="checkbox"
+                    checked
+                    class="accent-amber-500 cursor-pointer"
+                  />
+                  <span>Show Boosts</span>
+                </label>
               </div>
               <span id="factoryGenModeNote" class="text-[10px] text-[#6b7280]"
                 >Generates T1, T2 &amp; T3 simultaneously</span
@@ -2704,6 +2769,7 @@
           <!-- BOX 3: YIN / YANG ASCENSION -->
           <section
             data-box-size-id="other-yinyang"
+            data-collapsible-panel="other-yinyang"
             class="panel p-3.5 space-y-3 text-center"
           >
             <div
@@ -2795,6 +2861,95 @@
             </div>
 
             <div id="yyCalcOutput"></div>
+          </section>
+
+          <!-- Mastery Level Calculator -->
+          <section
+            data-box-size-id="other-mastery"
+            data-collapsible-panel="other-mastery"
+            class="panel p-3.5 space-y-3 text-center"
+          >
+            <div
+              class="border-b border-[#282b33] pb-2 flex items-center justify-center gap-2"
+            >
+              <img
+                id="masteryTitleIcon"
+                src="data:image/webp;base64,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"
+                alt="Masteries"
+                class="w-5 h-5 object-contain shrink-0"
+              />
+              <h2 class="text-xs font-semibold text-[#e5e7eb]">Mastery</h2>
+            </div>
+
+            <div class="space-y-2.5">
+              <!-- In-game Mastery Icon Picker Grid -->
+              <div
+                id="masteryIconGrid"
+                class="space-y-1.5"
+                role="radiogroup"
+                aria-label="Select Mastery"
+              ></div>
+
+              <!-- Current & Target Level Inputs -->
+              <div class="grid grid-cols-2 gap-2">
+                <div class="field-card">
+                  <label
+                    for="masteryCurrentInput"
+                    class="block text-[10px] font-medium text-[#9ca3af] mb-1 text-center"
+                    >Current Lv.</label
+                  >
+                  <input
+                    id="masteryCurrentInput"
+                    type="text"
+                    value="0"
+                    placeholder="0"
+                    class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                  />
+                </div>
+                <div class="field-card">
+                  <label
+                    id="masteryTargetLabel"
+                    for="masteryTargetInput"
+                    class="block text-[10px] font-medium text-[#9ca3af] mb-1 text-center"
+                    >Target Lv. (Max 400)</label
+                  >
+                  <div class="flex items-center gap-1">
+                    <input
+                      id="masteryTargetInput"
+                      type="text"
+                      value="100"
+                      placeholder="100"
+                      class="w-full field-input px-2 py-1.5 text-xs font-mono text-center"
+                    />
+                    <button
+                      id="btnMasteryTargetMax"
+                      type="button"
+                      class="px-2 py-1.5 rounded bg-[#101114] border border-[#282b33] hover:border-amber-500/70 text-[10px] font-mono font-semibold text-amber-400 transition cursor-pointer shrink-0"
+                      title="Set Target Level to cap"
+                    >
+                      MAX
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- x2 Mastery Potion Toggle -->
+              <div class="flex items-center justify-center">
+                <label
+                  for="masteryPotionToggle"
+                  class="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-[#101114] border border-[#282b33] hover:border-[#3d4250] text-xs text-[#e5e7eb] cursor-pointer select-none transition"
+                >
+                  <input
+                    id="masteryPotionToggle"
+                    type="checkbox"
+                    class="w-3.5 h-3.5 accent-amber-500 cursor-pointer"
+                  />
+                  <span>x2 Mastery Potion On</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="masteryCalcOutput"></div>
           </section>
         </div>
       </div>
@@ -2981,7 +3136,7 @@
             title="View Version History"
             class="version-badge-btn inline-flex items-center px-2 py-0.5 rounded border border-[#282b33] bg-[#14161a] hover:border-amber-500/60 hover:text-amber-300 text-[11px] font-mono text-[#d1d5db] transition cursor-pointer select-none"
           >
-            v7.16.8
+            v7.17.0
           </button>
           <img
             src="https://visitor-badge.laobi.icu/badge?page_id=iiNirox.RuneSimulator&left_text=visitors&right_color=%23d97706"

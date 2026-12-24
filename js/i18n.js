@@ -4263,6 +4263,87 @@
     if (EXACT[_l]) Object.assign(EXACT[_l], PACK_MAX_TERMS[_l]);
   }
 
+  const V7170_TERMS = {
+    es: {
+      Abbr: "Abrev",
+      "Expedition Luck (×)": "Suerte de Expedición (×)",
+      LUCK: "SUERTE",
+      Mastery: "Maestría",
+      "Select Mastery": "Seleccionar Maestría",
+      "Standard Masteries": "Maestrías Estándar",
+      "Halloween Masteries": "Maestrías de Halloween",
+      "Current Lv.": "Niv. Actual",
+      "Target Lv.": "Niv. Objetivo",
+      "XP Mult (×)": "Mult. XP (×)",
+      "Estimated Actions Needed": "Acciones Estimadas Necesarias",
+      "x2 Mastery Potion On": "Poción de Maestría x2 Activa",
+      "Show Boosts": "Mostrar Mejoras",
+      "Switch between Abbreviations and Scientific Notation (1e100+)":
+        "Alternar entre abreviaturas y notación científica (1e100+)",
+      "Show or hide Rune Viewer card":
+        "Mostrar u ocultar la tarjeta del visor de runas",
+    },
+    pt: {
+      Abbr: "Abrev",
+      "Expedition Luck (×)": "Sorte de Expedição (×)",
+      LUCK: "SORTE",
+      Mastery: "Maestria",
+      "Select Mastery": "Selecionar Maestria",
+      "Standard Masteries": "Maestrias Padrão",
+      "Halloween Masteries": "Maestrias de Halloween",
+      "Current Lv.": "Nív. Atual",
+      "Target Lv.": "Nív. Alvo",
+      "XP Mult (×)": "Mult. XP (×)",
+      "Estimated Actions Needed": "Ações Estimadas Necessárias",
+      "x2 Mastery Potion On": "Poção de Maestria x2 Ativa",
+      "Show Boosts": "Mostrar Bônus",
+      "Switch between Abbreviations and Scientific Notation (1e100+)":
+        "Alternar entre abreviações e notação científica (1e100+)",
+      "Show or hide Rune Viewer card":
+        "Mostrar ou ocultar o cartão do visualizador de runas",
+    },
+    fr: {
+      Abbr: "Abrév",
+      "Expedition Luck (×)": "Chance d'Expédition (×)",
+      LUCK: "CHANCE",
+      Mastery: "Maîtrise",
+      "Select Mastery": "Choisir la Maîtrise",
+      "Standard Masteries": "Maîtrises Standard",
+      "Halloween Masteries": "Maîtrises d'Halloween",
+      "Current Lv.": "Niv. Actuel",
+      "Target Lv.": "Niv. Cible",
+      "XP Mult (×)": "Mult. XP (×)",
+      "Estimated Actions Needed": "Actions Estimées Nécessaires",
+      "x2 Mastery Potion On": "Potion de Maîtrise x2 Active",
+      "Show Boosts": "Afficher les Bonus",
+      "Switch between Abbreviations and Scientific Notation (1e100+)":
+        "Basculer entre abréviations et notation scientifique (1e100+)",
+      "Show or hide Rune Viewer card":
+        "Afficher ou masquer la carte de visualisation de rune",
+    },
+    ar: {
+      Abbr: "مختصر",
+      "Expedition Luck (×)": "حظ البعثات (×)",
+      LUCK: "الحظ",
+      Mastery: "الإتقان",
+      "Select Mastery": "اختر الإتقان",
+      "Standard Masteries": "إتقانات أساسية",
+      "Halloween Masteries": "إتقانات الهالوين",
+      "Current Lv.": "المستوى الحالي",
+      "Target Lv.": "المستوى المستهدف",
+      "XP Mult (×)": "مضاعف الخبرة (×)",
+      "Estimated Actions Needed": "الإجراءات التقديرية المطلوبة",
+      "x2 Mastery Potion On": "جرعة الإتقان x2 مفعّلة",
+      "Show Boosts": "إظهار التعزيزات",
+      "Switch between Abbreviations and Scientific Notation (1e100+)":
+        "التبديل بين الاختصارات والترميز العلمي (1e100+)",
+      "Show or hide Rune Viewer card": "إظهار أو إخفاء بطاقة عرض الرونية",
+    },
+  };
+  for (const _l of ["es", "pt", "fr", "ar"]) {
+    if (EXACT[_l]) Object.assign(EXACT[_l], V7170_TERMS[_l]);
+  }
+
   // =========================================================================
   // 2. DYNAMIC / PARAMETERIZED TRANSLATOR
   // =========================================================================

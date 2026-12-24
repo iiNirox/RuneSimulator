@@ -1928,7 +1928,10 @@ function renderChanceCalcRuneViewer(drop, displayLevel, effectiveMaxInfo) {
   }
 
   if (oddsEl) {
-    oddsEl.innerHTML = buildRuneViewerGtext(`1/${drop.odds}`, "aaff00,aaff7f");
+    oddsEl.innerHTML = buildRuneViewerGtext(
+      `1/${formatBaseOddsText(drop)}`,
+      "aaff00,aaff7f",
+    );
   }
 
   if (lvlTextEl) {
@@ -4950,4 +4953,54 @@ function initFarmGuideControls() {
   }
   updateMarkPackMaxButton();
   setRunePoolPage(state.runePoolPage || "pool");
+
+  // Header Scientific Notation (1e100+) vs Abbreviations toggle (Rune Mode)
+  const btnNotationAbbr = document.getElementById("btnNotationAbbr");
+  const btnNotationSci = document.getElementById("btnNotationSci");
+  function syncNotationToggleUI() {
+    const isSci = Boolean(window.__runeSciNotation);
+    const activeCls =
+      "px-2 py-1 rounded text-[11px] font-medium text-center transition btn-primary";
+    const idleCls =
+      "px-2 py-1 rounded text-[11px] font-medium text-center transition text-[#9ca3af] hover:text-white";
+    if (btnNotationAbbr) {
+      btnNotationAbbr.className = isSci ? idleCls : activeCls;
+      btnNotationAbbr.setAttribute("aria-pressed", String(!isSci));
+    }
+    if (btnNotationSci) {
+      btnNotationSci.className = isSci ? activeCls : idleCls;
+      btnNotationSci.setAttribute("aria-pressed", String(isSci));
+    }
+  }
+  function setRuneScientificNotation(enabled) {
+    window.__runeSciNotation = Boolean(enabled);
+    try {
+      localStorage.setItem(
+        "ni_rune_sci_notation",
+        window.__runeSciNotation ? "1" : "0",
+      );
+    } catch (e) {}
+    syncNotationToggleUI();
+    if (typeof updateAll === "function") updateAll();
+    else {
+      if (typeof renderTable === "function") renderTable();
+      if (typeof updateChanceCalculator === "function")
+        updateChanceCalculator();
+      if (typeof renderPinnedRunes === "function") renderPinnedRunes();
+      if (typeof updateSacrificeCalculator === "function")
+        updateSacrificeCalculator();
+      if (typeof renderFarmGuide === "function") renderFarmGuide();
+    }
+  }
+  if (btnNotationAbbr) {
+    btnNotationAbbr.addEventListener("click", () =>
+      setRuneScientificNotation(false),
+    );
+  }
+  if (btnNotationSci) {
+    btnNotationSci.addEventListener("click", () =>
+      setRuneScientificNotation(true),
+    );
+  }
+  syncNotationToggleUI();
 }

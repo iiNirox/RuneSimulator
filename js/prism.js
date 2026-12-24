@@ -163,6 +163,12 @@ window.addEventListener("DOMContentLoaded", () => {
         : nextIdx < prevIdx
           ? "page-enter-left"
           : "page-enter";
+    window.__activeAppMode = mode;
+    const notationToggleEl = document.getElementById("runeNotationToggle");
+    if (notationToggleEl) {
+      notationToggleEl.classList.toggle("hidden", mode !== "rune");
+      notationToggleEl.classList.toggle("flex", mode === "rune");
+    }
     lastAppMode = mode;
     if (window.triggerSoftSwap && activeGrid) {
       window.triggerSoftSwap(activeGrid, dirCls);
@@ -871,6 +877,9 @@ window.addEventListener("DOMContentLoaded", () => {
           expeditionTime: document.getElementById("expeditionTimeInput")
             ? document.getElementById("expeditionTimeInput").value
             : "30m",
+          expeditionLuck: document.getElementById("expeditionLuckInput")
+            ? document.getElementById("expeditionLuckInput").value
+            : "1",
           chests: {
             t1: document.getElementById("t1ChestAmountInput")?.value ?? "0",
             t2: document.getElementById("t2ChestAmountInput")?.value ?? "0",
@@ -952,6 +961,14 @@ window.addEventListener("DOMContentLoaded", () => {
           ps.expeditionTime,
         ).trim();
       }
+      if (
+        ps.expeditionLuck !== undefined &&
+        document.getElementById("expeditionLuckInput")
+      ) {
+        document.getElementById("expeditionLuckInput").value = String(
+          ps.expeditionLuck,
+        ).trim();
+      }
       if (ps.chests && typeof ps.chests === "object") {
         const chestIdMap = {
           t1: "t1ChestAmountInput",
@@ -1030,7 +1047,10 @@ window.addEventListener("DOMContentLoaded", () => {
     capPackSelListenerEl.addEventListener("change", () => {
       updatePrismModeCalculators();
       if (window.triggerSoftSwap) {
-        window.triggerSoftSwap(document.getElementById("capsuleMinionTableBody"), "ni-cascade");
+        window.triggerSoftSwap(
+          document.getElementById("capsuleMinionTableBody"),
+          "ni-cascade",
+        );
       }
     });
   }
@@ -1690,9 +1710,34 @@ window.addEventListener("DOMContentLoaded", () => {
       chance: 97.5,
       multiplier: 0.1111111111111111,
       rewards: [
-        { name: "EnchantToken", chance: 0.5, amount: 2 },
-        { name: "2x Rune Bulk", chance: 0.125, amount: 1 },
-        { name: "2x Rune Speed", chance: 0.125, amount: 1 },
+        {
+          name: "EnchantToken",
+          chance: 0.5,
+          amount: 2,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
+        {
+          name: "2x Rune Bulk",
+          chance: 0.125,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
+        {
+          name: "2x Rune Luck",
+          chance: 0.25,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
+        {
+          name: "2x Rune Speed",
+          chance: 0.125,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
       ],
     },
     {
@@ -1703,7 +1748,13 @@ window.addEventListener("DOMContentLoaded", () => {
       multiplier: 0.3333333333333333,
       rewards: [
         { name: "EnchantToken", chance: 1, amount: 3 },
-        { name: "2x Rune Luck", chance: 0.25, amount: 1 },
+        {
+          name: "2x Rune Luck",
+          chance: 0.25,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
       ],
     },
     {
@@ -1713,10 +1764,28 @@ window.addEventListener("DOMContentLoaded", () => {
       chance: 96.5,
       multiplier: 1,
       rewards: [
-        { name: "2x Rune Bulk", chance: 0.25, amount: 1 },
+        {
+          name: "2x Rune Bulk",
+          chance: 0.25,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
         { name: "EnchantToken", chance: 2, amount: 5 },
-        { name: "2x Rune Speed", chance: 0.25, amount: 1 },
-        { name: "2x Rune Luck", chance: 0.25, amount: 1 },
+        {
+          name: "2x Rune Speed",
+          chance: 0.25,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
+        {
+          name: "2x Rune Luck",
+          chance: 0.25,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
       ],
     },
     {
@@ -1726,10 +1795,28 @@ window.addEventListener("DOMContentLoaded", () => {
       chance: 96.55,
       multiplier: 1.25,
       rewards: [
-        { name: "2x Capsule Luck", chance: 0.2, amount: 1 },
-        { name: "2x Drops Luck", chance: 0.2, amount: 1 },
+        {
+          name: "2x Capsule Luck",
+          chance: 0.2,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
+        {
+          name: "2x Drops Luck",
+          chance: 0.2,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
         { name: "EnchantToken", chance: 3, amount: 450 },
-        { name: "2x Expedition Luck", chance: 0.2, amount: 1 },
+        {
+          name: "2x Expedition Luck",
+          chance: 0.2,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
       ],
     },
     {
@@ -1739,11 +1826,29 @@ window.addEventListener("DOMContentLoaded", () => {
       chance: 94.76,
       multiplier: 1.5,
       rewards: [
-        { name: "2x Rune Bulk", chance: 0.12, amount: 1 },
+        {
+          name: "2x Rune Bulk",
+          chance: 0.12,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
         { name: "EnchantToken", chance: 3, amount: 650 },
         { name: "CardToken", chance: 3, amount: 1 },
-        { name: "2x Mastery XP", chance: 0.04, amount: 1 },
-        { name: "2x Expedition Luck", chance: 0.12, amount: 1 },
+        {
+          name: "2x Mastery XP",
+          chance: 0.04,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
+        {
+          name: "2x Expedition Luck",
+          chance: 0.12,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
       ],
     },
     {
@@ -1755,7 +1860,13 @@ window.addEventListener("DOMContentLoaded", () => {
       rewards: [
         { name: "ExtremeTrialKey", chance: 0.4, amount: 1 },
         { name: "CardToken", chance: 2, amount: 2 },
-        { name: "2x Mastery XP", chance: 0.15, amount: 1 },
+        {
+          name: "2x Mastery XP",
+          chance: 0.15,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
         { name: "Chi", chance: 8, amount: 4 },
       ],
     },
@@ -1767,7 +1878,13 @@ window.addEventListener("DOMContentLoaded", () => {
       multiplier: 2.25,
       rewards: [
         { name: "CardToken", chance: 2.2, amount: 2 },
-        { name: "2x Mastery XP", chance: 0.1, amount: 1 },
+        {
+          name: "2x Mastery XP",
+          chance: 0.1,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
         { name: "Chi", chance: 5, amount: 7 },
       ],
     },
@@ -1780,7 +1897,13 @@ window.addEventListener("DOMContentLoaded", () => {
       rewards: [
         { name: "Chi", chance: 4.41, amount: 20 },
         { name: "CardToken", chance: 1.54, amount: 3 },
-        { name: "2x Rune Speed", chance: 0.05, amount: 1 },
+        {
+          name: "2x Rune Speed",
+          chance: 0.05,
+          amount: 1,
+          boostedByLuck: true,
+          maxChance: 25,
+        },
         { name: "Nectar", chance: 1.5, amount: 3 },
       ],
     },
@@ -1791,9 +1914,27 @@ window.addEventListener("DOMContentLoaded", () => {
       chance: 93,
       multiplier: 2.75,
       rewards: [
-        { name: "2x Rune Bulk", chance: 0.01, amount: 8 },
-        { name: "2x Rune Speed", chance: 0.005, amount: 8 },
-        { name: "2x Expedition Luck", chance: 0.01, amount: 8 },
+        {
+          name: "2x Rune Bulk",
+          chance: 0.01,
+          amount: 8,
+          boostedByLuck: true,
+          maxChance: 5,
+        },
+        {
+          name: "2x Rune Speed",
+          chance: 0.005,
+          amount: 8,
+          boostedByLuck: true,
+          maxChance: 5,
+        },
+        {
+          name: "2x Expedition Luck",
+          chance: 0.01,
+          amount: 8,
+          boostedByLuck: true,
+          maxChance: 5,
+        },
         { name: "Chi", chance: 4.5, amount: 45 },
         { name: "Nectar", chance: 1.5, amount: 5 },
         { name: "BlessingStones", chance: 0.5, amount: 25 },
@@ -1826,12 +1967,42 @@ window.addEventListener("DOMContentLoaded", () => {
         enabledCount > 0 && enabledCount < EXPEDITIONS.length;
     }
 
+    function computeExpeditionPool(exp, expeditionLuck) {
+      // In-game Expedition chances are NOT re-normalized by totalWeight:
+      // non-luck rewards (including Prism) keep their exact fixed chance,
+      // while boostedByLuck rewards scale directly as min(maxChance, chance * expeditionLuck).
+      const prismProb = exp.chance / 100;
+      const rewards = (exp.rewards || []).map((reward) => {
+        let effChance = reward.chance;
+        let capped = false;
+        if (reward.boostedByLuck) {
+          const cap = reward.maxChance != null ? reward.maxChance : 100;
+          const boosted = reward.chance * expeditionLuck;
+          effChance = Math.min(cap, boosted);
+          capped = boosted >= cap;
+        }
+        return {
+          reward,
+          effChance,
+          prob: effChance / 100,
+          capped,
+        };
+      });
+      return { prismProb, rewards };
+    }
+
+    function formatExpoPct(pct) {
+      if (pct >= 10) return stripDecimalZeros(pct.toFixed(1));
+      if (pct >= 1) return stripDecimalZeros(pct.toFixed(2));
+      return stripDecimalZeros(pct.toFixed(3));
+    }
+
     function updateExpeditionEstimator() {
       const currentGain = getActivePrismPerCycle();
       const rawTimeStr = expeditionTimeInputEl.value;
       const totalSeconds = parsePrismTimeInput(rawTimeStr);
 
-      // Expeditions roll once every 1 minute (60 seconds)
+      // Expeditions roll once every 1 minute (60 seconds — ExpeditionTime: 60)
       const totalRolls = Math.floor(totalSeconds / 60);
 
       document.getElementById("parsedExpeditionTimeLabel").textContent =
@@ -1843,16 +2014,38 @@ window.addEventListener("DOMContentLoaded", () => {
       let totalExpectedPerMin = 0;
       let selectedCount = 0;
 
+      const expeditionLuckInputEl = document.getElementById(
+        "expeditionLuckInput",
+      );
+      const rawLuckVal = expeditionLuckInputEl
+        ? parseGameNumber(expeditionLuckInputEl.value, 1)
+        : 1;
+      const expeditionLuck =
+        Number.isFinite(rawLuckVal) && rawLuckVal > 0
+          ? Math.max(1, rawLuckVal)
+          : 1;
+      const parsedLuckEl = document.getElementById("parsedExpeditionLuckLabel");
+      if (parsedLuckEl) {
+        parsedLuckEl.textContent = `${formatGameNumber(expeditionLuck, 2)}×`;
+      }
+
       const expoWeekendMult =
         !isWeekendPrismMode() &&
         document.getElementById("expoWeekendBoostCheckbox")?.checked
           ? 1.5
           : 1;
 
+      const getRewardSortGroup = (name) => {
+        if (name.startsWith("2x ")) return 0; // Potions
+        if (name === "EnchantToken") return 1; // Enchant Shards
+        return 2; // Other items
+      };
+
       const rowsHtml = EXPEDITIONS.map((exp) => {
         const isEnabled = window.__expeditionEnabledState[exp.id] !== false;
+        const pool = computeExpeditionPool(exp, expeditionLuck);
         const prismPerHit = currentGain * exp.multiplier * expoWeekendMult;
-        const expectedPerMin = prismPerHit * (exp.chance / 100);
+        const expectedPerMin = prismPerHit * pool.prismProb;
         const expectedPrism = totalRolls * expectedPerMin;
 
         if (isEnabled) {
@@ -1861,28 +2054,34 @@ window.addEventListener("DOMContentLoaded", () => {
           selectedCount++;
         }
 
-        const getRewardSortGroup = (name) => {
-          if (name.startsWith("2x ")) return 0; // Potions
-          if (name === "EnchantToken") return 1; // Enchant Shards
-          return 2; // Other items
-        };
-
-        const rewardsHtml = [...(exp.rewards || [])]
+        const rewardsHtml = [...pool.rewards]
           .sort(
-            (a, b) => getRewardSortGroup(a.name) - getRewardSortGroup(b.name),
+            (a, b) =>
+              getRewardSortGroup(a.reward.name) -
+              getRewardSortGroup(b.reward.name),
           )
-          .map((reward) => {
-            const expectedAmount = Math.round(
-              totalRolls * (reward.chance / 100) * reward.amount,
-            );
-            if (expectedAmount <= 0) return "";
-            const formattedAmount = formatGameNumber(expectedAmount, 1);
+          .map(({ reward, effChance, prob, capped }) => {
+            const rawExpected = totalRolls * prob * reward.amount;
+            if (rawExpected < 0.05) return "";
+            const formattedAmount =
+              rawExpected < 10
+                ? stripDecimalZeros(rawExpected.toFixed(1))
+                : formatGameNumber(Math.round(rawExpected), 1);
             const iconUrl = EXPEDITION_REWARD_ICONS[reward.name] || "";
             const imgHtml = iconUrl
               ? `<img src="${iconUrl}" alt="${reward.name}" class="w-full h-full object-contain p-1">`
               : "";
+            const effPct = formatExpoPct(effChance);
+            const basePct = stripDecimalZeros(Number(reward.chance).toFixed(3));
+            const luckInfo = reward.boostedByLuck
+              ? `Luck-boosted · ${basePct}% → ${effPct}% (Cap ${reward.maxChance ?? 100}%${capped ? ", Capped" : ""})`
+              : `Fixed ${effPct}% (not affected by Expo Luck)`;
+            const tileBorder =
+              reward.boostedByLuck && expeditionLuck > 1
+                ? "border-emerald-500/40"
+                : "border-[#282b33]";
             return `
-              <div class="relative w-11 h-11 shrink-0 rounded bg-[#101114] border border-[#282b33] flex items-center justify-center" title="${reward.name} (${reward.chance}% × ${reward.amount})">
+              <div class="relative w-11 h-11 shrink-0 rounded bg-[#101114] border ${tileBorder} flex items-center justify-center" title="${reward.name} (×${reward.amount}/drop · ${luckInfo})">
                 ${imgHtml}
                 <span class="absolute bottom-0.5 right-0.5 text-[10px] font-mono font-semibold text-white leading-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">x${formattedAmount}</span>
               </div>
@@ -1895,14 +2094,18 @@ window.addEventListener("DOMContentLoaded", () => {
           ? `<div class="flex flex-wrap items-center justify-center gap-1.5 mt-1.5">${rewardsHtml}</div>`
           : "";
 
+        const prismPctStr = formatExpoPct(exp.chance);
+        const prismTitle = `Fixed ${prismPctStr}% Prism chance · ${formatGameNumber(prismPerHit, 2)} Prism per hit (${exp.multiplier}× cycle)`;
+
         return `
           <div class="grid items-center px-3 py-2 gap-2 hover:bg-[#1b1d24] transition text-center ${isEnabled ? "" : "opacity-45"}" style="grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) 2.25rem;">
             <div class="flex flex-col items-center justify-center min-w-0 text-center">
               <div class="text-base font-semibold ${exp.styleClass} truncate text-center">${exp.name}</div>
               ${rewardsRowHtml}
             </div>
-            <div class="text-center font-mono shrink-0 tabular-nums">
+            <div class="text-center font-mono shrink-0 tabular-nums" title="${prismTitle}">
               <div class="text-base font-semibold prism-glow text-center">${formatGameNumber(expectedPrism, 2)}</div>
+              <div class="text-[10px] text-[#6b7280] text-center">${prismPctStr}% · ${formatGameNumber(prismPerHit, 2)}/hit</div>
             </div>
             <div class="flex items-center justify-center">
               <input
@@ -1972,6 +2175,16 @@ window.addEventListener("DOMContentLoaded", () => {
       updateExpeditionEstimator();
       updatePrismModeCalculators();
     });
+
+    const expeditionLuckInputEl = document.getElementById(
+      "expeditionLuckInput",
+    );
+    if (expeditionLuckInputEl) {
+      expeditionLuckInputEl.addEventListener("input", () => {
+        updateExpeditionEstimator();
+        updatePrismModeCalculators();
+      });
+    }
 
     document.querySelectorAll(".expo-preset-btn").forEach((btn) => {
       btn.addEventListener("click", () => {

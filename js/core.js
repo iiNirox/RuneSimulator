@@ -486,7 +486,29 @@ function normalizePair(m, e) {
   return { m: (sign * am) / Math.pow(10, d), e: e + d };
 }
 
-function formatShortNumber(val, limit = 303) {
+window.__runeSciNotation = (() => {
+  try {
+    return localStorage.getItem("ni_rune_sci_notation") === "1";
+  } catch (e) {
+    return false;
+  }
+})();
+
+function getActiveFormatLimit() {
+  const mode = window.__activeAppMode || "rune";
+  return mode === "rune" && window.__runeSciNotation ? 100 : 303;
+}
+
+function formatScientificPair(m, e) {
+  let fixed = formatFixedEven(m, 1);
+  if (Number(fixed) >= 10) {
+    fixed = "1.0";
+    e += 1;
+  }
+  return fixed + "e" + formatExponentPart(e);
+}
+
+function formatShortNumber(val, limit = getActiveFormatLimit()) {
   if (val === 0) return "0";
   if (val < 0) return "-" + formatShortNumber(-val, limit);
   if (val > 0 && val < 1) {
@@ -501,14 +523,20 @@ function formatShortNumber(val, limit = 303) {
     idx < 0
       ? normalizePair(val, 0)
       : normalizePair(Number(s.slice(0, idx)), Number(s.slice(idx + 1)));
-  if (pair.e >= limit) {
-    return formatFixedEven(pair.m, 1) + "e" + formatExponentPart(pair.e);
+  let e = pair.e;
+  if (e >= limit) {
+    return formatScientificPair(pair.m, e);
   }
-  const m = roundHalfAway(pair.m * 100) / 100;
-  const group = Math.floor(pair.e / 3) - 1;
-  const left = pair.e % 3;
+  let m = roundHalfAway(pair.m * 100) / 100;
+  if (m >= 10) {
+    m /= 10;
+    e += 1;
+    if (e >= limit) return formatScientificPair(m, e);
+  }
+  const group = Math.floor(e / 3) - 1;
+  const left = e % 3;
   if (group <= -1) {
-    return formatCleanFloat(Math.floor(Number(m + "e" + pair.e) * 100) / 100);
+    return formatCleanFloat(Math.floor(Number(m + "e" + e) * 100) / 100);
   }
   return (
     formatCleanFloat(Math.floor(m * Math.pow(10, left) * 100) / 100) +
@@ -516,7 +544,7 @@ function formatShortNumber(val, limit = 303) {
   );
 }
 
-function formatShortLog10(L, limit = 303) {
+function formatShortLog10(L, limit = getActiveFormatLimit()) {
   if (L === null || L === undefined || isNaN(L)) return "∞";
   let e = Math.floor(L);
   let m = parseFloat(Math.pow(10, L - e).toPrecision(12));
@@ -529,9 +557,14 @@ function formatShortLog10(L, limit = 303) {
     e -= 1;
   }
   if (e >= limit) {
-    return formatFixedEven(m, 1) + "e" + formatExponentPart(e);
+    return formatScientificPair(m, e);
   }
-  const mr = roundHalfAway(m * 100) / 100;
+  let mr = roundHalfAway(m * 100) / 100;
+  if (mr >= 10) {
+    mr /= 10;
+    e += 1;
+    if (e >= limit) return formatScientificPair(mr, e);
+  }
   const group = Math.floor(e / 3) - 1;
   const left = e % 3;
   if (group <= -1) {
@@ -758,8 +791,18 @@ function getRuneColorStyle(drop) {
 // - Minor/patch revisions increment based on feature & UI updates.
 const VERSION_HISTORY = [
   {
-    version: "v7.16.8",
+    version: "v7.17.0",
     tag: "Current",
+    changes: [
+      "Added Expedition Luck input & capped luck-boosted reward odds",
+      "Added Mastery calculator in Other tab with XP, actions & boosts",
+      "Added 1e100+ Scientific Notation toggle in Rune Mode header",
+      "UI changes and fixes",
+    ],
+  },
+  {
+    version: "v7.16.8",
+    tag: "Update",
     changes: [
       "Expanded layout width across all pages",
       "Moved Base Chance under Current Chance in Rune Pool",
@@ -1426,6 +1469,11 @@ window.addEventListener("DOMContentLoaded", () => {
         id: "other-yinyang",
         label: "Yin / Yang Ascension (Other)",
         selector: '[data-box-size-id="other-yinyang"]',
+      },
+      {
+        id: "other-mastery",
+        label: "Mastery (Other)",
+        selector: '[data-box-size-id="other-mastery"]',
       },
     ];
 

@@ -632,7 +632,7 @@ const RUNE_DATABASE = {
         drops: [
           { name: "Flake", odds: "1.05", chance: 95, type: "BASIC", luck: false, maxLevel: 10, levelScale: 0.3, color: ["#e8f8ff", "#a5dcff"] },
           { name: "Drift", odds: "12.5", chance: 8, type: "BASIC", luck: false, maxLevel: 10, levelScale: 0.296, color: ["#bae6fd", "#60a5fa"] },
-          { name: "Frost", odds: "100", chance: 1, type: "BASIC", luck: false, maxLevel: 12, levelScale: 0.292, color: ["#67e8f9", "#0284c7"] },
+          { name: "Frost", odds: "100", chance: 1, type: "BASIC", luck: false, maxLevel: 12, levelScale: 0.292, color: ["#00ffff", "#aaffff"] },
           { name: "Avalanche", odds: "10k", chance: 0.01, type: "BASIC", maxLevel: 15, levelScale: 0.24, color: ["#93c5fd", "#2563eb", "#1d4ed8"] },
           { name: "Polar Vortex", odds: "15Qd", chance: 6.6666666666666664e-15, type: "BASIC", maxLevel: 750, levelScale: 0.32, color: ["#e0f2fe", "#38bdf8", "#818cf8", "#38bdf8", "#e0f2fe"] },
           { name: "Snowy Nights", odds: "1Sx", chance: 1e-19, type: "NOOBINIAL", maxLevel: 1000, levelScale: 0.5, color: ["#1e3a8a", "#38bdf8", "#e0f2fe", "#38bdf8", "#1e3a8a"] },
@@ -646,7 +646,7 @@ const RUNE_DATABASE = {
           { name: "Carol", odds: "150k", chance: 0.0006666666666666666, type: "BASIC", maxLevel: 12, levelScale: 0.275, color: ["#fca5a5", "#ef4444"] },
           { name: "Sleighbell", odds: "800k", chance: 0.000125, type: "BASIC", maxLevel: 15, levelScale: 0.272, color: ["#fde047", "#f97316"] },
           { name: "Choir", odds: "3M", chance: 3.3333333333333335e-05, type: "BASIC", maxLevel: 14, levelScale: 0.27, color: ["#86efac", "#16a34a"] },
-          { name: "Harmony", odds: "50M", chance: 2e-06, type: "BASIC", maxLevel: 10, levelScale: 0.3, color: ["#f9a8d4", "#ec4899", "#fbbf24"] },
+          { name: "Harmony", odds: "50M", chance: 2e-06, type: "BASIC", maxLevel: 10, levelScale: 0.3, color: ["#70ff7a", "#00ff1e"] },
           { name: "Mega Bell", odds: "225Qd", chance: 4.444444444444445e-16, type: "BASIC", maxLevel: 500, levelScale: 0.31, color: ["#fef08a", "#f59e0b", "#ef4444", "#f59e0b", "#fef08a"] },
           { name: "Jingle Bells", odds: "8.5Sx", chance: 1.1764705882352941e-20, type: "NOOBINIAL", maxLevel: 1000, levelScale: 0.485, color: ["#fde047", "#ef4444", "#22c55e", "#ef4444", "#fde047"] },
           { name: "Divine Bell", odds: "35Sp", chance: 2.857142857142857e-24, type: "NOOBINIAL", maxLevel: 750, levelScale: 0.425, color: ["#fffbeb", "#facc15", "#f59e0b", "#facc15", "#fffbeb"] },

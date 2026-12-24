@@ -1207,6 +1207,8 @@
       document.getElementById("factoryGenT2Toggle")?.checked !== false ? 1 : 0;
     const t3On =
       document.getElementById("factoryGenT3Toggle")?.checked !== false ? 1 : 0;
+    const showBoosts =
+      document.getElementById("factoryShowBoostsToggle")?.checked !== false;
 
     const modeNoteEl = document.getElementById("factoryGenModeNote");
     if (modeNoteEl) {
@@ -1247,17 +1249,37 @@
       `;
     }).join("");
 
+    const FACTORY_CURRENCY_ICON_IDX = {
+      Oof: 105,
+      Cash: 72,
+      Fire: 98,
+      Blaze: 12,
+      RuneLuck: 31,
+      Prism: 79,
+      RuneSpeed: 14,
+      RuneBulk: 91,
+      Bread: 126,
+      Coin: 58,
+      TierLuck: 19,
+      MutationLuck: 150,
+      HackPoints: 90,
+    };
     const statRows = FACTORY_TIER_META.map((m, idx) => {
       const tNum = idx + 1;
       const boostHtml = m.stats
-        .map(
-          (st) => `<span class="inline-block px-1.5 py-0.5 rounded bg-[#14161a] border border-[#282b33] m-0.5">
-            <strong class="font-extrabold">${curGradSpan(st.cur)}</strong>
+        .map((st) => {
+          const ic = FACTORY_CURRENCY_ICON_IDX[st.cur];
+          const icHtml =
+            ic !== undefined
+              ? `<canvas data-atlas-icon="${ic}" width="15" height="15" class="factory-boost-icon inline-block shrink-0"></canvas>`
+              : "";
+          return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#14161a] border border-[#282b33] m-0.5 align-middle">
+            ${icHtml}<strong class="font-extrabold">${curGradSpan(st.cur)}</strong>
             <span class="font-mono font-semibold text-white">×${fmtNum(st.cap, 2)}</span>
             <span class="text-[#6b7280]">|</span>
             <span class="font-mono text-sky-300">(${fmtNum(st.needed, 2)})</span>
-          </span>`
-        )
+          </span>`;
+        })
         .join("");
       return `
         <tr class="border-t border-[#22252c]">
@@ -1296,7 +1318,7 @@
               <tbody>${perTierRows}</tbody>
             </table>
           </div>
-          <div class="subpanel overflow-x-auto">
+          ${showBoosts ? `<div class="subpanel overflow-x-auto">
             <table class="w-full text-[11px] text-center">
               <thead class="text-[#9ca3af] uppercase text-[10px] bg-[#101114]">
                 <tr>
@@ -1307,15 +1329,16 @@
               <tbody>${statRows}</tbody>
             </table>
           </div>
-        </div>
+        </div>` : ""}
       `;
     }
+      paintBoxTitleIcons();
   }
 
   function initFactoryCalculator() {
     const el = document.getElementById("factoryRateInput");
     if (el) el.addEventListener("input", updateFactoryCalculator);
-    ["factoryGenT2Toggle", "factoryGenT3Toggle"].forEach((id) => {
+    ["factoryGenT2Toggle", "factoryGenT3Toggle", "factoryShowBoostsToggle"].forEach((id) => {
       const chk = document.getElementById(id);
       if (chk) chk.addEventListener("change", updateFactoryCalculator);
     });
@@ -1381,6 +1404,245 @@
   }
 
   // =========================================================================
+  // 5. MASTERY LEVEL CALCULATOR (From gamedata.json Masteries)
+  //    Formula (verified against live in-game XP):
+  //      totalXP(L) = baseXP * L^(1 / levelScale)
+  // =========================================================================
+  // Temporary Mastery level caps — edit these values anytime!
+  const MASTERY_TEMP_CAPS = {
+    Rune: 400,
+    Space: 500,
+    Tier: 1000,
+    Oof: 250,
+    Gambling: 7500,
+    Killing: 750,
+    Capsule: 400,
+  };
+
+  const MASTERY_DATA = [{"id":"Rune","title":"Rune","baseXP":35,"levelScale":0.35,"ways":[{"label":"Rune Rolls","xp":1}],"boosts":[{"lvl":5,"desc":"+5% Rune Luck","cur":"RuneLuck"},{"lvl":10,"desc":"+10% Rune Luck","cur":"RuneLuck"},{"lvl":15,"desc":"+20% Rune Bulk","cur":"RuneBulk"},{"lvl":20,"desc":"+15% Rune Luck","cur":"RuneLuck"},{"lvl":25,"desc":"+35% Rune Luck","cur":"RuneLuck"},{"lvl":35,"desc":"+15% Rune Bulk","cur":"RuneBulk"},{"lvl":45,"desc":"+50% Rune Luck","cur":"RuneLuck"},{"lvl":55,"desc":"+5% Rune Bulk","cur":"RuneBulk"},{"lvl":65,"desc":"+30% Rune Luck","cur":"RuneLuck"},{"lvl":75,"desc":"+10% Rune Bulk","cur":"RuneBulk"},{"lvl":85,"desc":"+20% Rune Luck","cur":"RuneLuck"},{"lvl":100,"desc":"+25% Rune Luck","cur":"RuneLuck"}],"infiniteBoosts":[{"cur":"RuneBulk","perLevel":0.00125},{"cur":"RuneLuck","perLevel":0.00125}],"bg":"linear-gradient(180deg, #00e5ff 0%, #0095ff 100%)","row":1,"iconUri":"data:image/webp;base64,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"},{"id":"Space","title":"Space","baseXP":15,"levelScale":0.44,"ways":[{"label":"Stars Collected","xp":1}],"boosts":[{"lvl":5,"desc":"+10% Stars","cur":"Stars"},{"lvl":10,"desc":"+25% Stars","cur":"Stars"},{"lvl":15,"desc":"+50% Planets","cur":"Planets"},{"lvl":25,"desc":"+50% Blackholes","cur":"Blackholes"},{"lvl":35,"desc":"+50% AlienCash","cur":"AlienCash"},{"lvl":45,"desc":"+50% Knowledge","cur":"Knowledge"},{"lvl":55,"desc":"+100% AlienXP","cur":"AlienXP"},{"lvl":70,"desc":"+100% Chips","cur":"Chips"},{"lvl":85,"desc":"+400% AlienCash","cur":"AlienCash"},{"lvl":100,"desc":"+1000% AlienXP","cur":"AlienXP"}],"infiniteBoosts":[{"cur":"Yang","perLevel":0.01},{"cur":"Yin","perLevel":0.008}],"bg":"linear-gradient(180deg, #ffe600 0%, #ff7b00 100%)","row":1,"iconUri":"data:image/webp;base64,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"},{"id":"Tier","title":"Tier","baseXP":20,"levelScale":0.44,"ways":[{"label":"Tier Rolls","xp":1}],"boosts":[{"lvl":5,"desc":"x2.5 Tier Luck","cur":"TierLuck"},{"lvl":15,"desc":"x2.5 Tier Bulk","cur":"TierBulk"},{"lvl":25,"desc":"x3 Tier Luck","cur":"TierLuck"},{"lvl":35,"desc":"x3 Tier Bulk","cur":"TierBulk"},{"lvl":45,"desc":"x3.5 Tier Luck","cur":"TierLuck"},{"lvl":55,"desc":"x3.5 Tier Bulk","cur":"TierBulk"},{"lvl":65,"desc":"x1.5 Tier Luck","cur":"TierLuck"},{"lvl":75,"desc":"x1.5 Tier Bulk","cur":"TierBulk"},{"lvl":85,"desc":"x2 Tier Luck","cur":"TierLuck"},{"lvl":100,"desc":"x2 Tier Bulk","cur":"TierBulk"}],"infiniteBoosts":[{"cur":"TierBulk","perLevel":0.00625},{"cur":"TierLuck","perLevel":0.0125}],"bg":"linear-gradient(180deg, #ffa200 0%, #c45c00 100%)","row":1,"iconUri":"data:image/webp;base64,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"},{"id":"Oof","title":"Oof","baseXP":250,"levelScale":0.3,"ways":[{"label":"Oof Generations","xp":1}],"boosts":[{"lvl":5,"desc":"x2 Oof","cur":"Oof"},{"lvl":15,"desc":"x1.05 Oof Tick Speed","cur":"NoobsSpeed"},{"lvl":25,"desc":"x3 Oof","cur":"Oof"},{"lvl":35,"desc":"x3.5 Oof","cur":"Oof"},{"lvl":50,"desc":"x1.1 Oof Tick Speed","cur":"NoobsSpeed"},{"lvl":65,"desc":"x1.5 Oof","cur":"Oof"},{"lvl":80,"desc":"x1.75 Oof","cur":"Oof"},{"lvl":100,"desc":"x2.5 Oof","cur":"Oof"}],"infiniteBoosts":[{"cur":"Oof","perLevel":0.02}],"bg":"linear-gradient(180deg, #ffec3d 0%, #f5b700 100%)","row":1,"iconUri":"data:image/webp;base64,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"},{"id":"Gambling","title":"Gambling","baseXP":5000,"levelScale":0.7,"ways":[{"label":"Cards Rolled","xp":3000},{"label":"Golden Dice Rolled","xp":2500},{"label":"Blessings Rolled","xp":1000},{"label":"Charms Upgraded","xp":1000},{"label":"Enchants Rolled","xp":4},{"label":"Chests Opened","xp":1},{"label":"Dice Rolled","xp":1}],"boosts":[{"lvl":5,"desc":"x1.5 Rune Luck","cur":"RuneLuck"},{"lvl":15,"desc":"x12.5 Tier Luck","cur":"TierLuck"},{"lvl":25,"desc":"x1.25 All Mutations Luck","cur":""},{"lvl":35,"desc":"x2 Capsule Luck","cur":"MinionCapsuleLuck"},{"lvl":50,"desc":"x1.25 Enchant Luck","cur":"EnchantLuck"},{"lvl":75,"desc":"x1.5 Aura Luck","cur":"AuraLuck"},{"lvl":100,"desc":"x1.75 Prism & Football Rune Luck","cur":""},{"lvl":125,"desc":"x4 Tier Luck","cur":"TierLuck"},{"lvl":150,"desc":"x1.5 All Mutations Luck","cur":""},{"lvl":175,"desc":"x2 All Rune Luck","cur":""},{"lvl":200,"desc":"x1.25 Capsule Luck","cur":"MinionCapsuleLuck"},{"lvl":225,"desc":"x2.5 All Mutation Luck","cur":""},{"lvl":250,"desc":"x1.5 All Rune Luck","cur":""},{"lvl":275,"desc":"x1.5 Expedition Luck","cur":"ExpeditionLuck"},{"lvl":300,"desc":"x1.2 Aura Luck","cur":"AuraLuck"},{"lvl":325,"desc":"x3 Tier Luck","cur":"TierLuck"},{"lvl":350,"desc":"x2 Ores, Swords & Mobs Luck","cur":""},{"lvl":375,"desc":"x2 Prism & Football Rune Luck","cur":""},{"lvl":400,"desc":"x2.25 Tier Luck","cur":"TierLuck"},{"lvl":450,"desc":"x1.2 Pickaxe Damage","cur":"PickaxeDamage"},{"lvl":500,"desc":"x10 Coins","cur":"Coin"},{"lvl":550,"desc":"x5 Fire & Blaze","cur":""},{"lvl":600,"desc":"x5 Coin & Cash","cur":""},{"lvl":650,"desc":"x5 Yin & Yang","cur":""},{"lvl":700,"desc":"x3 Wheat & Bread","cur":""},{"lvl":750,"desc":"x3 HackPoints","cur":""},{"lvl":800,"desc":"x3 Milk & Eggs & Bacon","cur":""},{"lvl":850,"desc":"x3 Water & Ice","cur":""},{"lvl":900,"desc":"x3 Wood & Planks","cur":""},{"lvl":950,"desc":"x3 Ash & Fire","cur":""}],"infiniteBoosts":[],"bg":"linear-gradient(180deg, #a81cff 0%, #6e00d6 100%)","row":2,"iconUri":"data:image/webp;base64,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"},{"id":"Killing","title":"Killing","baseXP":35,"levelScale":0.45,"ways":[{"label":"Colosseum Waves","xp":5},{"label":"Ores Broken","xp":4},{"label":"Sand Layers Broken","xp":3},{"label":"Mobs Killed","xp":3},{"label":"Onis Killed","xp":2},{"label":"Fish Killed","xp":1}],"boosts":[{"lvl":5,"desc":"x1.5 Aura Luck","cur":"AuraLuck"},{"lvl":10,"desc":"x1.45 Pickaxe Damage","cur":"PickaxeDamage"},{"lvl":15,"desc":"x20 SwordDamage","cur":"SwordDamage"},{"lvl":20,"desc":"x1.65 Aura Luck","cur":"AuraLuck"},{"lvl":25,"desc":"x1.35 Pickaxe Damage","cur":"PickaxeDamage"},{"lvl":30,"desc":"x20 SwordDamage","cur":"SwordDamage"},{"lvl":35,"desc":"x1.7 Aura Luck","cur":"AuraLuck"},{"lvl":40,"desc":"x20 SwordDamage","cur":"SwordDamage"},{"lvl":50,"desc":"x1.2 Pickaxe Damage","cur":"PickaxeDamage"},{"lvl":60,"desc":"x12.5 SwordDamage","cur":"SwordDamage"},{"lvl":70,"desc":"x1.3 Aura Luck","cur":"AuraLuck"},{"lvl":80,"desc":"x1.15 Pickaxe Damage","cur":"PickaxeDamage"},{"lvl":90,"desc":"x10 SwordDamage","cur":"SwordDamage"},{"lvl":100,"desc":"x1.2 Aura Luck","cur":"AuraLuck"}],"infiniteBoosts":[{"cur":"AuraLuck","perLevel":0.001},{"cur":"PickaxeDamage","perLevel":0.00075}],"bg":"linear-gradient(180deg, #ff1a1a 0%, #a80000 100%)","row":2,"iconUri":"data:image/webp;base64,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"},{"id":"Capsule","title":"Capsule","baseXP":150,"levelScale":0.43,"ways":[{"label":"Capsules Opened","xp":1}],"boosts":[{"lvl":5,"desc":"x1.4 Minion Luck","cur":"MinionCapsuleLuck"},{"lvl":15,"desc":"x1.5 Minion Luck","cur":"MinionCapsuleLuck"},{"lvl":25,"desc":"+1 Minion Capsule Open","cur":"MinionCapsuleOpen"},{"lvl":35,"desc":"x1.35 Minion Luck","cur":"MinionCapsuleLuck"},{"lvl":45,"desc":"x1.3 Minion Luck","cur":"MinionCapsuleLuck"},{"lvl":55,"desc":"+2 Minion Capsule Open","cur":"MinionCapsuleOpen"},{"lvl":65,"desc":"x1.2 Minion Luck","cur":"MinionCapsuleLuck"},{"lvl":75,"desc":"+2 Minion Capsule Open","cur":"MinionCapsuleOpen"},{"lvl":85,"desc":"x1.2 Minion Luck","cur":"MinionCapsuleLuck"},{"lvl":100,"desc":"+2 Minion Capsule Open","cur":"MinionCapsuleOpen"}],"infiniteBoosts":[{"cur":"MinionCapsuleLuck","perLevel":0.003}],"bg":"linear-gradient(180deg, #00ff1e 0%, #00a814 100%)","row":2,"iconUri":"data:image/webp;base64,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"}];
+  const MASTERY_BY_ID = Object.fromEntries(MASTERY_DATA.map((m) => [m.id, m]));
+  const MASTERY_SELECTED_KEY = "noob_rune_sim_selected_mastery";
+  let selectedMasteryId = "Rune";
+
+  function getMasteryCap(mId) {
+    return MASTERY_TEMP_CAPS[mId] || 1000;
+  }
+
+  function masteryXpLog10(m, level) {
+    if (!m || !(level > 0)) return -Infinity;
+    return Math.log10(m.baseXP) + Math.log10(level) / m.levelScale;
+  }
+
+  function fmtLog10Val(L) {
+    if (L === -Infinity || L === null || L === undefined || Number.isNaN(L)) return "0";
+    if (L < 3) {
+      const v = Math.pow(10, L);
+      return v < 1 ? v.toFixed(2).replace(/\.?0+$/, "") : Math.ceil(v).toLocaleString("en-US");
+    }
+    if (typeof formatShortLog10 === "function") return formatShortLog10(L, 303);
+    return fmtNum(Math.pow(10, L), 2);
+  }
+
+  function subLog10(hiL, loL) {
+    if (hiL === -Infinity) return -Infinity;
+    if (loL === -Infinity || loL >= hiL) return loL >= hiL ? -Infinity : hiL;
+    const diff = loL - hiL;
+    if (diff < -15) return hiL;
+    const frac = 1 - Math.pow(10, diff);
+    return frac <= 0 ? -Infinity : hiL + Math.log10(frac);
+  }
+
+  function renderMasteryIconGrid() {
+    const grid = document.getElementById("masteryIconGrid");
+    if (!grid) return;
+    const row1 = MASTERY_DATA.filter((m) => m.row === 1);
+    const row2 = MASTERY_DATA.filter((m) => m.row === 2);
+
+    const cardHtml = (m) => {
+      const active = m.id === selectedMasteryId;
+      const cap = getMasteryCap(m.id);
+      return `
+        <button
+          type="button"
+          data-mastery-id="${m.id}"
+          role="radio"
+          aria-checked="${active}"
+          title="${m.title} Mastery (Cap: Lv.${cap.toLocaleString("en-US")})"
+          class="mastery-icon-card ${active ? "mastery-icon-card-active" : ""}"
+          style="background:${m.bg};"
+        >
+          <span class="mastery-card-title">${m.title}</span>
+          <img src="${m.iconUri}" alt="${m.title}" class="mastery-card-img" draggable="false" />
+          <span class="mastery-card-cap">Max ${fmtNum(cap, 0)}</span>
+        </button>
+      `;
+    };
+
+    grid.innerHTML = `
+      <div class="grid grid-cols-4 gap-1.5">${row1.map(cardHtml).join("")}</div>
+      <div class="grid grid-cols-3 gap-1.5 max-w-[78%] mx-auto">${row2.map(cardHtml).join("")}</div>
+    `;
+
+    grid.querySelectorAll("[data-mastery-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextId = btn.getAttribute("data-mastery-id");
+        if (!nextId || !MASTERY_BY_ID[nextId]) return;
+        selectedMasteryId = nextId;
+        try {
+          localStorage.setItem(MASTERY_SELECTED_KEY, selectedMasteryId);
+        } catch (e) {}
+        const tgtEl = document.getElementById("masteryTargetInput");
+        const curEl = document.getElementById("masteryCurrentInput");
+        const cap = getMasteryCap(selectedMasteryId);
+        if (curEl) {
+          const c = Math.floor(parseInputNum(curEl.value, 0));
+          if (c > cap) curEl.value = String(cap);
+        }
+        if (tgtEl) {
+          const t = Math.floor(parseInputNum(tgtEl.value, 100));
+          if (t > cap) tgtEl.value = String(cap);
+        }
+        renderMasteryIconGrid();
+        updateMasteryCalculator();
+        saveOtherInputs();
+      });
+    });
+  }
+
+  function updateMasteryCalculator() {
+    const m = MASTERY_BY_ID[selectedMasteryId] || MASTERY_DATA[0];
+    const cap = getMasteryCap(m.id);
+
+    const tgtLabelEl = document.getElementById("masteryTargetLabel");
+    if (tgtLabelEl) {
+      tgtLabelEl.textContent = `Target Lv. (Max ${cap.toLocaleString("en-US")})`;
+    }
+
+    const rawCur = Math.max(
+      0,
+      Math.floor(parseInputNum(document.getElementById("masteryCurrentInput")?.value, 0)),
+    );
+    const curLvl = Math.min(cap, rawCur);
+
+    const rawTgt = Math.max(
+      curLvl,
+      Math.floor(parseInputNum(document.getElementById("masteryTargetInput")?.value, 100)),
+    );
+    const tgtLvl = Math.min(cap, rawTgt);
+
+    const potionOn = Boolean(document.getElementById("masteryPotionToggle")?.checked);
+    const xpMult = potionOn ? 2 : 1;
+
+    const curL = masteryXpLog10(m, curLvl);
+    const tgtL = masteryXpLog10(m, tgtLvl);
+    const needL = subLog10(tgtL, curL);
+    const effNeedL = needL === -Infinity ? -Infinity : needL - Math.log10(xpMult);
+
+    const waysHtml = (m.ways || [])
+      .map((w) => {
+        const actsL =
+          effNeedL === -Infinity ? -Infinity : effNeedL - Math.log10(w.xp);
+        return `
+          <div class="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#14161a] border border-[#282b33] text-[11px]">
+            <span class="text-[#d1d5db] truncate">${w.label} <span class="text-[#6b7280] font-mono">(+${fmtNum(w.xp * xpMult, 0)} XP)</span></span>
+            <span class="font-mono font-semibold text-sky-300 shrink-0">${actsL === -Infinity ? "0" : fmtLog10Val(actsL)}</span>
+          </div>
+        `;
+      })
+      .join("");
+
+    const unlockedBoosts = (m.boosts || []).filter(
+      (b) => b.lvl > curLvl && b.lvl <= tgtLvl,
+    );
+    const boostsHtml = unlockedBoosts.length
+      ? `<div class="subpanel p-2 text-left space-y-1">
+          <div class="text-[10px] text-[#9ca3af] uppercase text-center">Milestones (${unlockedBoosts.length} between Lv.${curLvl}–${tgtLvl})</div>
+          <div class="max-h-28 overflow-y-auto space-y-1 pr-0.5">
+            ${unlockedBoosts
+              .map(
+                (b) => `<div class="flex items-center justify-between gap-2 text-[11px] px-1.5 py-0.5 rounded bg-[#101114] border border-[#22252c]">
+                  <span class="font-mono text-amber-400 shrink-0">Lv.${b.lvl}</span>
+                  <span class="text-[#e5e7eb] truncate">${b.desc}</span>
+                </div>`,
+              )
+              .join("")}
+          </div>
+        </div>`
+      : "";
+
+    const infLevels = Math.max(0, tgtLvl - 100);
+    const infHtml =
+      infLevels > 0 && m.infiniteBoosts && m.infiniteBoosts.length
+        ? `<div class="subpanel p-2 text-center space-y-1">
+            <div class="text-[10px] text-[#9ca3af] uppercase">Infinite Mastery Boost at Lv.${tgtLvl} (+${infLevels} lvls)</div>
+            <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px]">
+              ${m.infiniteBoosts
+                .map((ib) => {
+                  const totalMult = 1 + infLevels * ib.perLevel;
+                  return `<span class="px-1.5 py-0.5 rounded bg-[#14161a] border border-[#282b33] font-mono">
+                    ${curGradSpan(ib.cur)} <span class="text-emerald-300 font-semibold">×${fmtNum(totalMult, 3)}</span>
+                  </span>`;
+                })
+                .join("")}
+            </div>
+          </div>`
+        : "";
+
+    const outBox = document.getElementById("masteryCalcOutput");
+    if (outBox) {
+      outBox.innerHTML = `
+        <div class="space-y-2 text-center">
+          <div class="subpanel p-2.5">
+            <div class="text-[10px] text-[#9ca3af] uppercase">${m.title} XP Needed (Lv.${curLvl} → Lv.${tgtLvl})</div>
+            <div class="text-lg font-bold text-amber-400 font-mono">${needL === -Infinity ? "0" : fmtLog10Val(needL)} XP</div>
+            <div class="text-[10px] text-[#6b7280] font-mono mt-0.5">
+              Base: ${fmtNum(m.baseXP, 0)} · Scale: ${m.levelScale}${potionOn ? ` · 2× Potion (${fmtLog10Val(effNeedL)} base XP)` : ""}
+            </div>
+          </div>
+          <div class="subpanel p-2 space-y-1 text-left">
+            <div class="text-[10px] text-[#9ca3af] uppercase text-center">Estimated Actions Needed</div>
+            <div class="space-y-1">${waysHtml}</div>
+          </div>
+          ${infHtml}
+          ${boostsHtml}
+        </div>
+      `;
+    }
+  }
+
+  function initMasteryCalculator() {
+    try {
+      const savedId = localStorage.getItem(MASTERY_SELECTED_KEY);
+      if (savedId && MASTERY_BY_ID[savedId]) selectedMasteryId = savedId;
+    } catch (e) {}
+    renderMasteryIconGrid();
+
+    ["masteryCurrentInput", "masteryTargetInput"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("input", updateMasteryCalculator);
+        el.addEventListener("change", updateMasteryCalculator);
+      }
+    });
+    const potEl = document.getElementById("masteryPotionToggle");
+    if (potEl) potEl.addEventListener("change", updateMasteryCalculator);
+
+    const maxBtn = document.getElementById("btnMasteryTargetMax");
+    if (maxBtn) {
+      maxBtn.addEventListener("click", () => {
+        const tgtEl = document.getElementById("masteryTargetInput");
+        if (tgtEl) {
+          tgtEl.value = String(getMasteryCap(selectedMasteryId));
+          updateMasteryCalculator();
+          saveOtherInputs();
+        }
+      });
+    }
+
+    updateMasteryCalculator();
+  }
+
+  // =========================================================================
   // INITIALIZATION & LIFECYCLE HOOKS
   // =========================================================================
   const OTHER_INPUTS_KEY = "noob_rune_sim_other_inputs_v1";
@@ -1393,8 +1655,10 @@
     "yyYangTargetInput",
     "treeSearchInput",
     "treePrestigeFilter",
+    "masteryCurrentInput",
+    "masteryTargetInput",
   ];
-  const PERSIST_CHECK_IDS = ["treeTrackOwnedToggle", "factoryGenT2Toggle", "factoryGenT3Toggle"];
+  const PERSIST_CHECK_IDS = ["treeTrackOwnedToggle", "factoryGenT2Toggle", "factoryGenT3Toggle", "factoryShowBoostsToggle", "masteryPotionToggle"];
 
   function loadSavedOtherInputs() {
     try {
@@ -1471,6 +1735,7 @@
     initTierBoosts();
     initFactoryCalculator();
     initYYCalculator();
+    initMasteryCalculator();
     bindInputPersistence();
 
     try {

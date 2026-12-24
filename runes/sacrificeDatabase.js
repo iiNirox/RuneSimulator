@@ -338,7 +338,7 @@ const SACRIFICE_RUNE_DATABASE = {
     odds: "3.5QnDe",
     type: "NOOBINIAL",
     minLevel: 0,
-    maxLevel: 250,
+    maxLevel: 500,
     levels: autoLevels(2, "0 to 1", "500Qd"),
   },
   "Oblivion Sigil": {
@@ -349,7 +349,7 @@ const SACRIFICE_RUNE_DATABASE = {
     odds: "300QnDe",
     type: "NOOBINIAL",
     minLevel: 0,
-    maxLevel: 250,
+    maxLevel: 500,
     levels: autoLevels(2, "0 to 1", "5Qd"),
   },
   Aetherion: {
@@ -719,7 +719,7 @@ const SACRIFICE_RUNE_DATABASE = {
     maxLevel: 100,
     levels: autoLevels(2.25, "0 to 1", "28.125Qn"),
   },
-  "Unstoppaeble Hacker": {
+  "Unstoppable Hacker": {
     name: "Unstoppable Hacker",
     dropName: "Unstoppable Hacker",
     realm: "Realm 1",
