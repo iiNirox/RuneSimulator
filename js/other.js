@@ -27,17 +27,21 @@
     return val.toExponential(decimals);
   }
 
-  function fmtLog10(logVal) {
+  function fmtLog10(logVal, sciLimit = 303) {
     if (!isFinite(logVal)) return "∞";
     if (logVal < 3) return fmtNum(Math.pow(10, logVal), 2);
     const fn =
       typeof window.formatShortLog10 === "function"
         ? window.formatShortLog10
         : getBridge().formatShortLog10;
-    if (typeof fn === "function") return fn(logVal, 303);
-    if (logVal < 300) return fmtNum(Math.pow(10, logVal), 2);
+    if (typeof fn === "function") return fn(logVal, sciLimit);
+    if (logVal < sciLimit) return fmtNum(Math.pow(10, logVal), 2);
     const exp = Math.floor(logVal);
-    const mant = Math.pow(10, logVal - exp);
+    let mant = Math.pow(10, logVal - exp);
+    if (Number(mant.toFixed(1)) >= 10) {
+      mant = 1;
+      return `1.0e${exp + 1}`;
+    }
     return `${mant.toFixed(1)}e${exp}`;
   }
 
@@ -687,7 +691,6 @@
          <div><span class="text-[#9ca3af]">Total ${escapeHtml(curName)} to Max:</span> <span class="text-cyan-300 font-bold">${totalCost > 0 ? fmtNum(totalCost, 2) + " " + escapeHtml(curName) : "Free"}</span></div>
          ${maxBoost ? `<div><span class="text-[#9ca3af]">Max Boost:</span> <span class="text-emerald-300 font-bold">${escapeHtml(maxBoost)}</span></div>` : ""}`;
 
-
     tip.innerHTML = `
       <div class="text-center space-y-1.5">
         <div class="font-bold text-sm text-white leading-tight">${escapeHtml(node.t)}</div>
@@ -1104,17 +1107,17 @@
 
         if (unlocked) {
           if (cur === "AutoTierSpeed") {
-            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtNum(capVal, 2)}</span> <span class="text-white font-semibold">[MAX]</span>`;
+            boostHtml = `<span class="text-emerald-300 font-semibold">-${fmtNum(capVal, 2)}s</span> <span class="text-white font-semibold">[MAX]</span>`;
           } else if (cur === "RuneSpeed") {
             const rawLog = Math.max(0, rawTier - req + 1) * Math.log10(1.01);
             const capLog = capVal > 0 ? Math.log10(capVal) : Infinity;
             const finalLog = Math.min(rawLog, capLog);
             const isCapped = rawLog >= capLog;
-            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(finalLog)}</span>${isCapped ? ' <span class="text-white font-semibold">[MAX]</span>' : ""}`;
+            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(finalLog, 100)}</span>${isCapped ? ' <span class="text-white font-semibold">[MAX]</span>' : ""}`;
           } else if (cur === "Coin") {
             if (uncapped && rawTier > uncap) {
-              const logVal = Math.log10(capVal) + (rawTier - uncap) * Math.log10(1.011755);
-              boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(logVal)}</span>`;
+              const logVal = Math.log10(capVal) + (rawTier - uncap) * Math.log10(1.0116);
+              boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(logVal, 100)}</span>`;
             } else {
               const linVal = 1 + rawTier / LINEAR_DIVISORS.Coin;
               const isCapped = !uncapped && linVal >= capVal;
@@ -1131,7 +1134,7 @@
             const capLog = capVal > 0 ? Math.log10(capVal) : Infinity;
             const finalLog = uncapped ? rawLog : Math.min(rawLog, capLog);
             const isCapped = !uncapped && rawLog >= capLog;
-            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(finalLog)}</span>${isCapped ? ' <span class="text-white font-semibold">[MAX]</span>' : ""}`;
+            boostHtml = `<span class="text-emerald-300 font-semibold">×${fmtLog10(finalLog, 100)}</span>${isCapped ? ' <span class="text-white font-semibold">[MAX]</span>' : ""}`;
           }
         }
         return `

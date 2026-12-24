@@ -1447,22 +1447,6 @@ window.addEventListener("DOMContentLoaded", () => {
     return { t1, t2, t3, normal, golden, diamond };
   }
 
-  function updateChestSummaryLabel() {
-    const counts = getChestCounts();
-    const parts = [];
-    if (counts.t1 > 0) parts.push(`${formatGameNumber(counts.t1)} T1`);
-    if (counts.t2 > 0) parts.push(`${formatGameNumber(counts.t2)} T2`);
-    if (counts.t3 > 0) parts.push(`${formatGameNumber(counts.t3)} T3`);
-    if (counts.normal > 0)
-      parts.push(`${formatGameNumber(counts.normal)} Normal`);
-    if (counts.golden > 0)
-      parts.push(`${formatGameNumber(counts.golden)} Golden`);
-    if (counts.diamond > 0)
-      parts.push(`${formatGameNumber(counts.diamond)} Diamond`);
-    document.getElementById("chestRollsSummaryLabel").textContent =
-      parts.length > 0 ? `${parts.join(" + ")} Chests` : "0 Chests";
-  }
-
   function calcChestExpected(count, chance, amount, extraRolls) {
     if (count <= 0) return 0;
     let total = count * ((Number(chance) || 0) / 100) * (Number(amount) || 0);
@@ -1478,8 +1462,6 @@ window.addEventListener("DOMContentLoaded", () => {
   function generateChestRollEstimate() {
     const { t1, t2, t3, normal, golden, diamond } = getChestCounts();
     const prismGain = getCurrentPrismGainForChests();
-
-    updateChestSummaryLabel();
 
     const listEl = document.getElementById("chestCombinedResultsList");
     if (
@@ -1635,7 +1617,7 @@ window.addEventListener("DOMContentLoaded", () => {
   const chestWkndCb = document.getElementById("chestWeekendBoostCheckbox");
   if (chestWkndCb) {
     chestWkndCb.addEventListener("change", () => {
-      updateChestRollsEstimator();
+      generateChestRollEstimate();
       updatePrismModeCalculators();
     });
   }
@@ -1651,7 +1633,6 @@ window.addEventListener("DOMContentLoaded", () => {
     const inp = document.getElementById(id);
     if (inp) {
       inp.addEventListener("input", () => {
-        updateChestSummaryLabel();
         updatePrismModeCalculators();
       });
     }
